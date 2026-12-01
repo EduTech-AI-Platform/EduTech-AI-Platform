@@ -8,3 +8,5 @@ target/
 node_modules/
 dist/
 .DS_Store
+progress.md
+session-handoff.md
