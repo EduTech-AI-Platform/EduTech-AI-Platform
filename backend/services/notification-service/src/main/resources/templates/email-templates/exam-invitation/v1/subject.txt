@@ -1,0 +1,1 @@
+Mời dự thi: {{examName}}

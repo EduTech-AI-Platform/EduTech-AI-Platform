@@ -1,0 +1,55 @@
+.review-stitch-shell {
+  font-size: 14px;
+  line-height: 20px;
+  --background: #ffffff;
+  --foreground: #0b1c30;
+  --card: #ffffff;
+  --card-foreground: #0b1c30;
+  --muted-foreground: #444653;
+  --primary: #00288e;
+  --primary-foreground: #ffffff;
+  --border: #e5eeff;
+  --radius: 0.5rem;
+  color-scheme: light;
+}
+.review-stitch-shell .review-stitch-page {
+  max-width: none;
+  padding: 0;
+  border-radius: 0;
+}
+.review-stitch-shell .review-stitch-page-list,
+.review-stitch-shell .review-stitch-page-detail {
+  padding-top: 15px;
+}
+.review-stitch-shell .review-stitch-page h1 {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.025em;
+}
+.review-stitch-shell .review-stitch-criterion h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.review-stitch-shell .review-stitch-page-list .review-stitch-assignment h3 {
+  line-height: 24px;
+}
+.review-stitch-shell .review-stitch-page-list .review-stitch-stat {
+  min-height: 136px;
+}
+
+/* List geometry follows the Stitch source; pagination is a separate panel. */
+.review-stitch-shell .review-stitch-page-list > section:first-child > div:first-child > p:last-child {
+  font-size: 14px;
+  line-height: 20px;
+}
+.review-stitch-shell .review-stitch-page-list .review-stitch-stat {
+  min-height: 136px;
+}
+.review-stitch-shell .review-stitch-page-list .review-stitch-assignment {
+  transition: background-color 150ms ease;
+}
+.review-stitch-shell .review-stitch-page-list .review-stitch-assignment:hover {
+  background-color: #fdfdff;
+}

@@ -1,0 +1,27 @@
+{
+  "FA26_FR_JAVA_01": {
+    "classAdmins": [
+      "Admin Java A",
+      "Admin Java B"
+    ],
+    "masterTrainer": "Trainer Java A"
+  },
+  "FU26_FR_JAVA_02": {
+    "classAdmins": [
+      "Admin Java C"
+    ],
+    "masterTrainer": "Trainer Java B"
+  },
+  "FA26_FR_AIQE_01": {
+    "classAdmins": [
+      "Admin AIQE A"
+    ],
+    "masterTrainer": "Trainer AIQE A"
+  },
+  "FU26_FR_AIQE_02": {
+    "classAdmins": [
+      "Admin AIQE B"
+    ],
+    "masterTrainer": "Trainer AIQE B"
+  }
+}

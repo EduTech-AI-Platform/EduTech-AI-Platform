@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package exam.attempt.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "fa.training.exam.contract.attempt.v1";
+
+service AttemptInternalService {
+  rpc GetAttempt(GetAttemptRequest) returns (GetAttemptResponse);
+}
+
+message GetAttemptRequest {
+  string attempt_id = 1;
+}
+
+message GetAttemptResponse {
+  Attempt attempt = 1;
+}
+
+enum AttemptStatus {
+  ATTEMPT_STATUS_UNSPECIFIED = 0;
+  ATTEMPT_STATUS_IN_PROGRESS = 1;
+  ATTEMPT_STATUS_SUBMITTED = 2;
+}
+
+message Attempt {
+  string id = 1;
+  string assessment_id = 2;
+  int64 user_id = 3;
+  AttemptStatus status = 4;
+  google.protobuf.Timestamp started_at = 5;
+  google.protobuf.Timestamp deadline_at = 6;
+  google.protobuf.Timestamp submitted_at = 7;
+  string participant_id = 8;
+}

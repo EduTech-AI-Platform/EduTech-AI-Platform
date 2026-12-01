@@ -1,0 +1,8 @@
+.management-table-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; min-width: 0; }
+.management-table-toolbar > div:first-child { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex: 1 1 24rem; min-width: 0; }
+.management-table-toolbar > div:first-child > .relative { flex: 1 1 12rem; width: auto; min-width: 8rem; max-width: 32rem; }
+.management-table-toolbar .management-table-actions { flex-direction: row; flex-wrap: wrap; flex: 0 1 auto; justify-content: flex-end; }
+@media (max-width: 640px) {
+  .management-table-toolbar .management-table-actions { width: 100%; }
+  .management-table-toolbar .management-table-actions button { white-space: nowrap; }
+}

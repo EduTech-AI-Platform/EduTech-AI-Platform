@@ -1,0 +1,28 @@
+/* Shared page tokens inherit the app palette and font. Keep data/status colors in feature components. */
+.app-page, .app-page-header {
+    --page-title-size: 1.5rem;
+    --page-title-line-height: 2rem;
+    --page-section-gap: 1.5rem;
+    --page-action-gap: 0.5rem;
+}
+.app-page { width: 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--page-section-gap); padding-bottom: 2rem; }
+.app-page--form { max-width: 56rem; margin-inline: auto; }
+.app-page--reading { max-width: 64rem; margin-inline: auto; }
+.app-page--fill { flex: 1; min-height: 0; }
+.app-page__content { min-width: 0; display: flex; flex-direction: column; gap: var(--page-section-gap); }
+.app-page--fill > .app-page__content { flex: 1; min-height: 0; }
+.app-page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-shrink: 0; }
+.app-page-header__identity { display: flex; align-items: flex-start; gap: 0.75rem; min-width: 0; flex: 1 1 18rem; }
+.app-page-header__leading { flex-shrink: 0; }
+.app-page-header__copy { min-width: 0; }
+.app-page-header__title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+.app-page-header__title { margin: 0; font-size: var(--page-title-size); line-height: var(--page-title-line-height); font-weight: 600; letter-spacing: -0.025em; overflow-wrap: anywhere; color: var(--foreground); }
+.app-page-header__description { margin-top: 0.375rem; max-width: 48rem; font-size: 0.875rem; line-height: 1.5rem; color: var(--muted-foreground); }
+.app-page-header__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--page-action-gap); }
+.app-page-header__actions:empty { display: none; }
+@media (max-width: 640px) {
+    .app-page-header__identity { flex-basis: 100%; }
+    .app-page-header__actions { width: 100%; }
+}
+
+.app-page-header__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.375rem; font-size: 0.875rem; line-height: 1.5rem; color: var(--muted-foreground); }

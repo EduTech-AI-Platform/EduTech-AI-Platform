@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package exam.grading.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "fa.training.exam.contract.grading.v1";
+
+service GradingInternalService {
+  rpc GradeAttempt(GradeAttemptRequest) returns (GradeAttemptResponse);
+  rpc GetAttemptGrade(GetAttemptGradeRequest) returns (GradeAttemptResponse);
+  rpc ReleaseAttemptGrade(ReleaseAttemptGradeRequest) returns (GradeAttemptResponse);
+  rpc SaveManualGrade(SaveManualGradeRequest) returns (GradeAttemptResponse);
+  rpc ListAssessmentGrades(ListAssessmentGradesRequest) returns (ListAssessmentGradesResponse);
+}
+
+enum QuestionKind {
+  QUESTION_KIND_UNSPECIFIED = 0;
+  QUESTION_KIND_SINGLE_CHOICE = 1;
+  QUESTION_KIND_MULTIPLE_CHOICE = 2;
+  QUESTION_KIND_TRUE_FALSE = 3;
+  QUESTION_KIND_SHORT_ANSWER = 4;
+  QUESTION_KIND_ESSAY = 5;
+  QUESTION_KIND_CODING = 6;
+}
+
+enum GradeStatus {
+  GRADE_STATUS_UNSPECIFIED = 0;
+  GRADE_STATUS_DRAFT = 1;
+  GRADE_STATUS_REVIEWED = 2;
+  GRADE_STATUS_RELEASED = 3;
+}
+
+enum ItemStatus {
+  ITEM_STATUS_UNSPECIFIED = 0;
+  ITEM_STATUS_AUTO_GRADED = 1;
+  ITEM_STATUS_PENDING_MANUAL = 2;
+  ITEM_STATUS_MANUAL_GRADED = 3;
+}
+
+enum ReleaseMode {
+  RELEASE_MODE_UNSPECIFIED = 0;
+  RELEASE_MODE_AFTER_SUBMIT = 1;
+  RELEASE_MODE_AT_TIME = 2;
+  RELEASE_MODE_MANUAL = 3;
+  RELEASE_MODE_NEVER = 4;
+}
+
+message GradeAttemptRequest {
+  string attempt_id = 1;
+  string assessment_id = 2;
+  int64 user_id = 3;
+  string participant_id = 4;
+  int64 tenant_id = 5;
+  google.protobuf.Timestamp submitted_at = 6;
+  repeated QuestionToGrade questions = 7;
+  ReleaseMode release_mode = 8;
+  google.protobuf.Timestamp release_at = 9;
+}
+
+message QuestionToGrade {
+  string assessment_question_id = 1;
+  QuestionKind kind = 2;
+  string points = 3;
+  int32 revision_number = 4;
+  repeated string correct_option_ids = 5;
+  repeated string selected_option_ids = 6;
+  string text_answer = 7;
+  string correct_text = 8;
+}
+
+message GetAttemptGradeRequest {
+  string attempt_id = 1;
+}
+
+message ReleaseAttemptGradeRequest {
+  string attempt_id = 1;
+  int64 actor_user_id = 2;
+}
+
+message ListAssessmentGradesRequest {
+  string assessment_id = 1;
+  repeated string attempt_ids = 2;
+}
+
+message GradeAttemptResponse {
+  string grade_id = 1;
+  string attempt_id = 2;
+  GradeStatus status = 3;
+  string formula_version = 4;
+  string auto_score = 5;
+  string max_auto_score = 6;
+  string max_score = 7;
+  int32 pending_manual_count = 8;
+  bool already_graded = 9;
+  google.protobuf.Timestamp graded_at = 10;
+  repeated QuestionResult results = 11;
+  google.protobuf.Timestamp released_at = 12;
+  ReleaseMode release_mode = 13;
+  google.protobuf.Timestamp release_at = 14;
+  string manual_score = 15;
+}
+
+message QuestionResult {
+  string assessment_question_id = 1;
+  ItemStatus status = 2;
+  string points = 3;
+  string awarded = 4;
+  int32 revision_number = 5;
+  string manual_comment = 6;
+  int32 manual_version = 7;
+  string graded_by_name = 8;
+  google.protobuf.Timestamp manual_graded_at = 9;
+}
+
+message ListAssessmentGradesResponse {
+  repeated GradeSummary grades = 1;
+}
+
+message GradeSummary {
+  string grade_id = 1;
+  string attempt_id = 2;
+  int64 user_id = 3;
+  string participant_id = 4;
+  GradeStatus status = 5;
+  string auto_score = 6;
+  string max_score = 7;
+  int32 pending_manual_count = 8;
+  google.protobuf.Timestamp submitted_at = 9;
+  google.protobuf.Timestamp released_at = 10;
+  string manual_score = 11;
+}
+
+message SaveManualGradeRequest {
+  string attempt_id = 1;
+  string assessment_question_id = 2;
+  string score = 3;
+  string comment = 4;
+  string reason = 5;
+  int32 expected_version = 6;
+  int64 grader_user_id = 7;
+  string grader_name = 8;
+}

@@ -1,0 +1,43 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+# =========================
+# Application config (secrets)
+# =========================
+**/src/main/resources/application.properties
+**/src/main/resources/application-dev.properties
+/EXM003/
+
+# Local Assessment demo seed data
+/scripts/seed_java_assessment_20_questions.sql
+/src/main/java/fa/training/assessmentservice/config/JavaAssessmentDataSeeder.java

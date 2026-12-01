@@ -1,0 +1,52 @@
+[
+  {
+    "id": 1,
+    "code": "AUTO_TEST",
+    "name": "Automation Test",
+    "isActive": true,
+    "createdAt": "2026-08-01T08:00:00Z",
+    "updatedAt": "2026-08-05T09:30:00Z",
+    "createdBy": "Admin",
+    "updatedBy": "Admin"
+  },
+  {
+    "id": 2,
+    "code": "JAVA",
+    "name": "Java Development",
+    "isActive": true,
+    "createdAt": "2026-08-01T08:00:00Z",
+    "updatedAt": "2026-08-05T09:30:00Z",
+    "createdBy": "Admin",
+    "updatedBy": "Admin"
+  },
+  {
+    "id": 3,
+    "code": "DOT_NET",
+    "name": ".NET Development",
+    "isActive": true,
+    "createdAt": "2026-08-01T08:00:00Z",
+    "updatedAt": "2026-08-05T09:30:00Z",
+    "createdBy": "Admin",
+    "updatedBy": "Admin"
+  },
+  {
+    "id": 4,
+    "code": "FRONTEND",
+    "name": "Frontend Development",
+    "isActive": true,
+    "createdAt": "2026-08-01T08:00:00Z",
+    "updatedAt": "2026-08-05T09:30:00Z",
+    "createdBy": "Admin",
+    "updatedBy": "Admin"
+  },
+  {
+    "id": 5,
+    "code": "DEVOPS",
+    "name": "DevOps & Cloud Engineering",
+    "isActive": true,
+    "createdAt": "2026-08-01T08:00:00Z",
+    "updatedAt": "2026-08-05T09:30:00Z",
+    "createdBy": "Admin",
+    "updatedBy": "Admin"
+  }
+]
