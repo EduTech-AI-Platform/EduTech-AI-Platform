@@ -1,0 +1,99 @@
+{
+  "project": "EduTech-AI-Platform (Microservice2026)",
+  "version": 1,
+  "activeFeatureRule": "Work on one feature at a time; check dependencies before starting.",
+  "features": [
+    {
+      "id": "F0-harness",
+      "name": "Agent Harness & Context Setup",
+      "description": "Install project-level BE/FE/Root skills and configure AGENTS.md, feature_list.json, progress.md, session-handoff.md, and verification scripts.",
+      "status": "done",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Project skills installed in root, backend/, and frontend/",
+        "Harness validation score >= 90/100",
+        "Frontend baseline verification commands recorded in progress.md"
+      ],
+      "evidence": [
+        "validate-harness.mjs: Overall 100/100 (5/5 on all 5 subsystems)",
+        "frontend vitest baseline: 54/57 files passed (281/287 tests passed, 3 pre-existing failing test files)",
+        "frontend tsc -b && vite build baseline: 4 pre-existing TS6133 errors in TraineeCurrentCoursesSection.tsx"
+      ]
+    },
+    {
+      "id": "F1-infra-gateway",
+      "name": "Local Infrastructure, Discovery & API Gateway",
+      "description": "Verify Docker Compose infra (PostgreSQL DBs, Redis, RabbitMQ), Eureka discovery-server (:8761), and api-gateway (:8090) routing/JWT/CORS.",
+      "status": "pending",
+      "dependencies": ["F0-harness"],
+      "acceptanceCriteria": [
+        "docker compose exam-dev.yml starts PostgreSQL, Redis, and RabbitMQ cleanly",
+        "discovery-server and api-gateway tests pass",
+        "Gateway routes and CORS verified for frontend (:5173)"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F2-user-service",
+      "name": "User Service Implementation",
+      "description": "Implement user-service (:5020, userdb) aggregates, REST endpoints, security/JWT integration, and unit/integration tests.",
+      "status": "pending",
+      "dependencies": ["F1-infra-gateway"],
+      "acceptanceCriteria": [
+        "User profile, role, permission, department APIs implemented under userdb",
+        "mvn -f backend/services/user-service/pom.xml test passes",
+        "Gateway routes /api/users/** verified"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F3-course-service",
+      "name": "Course Service Implementation",
+      "description": "Implement course-service (:5010, coursedb) aggregates (course, training program, class, enrollment, schedule) and tests.",
+      "status": "pending",
+      "dependencies": ["F1-infra-gateway", "F2-user-service"],
+      "acceptanceCriteria": [
+        "Course, class, enrollment, schedule CRUD & domain rules implemented under coursedb",
+        "mvn -f backend/services/course-service/pom.xml test passes",
+        "No cross-service DB/entity sharing with user-service"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F4-assessment-attempt-grading",
+      "name": "Assessment, Attempt, Grading & Notification Contracts",
+      "description": "Verify and align REST and RabbitMQ event contracts across assessment-service, attempt-service, grading-service, and notification-service.",
+      "status": "pending",
+      "dependencies": ["F1-infra-gateway"],
+      "acceptanceCriteria": [
+        "All existing tests pass across assessment, attempt, grading, and notification services",
+        "RabbitMQ event contracts documented and tested"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F5-reporting-service",
+      "name": "Reporting Service Projections & Exports",
+      "description": "Implement reporting-service (:5030) read models, event consumers, and reporting endpoints.",
+      "status": "pending",
+      "dependencies": ["F3-course-service", "F4-assessment-attempt-grading"],
+      "acceptanceCriteria": [
+        "Read-model projections updated via events/APIs without direct cross-DB queries",
+        "mvn -f backend/services/reporting-service/pom.xml test passes"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F6-frontend-integration",
+      "name": "Frontend Feature Integration & E2E Verification",
+      "description": "Connect usermanagement, coursemanagement, and testmanagement features in frontend/ to API Gateway (:8090) and verify UI + tests.",
+      "status": "pending",
+      "dependencies": ["F2-user-service", "F3-course-service", "F4-assessment-attempt-grading"],
+      "acceptanceCriteria": [
+        "npm --prefix frontend run lint, test, and build pass",
+        "Core user, course, and assessment flows verified through API Gateway"
+      ],
+      "evidence": []
+    }
+  ]
+}
