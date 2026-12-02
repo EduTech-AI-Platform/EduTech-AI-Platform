@@ -1,0 +1,24 @@
+package fa.training.userservice.system.auth.authentication.dto.request;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.Builder;
+import com.fasterxml.jackson.annotation.JsonAlias;
+
+@Builder
+public record LoginRequest(
+
+        @NotBlank(message = "Email is required")
+        String email,
+
+        @NotBlank(message = "Password is required")
+        @Size(min = 5, message = "Password must be at least 5 characters long")
+        String password,
+
+        @JsonAlias("isRememberedMe")
+        boolean rememberMe
+) {
+    public LoginRequest(String email, String password) {
+        this(email, password, false);
+    }
+}

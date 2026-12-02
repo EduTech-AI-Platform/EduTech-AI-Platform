@@ -1,0 +1,26 @@
+package fa.training.userservice.system.auth.token.onetime;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.Instant;
+import java.util.Optional;
+
+@Repository
+public interface OneTimeTokenRepository extends JpaRepository<OneTimeToken, Long> {
+
+    Optional<OneTimeToken> findByTokenHashAndType(String tokenHash, OneTimeToken.TokenType type);
+
+    void deleteByUserId(Long userId);
+
+    @Modifying
+    @Query("DELETE FROM OneTimeToken t WHERE t.user.id = :userId AND t.type = :type AND t.used = false")
+    int deleteUnusedByUserAndType(@Param("userId") Long userId, @Param("type") OneTimeToken.TokenType type);
+
+    @Modifying
+    @Query("DELETE FROM OneTimeToken t WHERE t.expiryDate < :now OR t.used = true")
+    int deleteAllExpiredOrUsed(@Param("now") Instant now);
+}
