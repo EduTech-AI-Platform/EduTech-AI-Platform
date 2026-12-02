@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><title>Your FAMS account</title></head>
+<body style="font-family:Arial,sans-serif;line-height:1.6;color:#222">
+<h2>Hello <span th:text="${fullName}">there</span>,</h2>
+<p>An administrator has created a FAMS account for you.</p>
+<p>Email: <strong th:text="${email}"></strong><br>
+Temporary password: <strong th:text="${temporaryPassword}"></strong><br>
+Valid until: <span th:text="${expiresAt}"></span></p>
+<p><a th:href="${loginUrl}">Log in to FAMS</a></p>
+<p>Sign in using these credentials. You must choose a new password before accessing the system.
+After login, you will be directed to the secure password change page.</p>
+<p>Do not share this email. If these credentials have expired or you did not expect this account, contact your administrator.</p>
+</body></html>
