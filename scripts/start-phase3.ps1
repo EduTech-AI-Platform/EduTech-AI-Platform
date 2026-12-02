@@ -1,0 +1,94 @@
+param(
+    [switch]$SkipInfra,
+    [switch]$SkipFrontend,
+    [int]$TimeoutSeconds = 120
+)
+
+$ErrorActionPreference = 'Stop'
+$projectRoot = Split-Path $PSScriptRoot -Parent
+
+function Wait-HttpOk {
+    param(
+        [string]$Name,
+        [string]$Url,
+        [int]$TimeoutSec
+    )
+
+    Write-Host "Waiting for $Name at $Url ..." -ForegroundColor Cyan
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $resp = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
+            if ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300) {
+                Write-Host "$Name is UP ($($resp.StatusCode))." -ForegroundColor Green
+                return
+            }
+        } catch {
+            Start-Sleep -Seconds 1
+        }
+    }
+    Write-Warning "$Name did not respond with 2xx within $TimeoutSec seconds. Check its terminal window."
+}
+
+function Start-ServiceWindow {
+    param(
+        [string]$Title,
+        [string]$WorkingDir,
+        [string]$Command
+    )
+
+    $fullCmd = "`$Host.UI.RawUI.WindowTitle = '$Title'; Set-Location '$WorkingDir'; $Command"
+    Start-Process powershell.exe -ArgumentList @('-NoExit', '-Command', $fullCmd) | Out-Null
+}
+
+if (-not $SkipInfra) {
+    Write-Host 'Step 1/6: Starting Docker infrastructure (Postgres, Redis, RabbitMQ)...' -ForegroundColor Yellow
+    & (Join-Path $PSScriptRoot 'start-infra.ps1')
+}
+
+Write-Host 'Step 2/6: Starting discovery-server (:8761)...' -ForegroundColor Yellow
+Start-ServiceWindow `
+    -Title 'discovery-server (:8761)' `
+    -WorkingDir (Join-Path $projectRoot 'backend\services\discovery-server') `
+    -Command '.\mvnw.cmd spring-boot:run'
+Wait-HttpOk -Name 'discovery-server' -Url 'http://localhost:8761/actuator/health' -TimeoutSec $TimeoutSeconds
+
+Write-Host 'Step 3/6: Starting user-service (:5020)...' -ForegroundColor Yellow
+Start-ServiceWindow `
+    -Title 'user-service (:5020)' `
+    -WorkingDir (Join-Path $projectRoot 'backend\services\user-service') `
+    -Command '.\mvnw.cmd spring-boot:run'
+Wait-HttpOk -Name 'user-service' -Url 'http://localhost:5020/api/auth/jwks' -TimeoutSec $TimeoutSeconds
+
+Write-Host 'Step 4/6: Starting course-service (:5010)...' -ForegroundColor Yellow
+Start-ServiceWindow `
+    -Title 'course-service (:5010)' `
+    -WorkingDir (Join-Path $projectRoot 'backend\services\course-service') `
+    -Command '.\mvnw.cmd spring-boot:run'
+Wait-HttpOk -Name 'course-service' -Url 'http://localhost:5010/actuator/health' -TimeoutSec $TimeoutSeconds
+
+Write-Host 'Step 5/6: Starting api-gateway (:8090)...' -ForegroundColor Yellow
+Start-ServiceWindow `
+    -Title 'api-gateway (:8090)' `
+    -WorkingDir (Join-Path $projectRoot 'backend\services\api-gateway') `
+    -Command '.\mvnw.cmd spring-boot:run'
+Wait-HttpOk -Name 'api-gateway' -Url 'http://localhost:8090/v3/api-docs' -TimeoutSec $TimeoutSeconds
+
+if (-not $SkipFrontend) {
+    Write-Host 'Step 6/6: Starting frontend (:5173)...' -ForegroundColor Yellow
+    Start-ServiceWindow `
+        -Title 'frontend (:5173)' `
+        -WorkingDir (Join-Path $projectRoot 'frontend') `
+        -Command 'npm run dev'
+}
+
+Write-Host ''
+Write-Host 'Phase 1-3 stack started:' -ForegroundColor Green
+Write-Host '  - Eureka:         http://localhost:8761'
+Write-Host '  - API Gateway:    http://localhost:8090/v3/api-docs'
+Write-Host '  - Swagger UI:     http://localhost:8090/swagger-ui.html'
+Write-Host '  - User Service:   http://localhost:5020/api/auth/jwks'
+Write-Host '  - Course Service: http://localhost:5010/actuator/health'
+if (-not $SkipFrontend) {
+    Write-Host '  - Frontend:       http://localhost:5173'
+}

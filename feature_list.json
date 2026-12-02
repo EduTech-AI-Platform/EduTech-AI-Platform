@@ -1,7 +1,16 @@
 {
   "project": "EduTech-AI-Platform (Microservice2026)",
-  "version": 1,
+  "version": 2,
   "activeFeatureRule": "Work on one feature at a time; check dependencies before starting.",
+  "migrationStrategy": {
+    "approach": "Strangler Fig",
+    "notes": [
+      "Monolith (:8080) stays running as temporary Auth/JWKS provider and fallback for /api/** until each module is migrated.",
+      "Legacy Course Management (SRS UC-01..UC-40) is migrated gradually into course-service; gateway route switches to the new service only after the migrated endpoints pass tests.",
+      "New online-course and AI lesson video features are NOT migrated from the monolith; they are built new in course-service and lesson-media-service.",
+      "Each service owns its own database; no cross-service DB/entity sharing."
+    ]
+  },
   "features": [
     {
       "id": "F0-harness",
@@ -23,41 +32,62 @@
     {
       "id": "F1-infra-gateway",
       "name": "Local Infrastructure, Discovery & API Gateway",
-      "description": "Verify Docker Compose infra (PostgreSQL DBs, Redis, RabbitMQ), Eureka discovery-server (:8761), and api-gateway (:8090) routing/JWT/CORS.",
-      "status": "pending",
+      "description": "Verify Docker Compose infra (PostgreSQL DBs, Redis, RabbitMQ), Eureka discovery-server (:8761), and api-gateway (:8090) routing/JWT/CORS, including Strangler Fig fallback to the monolith (:8080).",
+      "status": "done",
       "dependencies": ["F0-harness"],
       "acceptanceCriteria": [
         "docker compose exam-dev.yml starts PostgreSQL, Redis, and RabbitMQ cleanly",
         "discovery-server and api-gateway tests pass",
-        "Gateway routes and CORS verified for frontend (:5173)"
+        "Gateway routes and CORS verified for frontend (:5173)",
+        "Migrated routes go to new services; non-migrated /api/** routes fall back to monolith :8080",
+        "JWT validation via monolith JWKS verified"
       ],
-      "evidence": []
+      "evidence": [
+        "docker ps: all 8 containers up (assessment/attempt/grading/notification/course/user DBs, redis:6380, rabbitmq:5672 healthy); pg_isready ok on coursedb & userdb; redis-cli PING -> PONG",
+        "discovery-server ./mvnw.cmd test: 1/1 passed",
+        "api-gateway ./mvnw.cmd test: 3/3 passed (contextLoads, corsPreflightAllowsFrontendOrigin, protectedEndpointsRequireAuthentication)"
+      ],
+      "notes": "Added application.properties and test application.properties to discovery-server and api-gateway; refined SecurityConfig PUBLIC_PATHS so /api/auth/me requires JWT while public auth/OAuth2/password-policy paths are permitted."
     },
     {
       "id": "F2-user-service",
       "name": "User Service Implementation",
       "description": "Implement user-service (:5020, userdb) aggregates, REST endpoints, security/JWT integration, and unit/integration tests.",
-      "status": "pending",
+      "status": "done",
       "dependencies": ["F1-infra-gateway"],
       "acceptanceCriteria": [
         "User profile, role, permission, department APIs implemented under userdb",
         "mvn -f backend/services/user-service/pom.xml test passes",
         "Gateway routes /api/users/** verified"
       ],
-      "evidence": []
+      "evidence": [
+        "user-service ./mvnw.cmd test (H2): 6/6 passed (ManagedTraineeServiceImplTest 3/3, UserServiceIntegrationTests 3/3 covering /api/auth/login, /api/auth/jwks, /api/me/access, /api/users, /api/roles, /api/departments, /api/profile, /api/internal/users/**, and Course Management permission/menu seeding)",
+        "user-service Flyway + ddl-auto=validate against PostgreSQL exam-user-db (localhost:5438/userdb): V1__init_userdb.sql migrated cleanly, 3/3 integration tests passed",
+        "api-gateway ./mvnw.cmd test: 3/3 passed with user-service Strangler Fig routes ordered before monolith fallback"
+      ],
+      "notes": "Ported system/auth, system/menu, usermanagement, base, common, security, and user initializers + CourseModuleRegistrations marker permissions/menus. Decoupled Department.slotPatterns and refactored managedtrainee to call course-service via CourseQueryClient; exposed /api/internal/users/** for course-service."
     },
     {
-      "id": "F3-course-service",
-      "name": "Course Service Implementation",
-      "description": "Implement course-service (:5010, coursedb) aggregates (course, training program, class, enrollment, schedule) and tests.",
-      "status": "pending",
+      "id": "F3-course-service-migration",
+      "name": "Course Service - Legacy Course Management Migration",
+      "description": "Migrate legacy Course Management (SRS UC-01..UC-40) from the monolith into course-service (:5010, coursedb): course, training program, class, enrollment, schedule. Reuse existing business rules from monolith code.",
+      "status": "done",
       "dependencies": ["F1-infra-gateway", "F2-user-service"],
       "acceptanceCriteria": [
+        "Inventory of migrated UCs and their monolith source classes recorded in progress.md",
         "Course, class, enrollment, schedule CRUD & domain rules implemented under coursedb",
+        "Data migration plan from monolith DB to coursedb documented (scripts or seed)",
+        "Gateway route for migrated course endpoints switched from monolith to course-service",
         "mvn -f backend/services/course-service/pom.xml test passes",
         "No cross-service DB/entity sharing with user-service"
       ],
-      "evidence": []
+      "evidence": [
+        "course-service ./mvnw.cmd test (H2): 2/2 passed (CourseServiceIntegrationTests: contextLoadsAndInternalEndpointsWork, dashboardSummaryWorksWithAuthenticatedActor)",
+        "course-service Flyway + ddl-auto=validate against PostgreSQL exam-course-db (localhost:5437/coursedb): V1__init_coursedb.sql (110 DDL statements) applied cleanly on PostgreSQL 16.14, 2/2 integration tests passed",
+        "user-service ./mvnw.cmd test (H2): 6/6 passed after adding /api/internal/users/trainees/by-email",
+        "api-gateway ./mvnw.cmd test: 3/3 passed with Strangler Fig routes for /api/topics/**, /api/training-programs/**, /api/training-classes/**, /api/enrollments/**, /api/calendars/**, /api/course-dashboard/**, /api/me/attendance, /api/me/schedule**, etc. routed to lb://course-service before monolith fallback"
+      ],
+      "notes": "Ported all 33 course_manager entities, 25 controllers (including ClassTopicMarkController), services, DTOs, MapStruct mappers, repositories, and 17 course initializers. Decoupled CalendarBlock, ClassActivity, ClassStaff, Enrollment, ScheduledActivity, SlotPattern, and TrainingClass from User/Trainee/Department JPA entities via Long IDs + snapshot fields and UserDirectoryClient REST calls. Exposed /api/internal/managed-trainees/** for user-service and added CourseDomainEventPublisher (RabbitMQ edutech.course.events)."
     },
     {
       "id": "F4-assessment-attempt-grading",
@@ -76,7 +106,7 @@
       "name": "Reporting Service Projections & Exports",
       "description": "Implement reporting-service (:5030) read models, event consumers, and reporting endpoints.",
       "status": "pending",
-      "dependencies": ["F3-course-service", "F4-assessment-attempt-grading"],
+      "dependencies": ["F3-course-service-migration", "F4-assessment-attempt-grading"],
       "acceptanceCriteria": [
         "Read-model projections updated via events/APIs without direct cross-DB queries",
         "mvn -f backend/services/reporting-service/pom.xml test passes"
@@ -88,10 +118,111 @@
       "name": "Frontend Feature Integration & E2E Verification",
       "description": "Connect usermanagement, coursemanagement, and testmanagement features in frontend/ to API Gateway (:8090) and verify UI + tests.",
       "status": "pending",
-      "dependencies": ["F2-user-service", "F3-course-service", "F4-assessment-attempt-grading"],
+      "dependencies": ["F2-user-service", "F3-course-service-migration", "F4-assessment-attempt-grading"],
       "acceptanceCriteria": [
         "npm --prefix frontend run lint, test, and build pass",
         "Core user, course, and assessment flows verified through API Gateway"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F7-online-course",
+      "name": "Online Course (Coursera-style) Learning Experience",
+      "description": "Extend course-service with online learning: course -> module -> lesson structure, lesson types (video, slide, reading, quiz link), self-enrollment, learner progress tracking, and course publish/unpublish.",
+      "status": "pending",
+      "dependencies": ["F3-course-service-migration"],
+      "acceptanceCriteria": [
+        "Module and lesson CRUD with ordering implemented under coursedb",
+        "Learner can enroll, open lessons, and mark lessons complete; progress % calculated per course",
+        "Only published courses are visible to learners",
+        "Quiz lessons reference assessment-service by ID only (no shared DB)",
+        "mvn -f backend/services/course-service/pom.xml test passes",
+        "Frontend course catalog, course detail, and lesson player pages work through API Gateway"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F8-lesson-media-service-setup",
+      "name": "Lesson Media Service Skeleton & Async Job Model",
+      "description": "Create lesson-media-service (own DB, e.g. mediadb) registered in Eureka and routed by api-gateway. Define the generation job model and RabbitMQ-based async pipeline with job status for the frontend.",
+      "status": "pending",
+      "dependencies": ["F1-infra-gateway", "F7-online-course"],
+      "acceptanceCriteria": [
+        "Service starts, registers in Eureka, and is reachable via /api/lesson-media/** through the gateway",
+        "Entities: GenerationJob, SlideDeck, Slide (per-slide content, narration script, image path, audio path, voice, version)",
+        "Job status lifecycle (QUEUED, RUNNING, SUCCEEDED, FAILED) exposed via REST",
+        "Long-running steps executed asynchronously through RabbitMQ, not in the HTTP request thread",
+        "AI provider API keys stored only in backend config/env, never exposed to frontend",
+        "Unit tests for job state transitions pass"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F9-ai-slide-generation",
+      "name": "AI Slide Content Generation & PPTX Rendering",
+      "description": "Generate structured slide content (title, bullet points, narration script per slide) from lesson topic/objectives using an AI model, then render it into a PPTX file.",
+      "status": "pending",
+      "dependencies": ["F8-lesson-media-service-setup"],
+      "acceptanceCriteria": [
+        "AI output validated against a JSON schema before rendering; invalid output is retried or fails the job clearly",
+        "PPTX generated and stored with a link to the lesson",
+        "User can preview and edit slide content/narration before continuing to the next step",
+        "Tests cover schema validation and PPTX rendering with a mocked AI response"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F10-slide-image-export",
+      "name": "Export Slides to Images & Verify",
+      "description": "Convert each slide of the PPTX into an image and run automated checks on the output.",
+      "status": "pending",
+      "dependencies": ["F9-ai-slide-generation"],
+      "acceptanceCriteria": [
+        "One image per slide stored and linked to its Slide record",
+        "Checks: slide count matches image count, images are not blank, text is not overflowing the slide area",
+        "Failed checks mark the job FAILED with a readable reason"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F11-ai-tts-narration",
+      "name": "AI Text-to-Speech Narration per Slide",
+      "description": "Generate narration audio for each slide from its narration script using an AI TTS provider, with selectable voice.",
+      "status": "pending",
+      "dependencies": ["F9-ai-slide-generation"],
+      "acceptanceCriteria": [
+        "API lists available voices",
+        "One audio file per slide stored with voice and version recorded",
+        "Audio duration saved per slide for video timing",
+        "Tests use a mocked TTS provider"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F12-lecture-video-compose",
+      "name": "Full AI Lecture Video Composition",
+      "description": "Compose slide images and narration audio into a full lecture video (e.g. using ffmpeg) and attach it to the lesson as a video lesson.",
+      "status": "pending",
+      "dependencies": ["F10-slide-image-export", "F11-ai-tts-narration"],
+      "acceptanceCriteria": [
+        "Each slide image is displayed for the duration of its audio",
+        "Final video stored and linked to the lesson in course-service by ID",
+        "Frontend shows job progress and plays the finished video in the lesson player",
+        "End-to-end test: topic -> slides -> images -> audio -> video succeeds with mocked AI providers"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "F13-video-regeneration",
+      "name": "Regenerate Video by Selected Slides & Voice",
+      "description": "Allow the user to select a list of slides and a voice to regenerate, re-creating only those slides' assets and recomposing the video.",
+      "status": "pending",
+      "dependencies": ["F12-lecture-video-compose"],
+      "acceptanceCriteria": [
+        "Request accepts slide IDs/numbers and voice ID",
+        "Only selected slides get new image/audio versions; unselected slides reuse existing assets",
+        "Previous video version is kept so the user can compare or roll back",
+        "Frontend UI to pick slides and voice, then track the regeneration job"
       ],
       "evidence": []
     }
