@@ -21,7 +21,23 @@ import java.util.List;
 public class SecurityConfig {
 
     private static final String[] PUBLIC_PATHS = {
-            "/api/auth/**", "/error", "/actuator/health"
+            "/api/auth/login",
+            "/api/auth/2fa/verify",
+            "/api/auth/refresh",
+            "/api/auth/logout",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/auth/set-password/**",
+            "/api/auth/account-setup/**",
+            "/api/auth/jwks",
+            "/api/password-policies/public",
+            "/oauth2/**",
+            "/login/oauth2/**",
+            "/verify/**",
+            "/set-password",
+            "/set-password/**",
+            "/error",
+            "/actuator/health"
     };
     private static final String[] GUEST_PUBLIC_PATHS = {
             "/api/v1/guest/enter", "/api/v1/guest/links/preview", "/api/v1/guest/links/join"
