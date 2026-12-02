@@ -24,7 +24,33 @@ Tài liệu hướng dẫn khởi chạy đầy đủ các thành phần đã mi
 
 ---
 
-## 2. Chạy nhanh bằng Script
+## 2. Chạy nhanh bằng Docker Compose (Khuyên dùng khi ít sửa code BE)
+
+Chạy 1 lệnh để bật toàn bộ hạ tầng + `discovery-server`, `user-service`, `course-service`, `api-gateway` trong Docker:
+
+```powershell
+# Lần đầu (hoặc sau khi sửa code Java) thêm -Build:
+.\scripts\start-phase3.ps1 -Docker -Build
+
+# Các lần sau (khởi động lại cực nhanh):
+.\scripts\start-phase3.ps1 -Docker
+```
+
+Hoặc chạy trực tiếp `docker compose`:
+
+```powershell
+docker compose --env-file backend/services/docker/exam.env -f backend/services/docker/exam-dev.yml --profile phase3 up -d
+```
+
+Dừng toàn bộ container Phase 3:
+
+```powershell
+docker compose --env-file backend/services/docker/exam.env -f backend/services/docker/exam-dev.yml --profile phase3 down
+```
+
+---
+
+## 3. Chạy nhanh bằng Script local (không đóng gói Docker BE)
 
 Mở PowerShell tại thư mục gốc repo `d:\VS Studio\EduTech-AI-Platform` và chạy:
 

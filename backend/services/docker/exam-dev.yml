@@ -65,6 +65,11 @@ services:
       - "127.0.0.1:5437:5432"
     volumes:
       - course_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d coursedb"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   user-db:
     image: postgres:16-alpine
@@ -78,6 +83,11 @@ services:
       - "127.0.0.1:5438:5432"
     volumes:
       - user_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d userdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
@@ -85,6 +95,11 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   rabbitmq:
     image: rabbitmq:4.2-management
@@ -123,6 +138,126 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       EUREKA_CLIENT_ENABLED: "false"
+
+  discovery-server:
+    profiles: ["phase3"]
+    build:
+      context: ../discovery-server
+      dockerfile: ../docker/java-service.Dockerfile
+    image: exam/discovery-server:dev
+    container_name: exam-discovery-server
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8761:8761"
+    environment:
+      EUREKA_INSTANCE_HOSTNAME: discovery-server
+
+  user-service:
+    profiles: ["phase3"]
+    build:
+      context: ../user-service
+      dockerfile: ../docker/java-service.Dockerfile
+    image: exam/user-service:dev
+    container_name: exam-user-service
+    restart: unless-stopped
+    depends_on:
+      user-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5020:5020"
+    env_file:
+      - exam.env
+    environment:
+      DB_HOST: user-db
+      DB_PORT: "5432"
+      DB_NAME: userdb
+      DB_USER: ${POSTGRES_USER}
+      DB_PASS: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASSWORD}
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      COURSE_SERVICE_URL: http://course-service:5010
+      JWT_PRIVATE_KEY_FILE: /tmp/jwt-private.pem
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: user-service
+
+  course-service:
+    profiles: ["phase3"]
+    build:
+      context: ../course-service
+      dockerfile: ../docker/java-service.Dockerfile
+    image: exam/course-service:dev
+    container_name: exam-course-service
+    restart: unless-stopped
+    depends_on:
+      course-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5010:5010"
+    env_file:
+      - exam.env
+    environment:
+      DB_HOST: course-db
+      DB_PORT: "5432"
+      DB_NAME: coursedb
+      DB_USER: ${POSTGRES_USER}
+      DB_PASS: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASSWORD}
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWKS_URI: http://user-service:5020/api/auth/jwks
+      USER_SERVICE_URL: http://user-service:5020
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: course-service
+
+  api-gateway:
+    profiles: ["phase3"]
+    build:
+      context: ../api-gateway
+      dockerfile: ../docker/java-service.Dockerfile
+    image: exam/api-gateway:dev
+    container_name: exam-api-gateway
+    restart: unless-stopped
+    depends_on:
+      discovery-server:
+        condition: service_started
+      user-service:
+        condition: service_started
+      course-service:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8090:8090"
+    env_file:
+      - exam.env
+    environment:
+      EUREKA_URL: http://discovery-server:8761/eureka
+      JWKS_URI: http://user-service:5020/api/auth/jwks
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      MONOLITH_BASE_URL: http://host.docker.internal:8080
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
 
 volumes:
   assessment_db_data:

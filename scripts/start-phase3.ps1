@@ -1,4 +1,6 @@
 param(
+    [switch]$Docker,
+    [switch]$Build,
     [switch]$SkipInfra,
     [switch]$SkipFrontend,
     [int]$TimeoutSeconds = 120
@@ -39,6 +41,31 @@ function Start-ServiceWindow {
 
     $fullCmd = "`$Host.UI.RawUI.WindowTitle = '$Title'; Set-Location '$WorkingDir'; $Command"
     Start-Process powershell.exe -ArgumentList @('-NoExit', '-Command', $fullCmd) | Out-Null
+}
+
+if ($Docker) {
+    $composeFile = Join-Path $projectRoot 'backend\services\docker\exam-dev.yml'
+    $envExample = Join-Path $projectRoot 'backend\services\docker\exam.env.example'
+    $envFile = Join-Path $projectRoot 'backend\services\docker\exam.env'
+    if (-not (Test-Path $envFile)) {
+        Copy-Item $envExample $envFile
+    }
+    $composeArgs = @('compose', '--env-file', $envFile, '-f', $composeFile, '--profile', 'phase3', 'up', '-d')
+    if ($Build) {
+        $composeArgs += '--build'
+    }
+    Write-Host 'Starting Phase 1-3 infra + backend services via Docker Compose...' -ForegroundColor Yellow
+    & docker @composeArgs
+    if (-not $SkipFrontend) {
+        Write-Host 'Starting frontend (:5173)...' -ForegroundColor Yellow
+        Start-ServiceWindow `
+            -Title 'frontend (:5173)' `
+            -WorkingDir (Join-Path $projectRoot 'frontend') `
+            -Command 'npm run dev'
+    }
+    Write-Host ''
+    Write-Host 'Phase 1-3 Docker stack started. Run: docker compose --env-file backend\services\docker\exam.env -f backend\services\docker\exam-dev.yml --profile phase3 ps' -ForegroundColor Green
+    exit 0
 }
 
 if (-not $SkipInfra) {
