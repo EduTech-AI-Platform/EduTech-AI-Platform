@@ -1,0 +1,19 @@
+package fa.training.userservice.exception.error;
+
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+
+import java.util.List;
+import java.util.Map;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+public class ValidationErrorResponse {
+
+    String message;
+    Map<String, List<String>> errors;
+}
