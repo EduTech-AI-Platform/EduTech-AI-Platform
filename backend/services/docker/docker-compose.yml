@@ -151,6 +151,10 @@ services:
       - "127.0.0.1:8761:8761"
     environment:
       EUREKA_INSTANCE_HOSTNAME: discovery-server
+    deploy:
+      resources:
+        limits:
+          memory: 384M
 
   user-service:
     profiles: ["phase3"]
@@ -188,6 +192,10 @@ services:
       JWT_PRIVATE_KEY_FILE: /tmp/jwt-private.pem
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
       EUREKA_INSTANCE_HOSTNAME: user-service
+    deploy:
+      resources:
+        limits:
+          memory: 768M
 
   course-service:
     profiles: ["phase3"]
@@ -229,6 +237,10 @@ services:
       USER_SERVICE_URL: http://user-service:5020
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
       EUREKA_INSTANCE_HOSTNAME: course-service
+    deploy:
+      resources:
+        limits:
+          memory: 768M
 
   api-gateway:
     profiles: ["phase3"]
@@ -256,6 +268,10 @@ services:
       MONOLITH_BASE_URL: http://host.docker.internal:8080
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
       EUREKA_INSTANCE_HOSTNAME: api-gateway
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
 volumes:
   assessment_db_data:
