@@ -11,3 +11,5 @@ dist/
 .DS_Store
 progress.md
 session-handoff.md
+application.properties
+application-*.properties

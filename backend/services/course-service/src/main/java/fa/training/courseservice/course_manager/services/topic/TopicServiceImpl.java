@@ -317,6 +317,8 @@ public class TopicServiceImpl
             entity.setStatus(TopicStatus.DRAFT);
         }
 
+        validateScores(request, ctx);
+
         // Validate assessment schemes if provided in request
         if (request.getAssessmentSchemes() != null && !request.getAssessmentSchemes().isEmpty()) {
             topicAssessmentValidator.validateAssessmentWeights(request.getAssessmentSchemes());
@@ -346,21 +348,7 @@ public class TopicServiceImpl
             return;
         }
 
-        if (request.getMaxRetakeCount() != null) {
-            if (request.getMaxRetakeCount() < 0 || request.getMaxRetakeCount() > 10) {
-                ctx.add("maxRetakeCount", "Max retake count must be between 0 and 10");
-            }
-        }
-
-        if (request.getPassingScore() != null &&
-                (request.getPassingScore().compareTo(BigDecimal.ZERO) < 0 || request.getPassingScore().compareTo(BigDecimal.TEN) > 0)) {
-            ctx.add("passingScore", "Passing score must be between 0.0 and 10.0");
-        }
-
-        if (request.getRetakeScoreCap() != null &&
-                (request.getRetakeScoreCap().compareTo(BigDecimal.ZERO) < 0 || request.getRetakeScoreCap().compareTo(BigDecimal.TEN) > 0)) {
-            ctx.add("retakeScoreCap", "Retake score cap must be between 0.0 and 10.0");
-        }
+        validateScores(request, ctx);
 
         String code = request.getCode() != null ? request.getCode() : entity.getCode();
         String version = request.getVersion() != null ? request.getVersion() : entity.getVersion();
@@ -870,5 +858,23 @@ public class TopicServiceImpl
             topicAssessmentRepository.saveAll(assessments);
         }
         topicAssessmentRepository.flush();
+    }
+
+    private void validateScores(TopicRequest req, ValidationContext ctx) {
+        if (req.getMaxRetakeCount() != null) {
+            if (req.getMaxRetakeCount() < 0 || req.getMaxRetakeCount() > 10) {
+                ctx.add("maxRetakeCount", "Max retake count must be between 0 and 10");
+            }
+        }
+
+        if (req.getPassingScore() != null &&
+                (req.getPassingScore().compareTo(BigDecimal.ZERO) < 0 || req.getPassingScore().compareTo(BigDecimal.TEN) > 0)) {
+            ctx.add("passingScore", "Passing score must be between 0.0 and 10.0");
+        }
+
+        if (req.getRetakeScoreCap() != null &&
+                (req.getRetakeScoreCap().compareTo(BigDecimal.ZERO) < 0 || req.getRetakeScoreCap().compareTo(BigDecimal.TEN) > 0)) {
+            ctx.add("retakeScoreCap", "Retake score cap must be between 0.0 and 10.0");
+        }
     }
 }

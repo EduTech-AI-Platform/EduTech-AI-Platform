@@ -137,6 +137,34 @@ public class ClassSecurityService {
         assertNotClosed(classId);
     }
 
+    public void assertCanLockMarks(Long classId) {
+        if (classId == null) {
+            throw new ResourceNotFoundException("Class ID must not be null");
+        }
+        CurrentActor principal = getCurrentPrincipal();
+        if (!isAdmin(principal)) {
+            List<String> roles = classStaffRepository.findRoleCodesByTrainingClassIdAndUserId(classId, principal.requireUserId());
+            if (!roles.contains(StaffRole.CLASS_ADMIN) && !roles.contains(StaffRole.MASTER_TRAINER)) {
+                throw new AccessDeniedException("You do not have permission to lock marks for this class.");
+            }
+            assertNotClosed(classId);
+        }
+    }
+
+    public void assertCanUnlockMarks(Long classId) {
+        if (classId == null) {
+            throw new ResourceNotFoundException("Class ID must not be null");
+        }
+        CurrentActor principal = getCurrentPrincipal();
+        if (!isAdmin(principal)) {
+            List<String> roles = classStaffRepository.findRoleCodesByTrainingClassIdAndUserId(classId, principal.requireUserId());
+            if (!roles.contains(StaffRole.CLASS_ADMIN)) {
+                throw new AccessDeniedException("You do not have permission to unlock marks for this class.");
+            }
+        }
+        assertNotClosed(classId);
+    }
+
     public void assertCanViewActivities(Long classId) {
         if (classId == null) {
             throw new ResourceNotFoundException("Class ID must not be null");

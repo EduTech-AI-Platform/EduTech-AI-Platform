@@ -2,6 +2,8 @@ package fa.training.courseservice.course_manager.entites;
 
 import org.hibernate.annotations.ColumnDefault;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -66,6 +68,17 @@ public class ClassTopic {
     @Column(nullable = false)
     @Builder.Default
     boolean additional = false;
+
+    @Column(name = "mark_locked", nullable = false)
+    @ColumnDefault("false")
+    @Builder.Default
+    Boolean markLocked = false;
+
+    @Column(name = "locked_at")
+    LocalDateTime lockedAt;
+
+    @Column(name = "locked_by")
+    Long lockedById;
 
     public boolean isAdditional() {
         return this.additional;

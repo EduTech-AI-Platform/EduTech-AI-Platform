@@ -9,6 +9,7 @@ import fa.training.courseservice.course_manager.dtos.responses.CalendarBlockResp
 import fa.training.courseservice.course_manager.dtos.responses.CalendarDetailResponse;
 import fa.training.courseservice.course_manager.dtos.responses.CalendarOverviewChartResponse;
 import fa.training.courseservice.course_manager.dtos.responses.CalendarVersionSummaryResponse;
+import fa.training.courseservice.course_manager.dtos.responses.OccupiedTrainerSlotResponse;
 import fa.training.courseservice.course_manager.dtos.responses.OccupiedRoomSlotResponse;
 import fa.training.courseservice.course_manager.dtos.responses.StudentScheduleResponses.Classes;
 import fa.training.courseservice.course_manager.dtos.responses.StudentScheduleResponses.Next;
@@ -91,4 +92,9 @@ public interface CalendarService {
      * Lấy danh sách các slot phòng học (Venue/Room) đã bị chiếm bởi các lớp ACTIVE khác.
      */
     List<OccupiedRoomSlotResponse> getOccupiedRooms(Long versionId);
+
+    /**
+     * Lấy danh sách các slot giảng viên (PIC/Trainer) đã bị chiếm bởi các lớp ACTIVE khác.
+     */
+    List<OccupiedTrainerSlotResponse> getOccupiedTrainers(Long versionId);
 }
