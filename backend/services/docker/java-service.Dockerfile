@@ -1,5 +1,6 @@
 FROM amazoncorretto:21-al2023 AS build
 WORKDIR /workspace
+RUN dnf install -y tar gzip && dnf clean all
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw

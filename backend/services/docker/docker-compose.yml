@@ -1,9 +1,9 @@
-name: exam-dev
+name: edu-dev
 
 services:
   assessment-db:
     image: postgres:16-alpine
-    container_name: exam-assessment-db
+    container_name: edu-assessment-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: assessmentdb
@@ -16,7 +16,7 @@ services:
 
   attempt-db:
     image: postgres:16-alpine
-    container_name: exam-attempt-db
+    container_name: edu-attempt-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: attemptdb
@@ -29,7 +29,7 @@ services:
 
   grading-db:
     image: postgres:16-alpine
-    container_name: exam-grading-db
+    container_name: edu-grading-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: gradingdb
@@ -42,7 +42,7 @@ services:
 
   notification-db:
     image: postgres:16-alpine
-    container_name: exam-notification-db
+    container_name: edu-notification-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: notificationdb
@@ -55,7 +55,7 @@ services:
 
   course-db:
     image: postgres:16-alpine
-    container_name: exam-course-db
+    container_name: edu-course-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: coursedb
@@ -73,7 +73,7 @@ services:
 
   user-db:
     image: postgres:16-alpine
-    container_name: exam-user-db
+    container_name: edu-user-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: userdb
@@ -91,7 +91,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: exam-redis
+    container_name: edu-redis
     restart: unless-stopped
     ports:
       - "127.0.0.1:6380:6379"
@@ -103,7 +103,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.2-management
-    container_name: exam-rabbitmq
+    container_name: edu-rabbitmq
     restart: unless-stopped
     ports:
       - "127.0.0.1:5672:5672"
@@ -125,13 +125,13 @@ services:
     build:
       context: ../notification-service
       dockerfile: ../docker/notification-service/Dockerfile
-    image: exam/notification-service:dev
+    image: edu/notification-service:dev
     restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
     env_file:
-      - exam.env
+      - .env
     environment:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: "5672"
@@ -144,8 +144,8 @@ services:
     build:
       context: ../discovery-server
       dockerfile: ../docker/java-service.Dockerfile
-    image: exam/discovery-server:dev
-    container_name: exam-discovery-server
+    image: edu/discovery-server:dev
+    container_name: edu-discovery-server
     restart: unless-stopped
     ports:
       - "127.0.0.1:8761:8761"
@@ -157,8 +157,8 @@ services:
     build:
       context: ../user-service
       dockerfile: ../docker/java-service.Dockerfile
-    image: exam/user-service:dev
-    container_name: exam-user-service
+    image: edu/user-service:dev
+    container_name: edu-user-service
     restart: unless-stopped
     depends_on:
       user-db:
@@ -172,19 +172,17 @@ services:
     ports:
       - "127.0.0.1:5020:5020"
     env_file:
-      - exam.env
+      - .env
     environment:
-      DB_HOST: user-db
-      DB_PORT: "5432"
-      DB_NAME: userdb
-      DB_USER: ${POSTGRES_USER}
-      DB_PASS: ${POSTGRES_PASSWORD}
+      USER_DB_URL: jdbc:postgresql://user-db:5432/userdb
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
       RABBITMQ_USER: ${RABBITMQ_USER}
-      RABBITMQ_PASS: ${RABBITMQ_PASSWORD}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       EUREKA_URL: http://discovery-server:8761/eureka/
       COURSE_SERVICE_URL: http://course-service:5010
       JWT_PRIVATE_KEY_FILE: /tmp/jwt-private.pem
@@ -196,8 +194,8 @@ services:
     build:
       context: ../course-service
       dockerfile: ../docker/java-service.Dockerfile
-    image: exam/course-service:dev
-    container_name: exam-course-service
+    image: edu/course-service:dev
+    container_name: edu-course-service
     restart: unless-stopped
     depends_on:
       course-db:
@@ -213,7 +211,7 @@ services:
     ports:
       - "127.0.0.1:5010:5010"
     env_file:
-      - exam.env
+      - .env
     environment:
       DB_HOST: course-db
       DB_PORT: "5432"
@@ -237,8 +235,8 @@ services:
     build:
       context: ../api-gateway
       dockerfile: ../docker/java-service.Dockerfile
-    image: exam/api-gateway:dev
-    container_name: exam-api-gateway
+    image: edu/api-gateway:dev
+    container_name: edu-api-gateway
     restart: unless-stopped
     depends_on:
       discovery-server:
@@ -250,7 +248,7 @@ services:
     ports:
       - "127.0.0.1:8090:8090"
     env_file:
-      - exam.env
+      - .env
     environment:
       EUREKA_URL: http://discovery-server:8761/eureka
       JWKS_URI: http://user-service:5020/api/auth/jwks
