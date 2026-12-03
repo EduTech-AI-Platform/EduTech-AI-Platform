@@ -20,14 +20,10 @@ import dayjs from "dayjs";
 import {
   ArrowRight,
   Award,
-  BookOpen,
   CalendarCheck,
   CalendarDays,
-  CheckCircle2,
   Compass,
-  GraduationCap,
   Play,
-  Sparkles,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -142,34 +138,34 @@ export default function StudentLandingPage() {
         </header>
 
         {enrolledLoading ? (
-          <Skeleton className="h-44 rounded-2xl" />
+          <Skeleton className="h-40 rounded-lg" />
         ) : resumeCourse ? (
-          <Card className="overflow-hidden border-blue-200 bg-gradient-to-r from-blue-50 via-white to-indigo-50/70 py-0 shadow-sm">
+          <Card className="border-slate-200 bg-white py-0 shadow-xs">
             <CardContent className="grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center">
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge className="bg-blue-600 text-white hover:bg-blue-700">
-                    <Sparkles className="h-3.5 w-3.5" />
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                  <span className="font-semibold uppercase tracking-wide text-blue-700">
                     Continue Learning
-                  </Badge>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {resumeCourse.category} • {resumeCourse.completedCount}/{resumeCourse.totalLessons} lessons
+                  </span>
+                  <span>•</span>
+                  <span>
+                    {resumeCourse.category} ({resumeCourse.completedCount}/{resumeCourse.totalLessons} lessons)
                   </span>
                 </div>
 
                 <div>
                   <Link
                     to={`/courses/${resumeCourse.id}`}
-                    className="text-xl font-bold tracking-tight text-foreground hover:text-blue-700"
+                    className="text-xl font-bold tracking-tight text-slate-900 hover:text-blue-700"
                   >
                     {resumeCourse.title}
                   </Link>
                   {resumeLesson ? (
-                    <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-                      <ResumeLessonIcon className="h-4 w-4 text-blue-600" />
+                    <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+                      <ResumeLessonIcon className="h-4 w-4 text-blue-700" />
                       <span>
                         Up next:{" "}
-                        <strong className="font-medium text-foreground">
+                        <strong className="font-medium text-slate-900">
                           {resumeLesson.title}
                         </strong>{" "}
                         ({resumeLesson.durationMinutes} min)
@@ -180,14 +176,14 @@ export default function StudentLandingPage() {
 
                 <div className="max-w-md space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Course progress</span>
+                    <span className="text-slate-500">Course progress</span>
                     <span className="font-semibold text-blue-700">
                       {resumeCourse.progressPercent}%
                     </span>
                   </div>
                   <Progress
                     value={resumeCourse.progressPercent}
-                    className="h-2 bg-blue-100 [&>[data-slot=progress-indicator]]:bg-blue-600"
+                    className="h-2 bg-slate-100 [&>[data-slot=progress-indicator]]:bg-blue-700"
                   />
                 </div>
               </div>
@@ -196,7 +192,7 @@ export default function StudentLandingPage() {
                 <Button
                   asChild
                   size="lg"
-                  className="bg-blue-600 text-white hover:bg-blue-700"
+                  className="bg-blue-700 text-white hover:bg-blue-800"
                 >
                   <Link
                     to={
@@ -219,15 +215,15 @@ export default function StudentLandingPage() {
             </CardContent>
           </Card>
         ) : (
-          <Card className="border-blue-200 bg-gradient-to-r from-blue-600 to-indigo-700 py-0 text-white">
+          <Card className="border-slate-200 bg-white py-0">
             <CardContent className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
-              <div className="space-y-1.5">
-                <h2 className="text-xl font-bold">Start your learning journey</h2>
-                <p className="text-sm text-blue-100">
+              <div className="space-y-1">
+                <h2 className="text-lg font-bold text-slate-900">Start your learning journey</h2>
+                <p className="text-sm text-slate-600">
                   Explore self-paced courses and enroll in your first topic today.
                 </p>
               </div>
-              <Button asChild variant="secondary">
+              <Button asChild className="bg-blue-700 text-white hover:bg-blue-800">
                 <Link to="/courses">
                   Explore Catalog
                   <ArrowRight className="h-4 w-4" />
@@ -237,51 +233,11 @@ export default function StudentLandingPage() {
           </Card>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="py-4">
-            <CardContent className="flex items-center gap-3.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                <BookOpen className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Enrolled Courses</p>
-                <p className="text-xl font-bold text-foreground">
-                  {enrolledCourses.length}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="py-4">
-            <CardContent className="flex items-center gap-3.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Completed Courses</p>
-                <p className="text-xl font-bold text-foreground">
-                  {completedCoursesCount}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="py-4">
-            <CardContent className="flex items-center gap-3.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
-                <GraduationCap className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Catalog Courses</p>
-                <p className="text-xl font-bold text-foreground">{allCourses.length}</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
         <Tabs defaultValue="my-learning" className="w-full space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
             <TabsList>
               <TabsTrigger value="my-learning">
-                My Learning ({enrolledCourses.length})
+                My Learning ({enrolledCourses.length}{completedCoursesCount > 0 ? ` • ${completedCoursesCount} done` : ""})
               </TabsTrigger>
               <TabsTrigger value="explore">Explore Courses</TabsTrigger>
               <TabsTrigger value="assigned-classes">Assigned Classes</TabsTrigger>
@@ -305,7 +261,7 @@ export default function StudentLandingPage() {
                   variant={learningFilter === status ? "default" : "outline"}
                   className={
                     learningFilter === status
-                      ? "bg-blue-600 text-white hover:bg-blue-700"
+                      ? "bg-blue-700 text-white hover:bg-blue-800"
                       : ""
                   }
                   onClick={() => setLearningFilter(status)}
@@ -334,7 +290,7 @@ export default function StudentLandingPage() {
                   <p className="text-sm text-muted-foreground">
                     Browse the catalog to enroll in your next course.
                   </p>
-                  <Button asChild size="sm" className="bg-blue-600 text-white hover:bg-blue-700">
+                  <Button asChild size="sm" className="bg-blue-700 text-white hover:bg-blue-800">
                     <Link to="/courses">Explore Courses</Link>
                   </Button>
                 </CardContent>
@@ -390,11 +346,8 @@ export default function StudentLandingPage() {
           </TabsContent>
         </Tabs>
 
-        <div className="flex items-center gap-3 rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <BookOpen className="h-5 w-5 shrink-0 text-blue-600" />
-          <p>
-            Need help with class attendance or training schedules? Contact your Instructor or Class Admin.
-          </p>
+        <div className="border-t pt-4 text-xs text-slate-500">
+          Need help with class attendance or training schedules? Contact your Instructor or Class Admin.
         </div>
       </div>
     </MainLayout>

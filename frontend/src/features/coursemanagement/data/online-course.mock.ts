@@ -54,8 +54,54 @@ export const MOCK_ONLINE_COURSES: OnlineCourse[] = [
             title: "Decomposing Monoliths into Independent Services",
             type: "VIDEO",
             durationMinutes: 14,
+            voiceId: "en-US-Aria",
+            mediaVersion: 1,
             summary:
               "Walk through identifying domain seams, avoiding distributed monoliths, and isolating service tables.",
+            slides: [
+              {
+                id: "slide-sb-v1",
+                order: 1,
+                title: "Start with Data Ownership, Not Controllers",
+                subtitle: "Finding clean domain seams inside a legacy monolith",
+                bullets: [
+                  "Identify tightly coupled tables before splitting HTTP endpoints.",
+                  "Group tables that change together into a single bounded context.",
+                ],
+                narrationScript:
+                  "Welcome to Module 1. Today we look at why decomposing a monolith starts with data ownership, not controllers.",
+                visualHint: "Monolith schema splitting into User & Course bounded contexts",
+                durationSeconds: 32,
+              },
+              {
+                id: "slide-sb-v2",
+                order: 2,
+                title: "Avoid the Distributed Monolith Trap",
+                subtitle: "Why cross-service database sharing breaks autonomy",
+                bullets: [
+                  "Shared database schemas force coordinated deployments across teams.",
+                  "Each service owns private tables and exposes explicit REST or event contracts.",
+                ],
+                narrationScript:
+                  "When two services share a database table, every schema change becomes a coordinated deployment.",
+                visualHint: "Isolated database cylinders per microservice",
+                durationSeconds: 35,
+              },
+              {
+                id: "slide-sb-v3",
+                order: 3,
+                title: "Strangler Fig Traffic Shifting",
+                subtitle: "Incremental migration behind API Gateway",
+                bullets: [
+                  "Route migrated paths like /api/training-classes/** to course-service.",
+                  "Keep legacy fallback routes pointing to the monolith until verified.",
+                ],
+                narrationScript:
+                  "Using the Strangler Fig pattern, our API Gateway routes migrated paths to new services while leaving legacy fallbacks intact.",
+                visualHint: "API Gateway routing rules with progressive cutover",
+                durationSeconds: 38,
+              },
+            ],
             transcript: [
               {
                 timestamp: "00:00",

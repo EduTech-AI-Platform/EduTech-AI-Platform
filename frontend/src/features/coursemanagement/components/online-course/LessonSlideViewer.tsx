@@ -1,4 +1,5 @@
 import type { OnlineLesson } from "@/features/coursemanagement/types/online-course.types";
+import { downloadPptxFile } from "@/features/coursemanagement/utils/pptx-exporter.utils";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
@@ -6,11 +7,12 @@ import { cn } from "@/shared/lib/utils";
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   Mic,
   Presentation,
-  Sparkles,
 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 interface LessonSlideViewerProps {
   lesson: OnlineLesson;
@@ -35,98 +37,110 @@ export function LessonSlideViewer({ lesson }: LessonSlideViewerProps) {
 
   return (
     <div className="space-y-5">
-      <div className="overflow-hidden rounded-2xl border bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-6 text-white shadow-sm sm:p-10">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-          <Badge className="border-indigo-300/30 bg-indigo-500/25 text-indigo-100">
-            <Presentation className="h-3.5 w-3.5" />
-            Slide {currentIndex + 1} of {slides.length}
-          </Badge>
-          {activeSlide.durationSeconds ? (
-            <span className="text-xs text-slate-300">
-              Narration ~{activeSlide.durationSeconds}s
-            </span>
-          ) : null}
-        </div>
-
-        <div className="min-h-[240px] space-y-5">
-          <div>
-            <h3 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              {activeSlide.title}
-            </h3>
-            {activeSlide.subtitle ? (
-              <p className="mt-1.5 text-sm text-blue-200 sm:text-base">
-                {activeSlide.subtitle}
-              </p>
-            ) : null}
-          </div>
-
-          <ul className="space-y-3">
-            {activeSlide.bullets.map((bullet, idx) => (
-              <li
-                key={idx}
-                className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm leading-relaxed text-slate-100 sm:text-base"
-              >
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-400" />
-                <span>{bullet}</span>
-              </li>
-            ))}
-          </ul>
-
-          {activeSlide.visualHint ? (
-            <div className="inline-flex items-center gap-2 rounded-lg border border-blue-400/25 bg-blue-500/10 px-3 py-1.5 text-xs text-blue-200">
-              <Sparkles className="h-3.5 w-3.5" />
-              Visual layout: {activeSlide.visualHint}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="mt-8 flex items-center justify-between border-t border-white/10 pt-4">
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={!hasPrev}
-            onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-          >
-            <ChevronLeft className="h-4 w-4" />
-            Previous Slide
-          </Button>
-
-          <div className="flex items-center gap-1.5">
-            {slides.map((slide, idx) => (
-              <button
-                key={slide.id}
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
+        <div className="h-1.5 w-full bg-blue-700" />
+        <div className="p-6 sm:p-8">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+            <Badge variant="outline" className="border-slate-200 text-slate-700">
+              <Presentation className="h-3.5 w-3.5 text-blue-700" />
+              Slide {currentIndex + 1} of {slides.length}
+            </Badge>
+            <div className="flex items-center gap-2">
+              {activeSlide.durationSeconds ? (
+                <span className="text-xs text-slate-500">
+                  ~{activeSlide.durationSeconds}s
+                </span>
+              ) : null}
+              <Button
                 type="button"
-                aria-label={`Go to slide ${idx + 1}`}
-                onClick={() => setCurrentIndex(idx)}
-                className={cn(
-                  "h-2 rounded-full transition-all",
-                  idx === currentIndex ? "w-6 bg-blue-400" : "w-2 bg-white/30 hover:bg-white/50",
-                )}
-              />
-            ))}
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  const { filename } = downloadPptxFile(lesson.title, slides);
+                  toast.success(`Downloaded ${filename}`);
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download .pptx
+              </Button>
+            </div>
           </div>
 
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={!hasNext}
-            onClick={() => setCurrentIndex((prev) => Math.min(slides.length - 1, prev + 1))}
-          >
-            Next Slide
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+          <div className="min-h-[220px] space-y-5">
+            <div>
+              <h3 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                {activeSlide.title}
+              </h3>
+              {activeSlide.subtitle ? (
+                <p className="mt-1 text-sm text-slate-600">
+                  {activeSlide.subtitle}
+                </p>
+              ) : null}
+            </div>
+
+            <ul className="space-y-2.5">
+              {activeSlide.bullets.map((bullet, idx) => (
+                <li
+                  key={idx}
+                  className="flex items-start gap-3 rounded-md border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-sm leading-relaxed text-slate-800"
+                >
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-700" />
+                  <span>{bullet}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!hasPrev}
+              onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Previous Slide
+            </Button>
+
+            <div className="flex items-center gap-1.5">
+              {slides.map((slide, idx) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  aria-label={`Go to slide ${idx + 1}`}
+                  onClick={() => setCurrentIndex(idx)}
+                  className={cn(
+                    "h-2 rounded-full transition-all",
+                    idx === currentIndex
+                      ? "w-6 bg-blue-700"
+                      : "w-2 bg-slate-300 hover:bg-slate-400",
+                  )}
+                />
+              ))}
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!hasNext}
+              onClick={() => setCurrentIndex((prev) => Math.min(slides.length - 1, prev + 1))}
+            >
+              Next Slide
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 
-      <Card className="border-indigo-100 bg-indigo-50/40 py-4">
+      <Card className="border-slate-200 bg-slate-50/60 py-4">
         <CardContent className="space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-indigo-700">
-            <Mic className="h-3.5 w-3.5" />
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <Mic className="h-3.5 w-3.5 text-blue-700" />
             Speaker Narration Script
           </div>
-          <p className="text-sm leading-relaxed text-foreground">
+          <p className="text-sm leading-relaxed text-slate-800">
             {activeSlide.narrationScript}
           </p>
         </CardContent>

@@ -48,6 +48,8 @@ export interface OnlineLesson {
   durationMinutes: number;
   summary: string;
   videoUrl?: string;
+  voiceId?: string;
+  mediaVersion?: number;
   transcript?: OnlineTranscriptCue[];
   slides?: OnlineSlideItem[];
   readingSections?: Array<{
@@ -124,4 +126,48 @@ export interface OnlineCourseFilters {
   category?: string;
   level?: CourseLevel | "ALL";
   enrollmentStatus?: "ALL" | "ENROLLED" | "NOT_ENROLLED";
+}
+
+export interface CourseUpsertInput {
+  title: string;
+  subtitle: string;
+  description: string;
+  category: string;
+  level: CourseLevel;
+  estimatedHours: number;
+  instructorName: string;
+  instructorTitle: string;
+  thumbnailGradient: string;
+  skills: string[];
+  learningOutcomes: string[];
+  published?: boolean;
+}
+
+export interface ModuleUpsertInput {
+  id?: string;
+  title: string;
+  description: string;
+}
+
+export interface LessonUpsertInput {
+  id?: string;
+  title: string;
+  type: LessonType;
+  durationMinutes: number;
+  summary: string;
+  videoUrl?: string;
+  voiceId?: string;
+  mediaVersion?: number;
+  transcript?: OnlineTranscriptCue[];
+  slides?: OnlineSlideItem[];
+  readingSections?: OnlineLesson["readingSections"];
+  resources?: OnlineLessonResource[];
+  assessmentId?: number;
+  quizMeta?: OnlineQuizMeta;
+}
+
+export interface StudioCourseSummary extends OnlineCourse {
+  moduleCount: number;
+  lessonCount: number;
+  totalMinutes: number;
 }

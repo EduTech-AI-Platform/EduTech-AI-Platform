@@ -12,3 +12,4 @@ export * from "./holiday.types";
 export * from "./trainee.types";
 export * from "./course-dashboard.types";
 export * from "./online-course.types";
+export * from "./lesson-media.types";

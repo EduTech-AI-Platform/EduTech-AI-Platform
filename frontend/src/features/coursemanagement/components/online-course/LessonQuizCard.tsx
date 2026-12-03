@@ -63,11 +63,11 @@ export function LessonQuizCard({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Card className="border-amber-200/80 bg-amber-50/40 py-5">
+      <Card className="rounded-lg border-slate-200 bg-white py-5 shadow-none">
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge variant="outline" className="border-amber-300 bg-amber-100/70 text-amber-800">
-              <HelpCircle className="h-3.5 w-3.5" />
+            <Badge variant="outline" className="border-slate-200 text-slate-700">
+              <HelpCircle className="h-3.5 w-3.5 text-blue-700" />
               Graded Knowledge Check
             </Badge>
             {bestScore !== undefined ? (
@@ -175,7 +175,7 @@ export function LessonQuizCard({
                           className={cn(
                             "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-medium",
                             isSelected
-                              ? "border-blue-600 bg-blue-600 text-white"
+                              ? "border-blue-700 bg-blue-700 text-white"
                               : "border-muted-foreground/40 text-muted-foreground",
                           )}
                         >
@@ -204,7 +204,7 @@ export function LessonQuizCard({
           <Button
             type="button"
             disabled={!allAnswered || isSubmitting}
-            className="bg-blue-600 text-white hover:bg-blue-700"
+            className="bg-blue-700 text-white hover:bg-blue-800"
             onClick={handleGrade}
           >
             {isSubmitting ? "Submitting..." : "Submit Answers"}

@@ -128,7 +128,7 @@ export function StudentAttendancePage() {
     <MainLayout pathName={{ "my-attendance": "My Attendance" }}>
       <div className="w-full space-y-6 pb-12">
         {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Button
@@ -143,7 +143,7 @@ export function StudentAttendancePage() {
             </div>
             <div className="flex items-center gap-3">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-                <CalendarCheck className="w-6 h-6 text-indigo-600" />
+                <CalendarCheck className="w-6 h-6 text-blue-700" />
                 Điểm danh của tôi (My Attendance)
               </h1>
               {data?.classCode && (
@@ -166,10 +166,10 @@ export function StudentAttendancePage() {
                   value={currentClassId ? String(currentClassId) : undefined}
                   onValueChange={handleClassChange}
                 >
-                  <SelectTrigger className="w-48 sm:w-56 h-9 text-xs rounded-xl border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                  <SelectTrigger className="w-48 sm:w-56 h-9 text-xs rounded-md border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                     <SelectValue placeholder="Chọn lớp học..." />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl">
+                  <SelectContent className="rounded-md">
                     {availableClasses.map((c) => (
                       <SelectItem key={c.classId} value={String(c.classId)} className="text-xs">
                         <span className="font-semibold">{c.classCode}</span> - {c.className}
@@ -185,7 +185,7 @@ export function StudentAttendancePage() {
               size="sm"
               onClick={() => refetch()}
               disabled={isFetching}
-              className="h-9 gap-1.5 text-xs rounded-xl"
+              className="h-9 gap-1.5 text-xs rounded-md"
               title="Tải lại dữ liệu"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
@@ -199,14 +199,14 @@ export function StudentAttendancePage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {[...Array(6)].map((_, i) => (
-                <div key={i} className="h-24 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+                <div key={i} className="h-24 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
               ))}
             </div>
-            <div className="h-64 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+            <div className="h-64 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
           </div>
         ) : availableClasses.length === 0 ? (
           /* Empty State: No Trainee Profile or No Classes */
-          <div className="p-12 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+          <div className="p-12 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
             <div className="w-12 h-12 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
               <CalendarDays className="w-6 h-6" />
             </div>
@@ -229,7 +229,7 @@ export function StudentAttendancePage() {
               <div className="space-y-3">
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                   {/* Attendance Rate Card */}
-                  <div className="col-span-2 sm:col-span-3 lg:col-span-2 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
+                  <div className="col-span-2 sm:col-span-3 lg:col-span-2 p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                         Tỷ lệ chuyên cần
@@ -258,7 +258,7 @@ export function StudentAttendancePage() {
                   </div>
 
                   {/* Present Count */}
-                  <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
+                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-slate-500">
                       <span className="text-xs font-semibold">Có mặt (P)</span>
                       <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -270,7 +270,7 @@ export function StudentAttendancePage() {
                   </div>
 
                   {/* Late Count */}
-                  <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
+                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-slate-500">
                       <span className="text-xs font-semibold">Đi muộn (L)</span>
                       <Clock className="w-4 h-4 text-amber-500" />
@@ -282,7 +282,7 @@ export function StudentAttendancePage() {
                   </div>
 
                   {/* Leave Count */}
-                  <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
+                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-slate-500">
                       <span className="text-xs font-semibold">Nghỉ phép (LV)</span>
                       <Calendar className="w-4 h-4 text-sky-500" />
@@ -294,7 +294,7 @@ export function StudentAttendancePage() {
                   </div>
 
                   {/* Absent Count */}
-                  <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
+                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-slate-500">
                       <span className="text-xs font-semibold">Vắng mặt (A)</span>
                       <XCircle className="w-4 h-4 text-rose-500" />
@@ -309,14 +309,14 @@ export function StudentAttendancePage() {
             )}
 
             {/* Filter and Search Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
                   placeholder="Tìm kiếm theo ngày (YYYY-MM-DD) hoặc ghi chú..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 h-9 text-xs rounded-xl border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40"
+                  className="pl-9 h-9 text-xs rounded-md border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
                 />
               </div>
 
@@ -324,10 +324,10 @@ export function StudentAttendancePage() {
                 <Filter className="w-3.5 h-3.5 text-slate-400" />
                 <span className="text-xs text-slate-500">Trạng thái:</span>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-40 h-9 text-xs rounded-xl border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                  <SelectTrigger className="w-40 h-9 text-xs rounded-md border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                     <SelectValue placeholder="Tất cả" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl">
+                  <SelectContent className="rounded-md">
                     <SelectItem value="ALL">Tất cả ({sessions.length})</SelectItem>
                     <SelectItem value="PRESENT">Có mặt (P)</SelectItem>
                     <SelectItem value="LATE">Đi muộn (L)</SelectItem>
@@ -340,10 +340,10 @@ export function StudentAttendancePage() {
             </div>
 
             {/* Sessions Detail Table */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+            <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
               <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <CalendarDays className="w-4 h-4 text-indigo-600" />
+                  <CalendarDays className="w-4 h-4 text-blue-700" />
                   Chi tiết từng ca học ({filteredSessions.length} buổi)
                 </h3>
                 <span className="text-xs text-slate-400 font-mono">

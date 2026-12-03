@@ -61,6 +61,9 @@ import StudentLandingPage from "@/app/pages/role-home/student/StudentLandingPage
 import OnlineCourseCatalogPage from "@/features/coursemanagement/pages/online-course/OnlineCourseCatalogPage";
 import OnlineCourseDetailPage from "@/features/coursemanagement/pages/online-course/OnlineCourseDetailPage";
 import LessonPlayerPage from "@/features/coursemanagement/pages/online-course/LessonPlayerPage";
+import OnlineCourseStudioListPage from "@/features/coursemanagement/pages/online-course-studio/OnlineCourseStudioListPage";
+import OnlineCourseBuilderPage from "@/features/coursemanagement/pages/online-course-studio/OnlineCourseBuilderPage";
+import AiVideoStudioPage from "@/features/coursemanagement/pages/online-course-studio/AiVideoStudioPage";
 import TeacherLandingPage from "@/app/pages/role-home/teacher/TeacherLandingPage";
 import UserImportPage from "@/features/usermanagement/pages/user/UserImportPage";
 import PasswordPolicyPage from "@/features/usermanagement/pages/password-policy/PasswordPolicyPage";
@@ -216,6 +219,9 @@ export const routes: RouteConfig[] = [
   { path: "/courses/:courseId", component: OnlineCourseDetailPage },
   { path: "/courses/:courseId/learn", component: LessonPlayerPage, layout: "standalone" },
   { path: "/courses/:courseId/learn/:lessonId", component: LessonPlayerPage, layout: "standalone" },
+  { path: "/manage-courses", component: OnlineCourseStudioListPage },
+  { path: "/manage-courses/:courseId", component: OnlineCourseBuilderPage },
+  { path: "/ai-video-studio", component: AiVideoStudioPage },
   {
     path: "/teacher",
     component: TeacherLandingPage,

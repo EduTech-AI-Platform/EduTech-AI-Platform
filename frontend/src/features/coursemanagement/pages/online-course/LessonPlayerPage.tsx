@@ -76,8 +76,8 @@ export default function LessonPlayerPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-screen flex-col bg-background p-6">
-        <Skeleton className="mb-4 h-14 w-full rounded-xl" />
-        <Skeleton className="h-[75vh] w-full rounded-2xl" />
+        <Skeleton className="mb-4 h-14 w-full rounded-lg" />
+        <Skeleton className="h-[75vh] w-full rounded-lg" />
       </div>
     );
   }
@@ -193,9 +193,9 @@ export default function LessonPlayerPage() {
           <div className="hidden w-36 items-center gap-2 md:flex">
             <Progress
               value={course.progressPercent}
-              className="h-2 bg-blue-100 [&>[data-slot=progress-indicator]]:bg-blue-600"
+              className="h-2 bg-slate-200 [&>[data-slot=progress-indicator]]:bg-blue-700"
             />
-            <span className="text-xs font-semibold text-blue-700">
+            <span className="text-xs font-semibold text-blue-700 tabular-nums">
               {course.progressPercent}%
             </span>
           </div>
@@ -211,7 +211,7 @@ export default function LessonPlayerPage() {
           <aside className="flex w-80 shrink-0 flex-col border-r bg-background">
             <div className="flex items-center justify-between border-b px-4 py-3">
               <div className="flex items-center gap-2">
-                <Menu className="h-4 w-4 text-blue-600" />
+                <Menu className="h-4 w-4 text-blue-700" />
                 <span className="text-sm font-semibold text-foreground">
                   Course Content
                 </span>
@@ -240,14 +240,14 @@ export default function LessonPlayerPage() {
           <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:px-12">
             <div className="mx-auto max-w-4xl space-y-6 pb-8">
               {!course.isEnrolled ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800">
                   <span>
                     Preview mode — enroll in this course to save your lesson completion progress.
                   </span>
                   <Button
                     type="button"
                     size="sm"
-                    className="bg-blue-600 text-white hover:bg-blue-700"
+                    className="bg-blue-700 text-white hover:bg-blue-800"
                     disabled={enrollMutation.isPending}
                     onClick={handleEnrollHere}
                   >
@@ -300,15 +300,15 @@ export default function LessonPlayerPage() {
               )}
 
               {course.isCompleted ? (
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-300 bg-emerald-50/70 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex items-center gap-3">
-                    <Award className="h-7 w-7 text-emerald-600" />
+                    <Award className="h-6 w-6 text-emerald-600" />
                     <div>
-                      <p className="font-semibold text-emerald-950">
-                        Congratulations! You completed all lessons in this course.
+                      <p className="font-semibold text-slate-900">
+                        Course completed
                       </p>
-                      <p className="text-xs text-emerald-800">
-                        Explore more courses to continue building your skills.
+                      <p className="text-xs text-slate-600">
+                        You have completed every lesson in this course.
                       </p>
                     </div>
                   </div>
@@ -342,7 +342,7 @@ export default function LessonPlayerPage() {
                 className={
                   isCompleted
                     ? "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                    : "bg-blue-600 text-white hover:bg-blue-700"
+                    : "bg-blue-700 text-white hover:bg-blue-800"
                 }
                 disabled={toggleCompleteMutation.isPending}
                 onClick={handleToggleComplete}

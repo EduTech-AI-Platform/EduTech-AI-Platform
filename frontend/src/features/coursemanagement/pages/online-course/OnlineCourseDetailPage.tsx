@@ -47,8 +47,8 @@ export default function OnlineCourseDetailPage() {
     return (
       <MainLayout pathName={{ courses: "Explore Courses" }}>
         <div className="mx-auto w-full max-w-6xl space-y-6">
-          <Skeleton className="h-56 rounded-2xl" />
-          <Skeleton className="h-96 rounded-2xl" />
+          <Skeleton className="h-56 rounded-lg" />
+          <Skeleton className="h-96 rounded-lg" />
         </div>
       </MainLayout>
     );
@@ -57,12 +57,12 @@ export default function OnlineCourseDetailPage() {
   if (isError || !course) {
     return (
       <MainLayout pathName={{ courses: "Explore Courses" }}>
-        <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-2xl border bg-card p-10 text-center">
-          <h1 className="text-xl font-semibold text-foreground">Course not found</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+        <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-lg border border-slate-200 bg-white p-10 text-center">
+          <h1 className="text-xl font-semibold text-slate-900">Course not found</h1>
+          <p className="mt-2 text-sm text-slate-600">
             The course you requested may be unpublished or unavailable.
           </p>
-          <Button asChild className="mt-5 bg-blue-600 text-white hover:bg-blue-700">
+          <Button asChild className="mt-5 bg-blue-700 text-white hover:bg-blue-800">
             <Link to="/courses">Browse Course Catalog</Link>
           </Button>
         </div>
@@ -84,7 +84,7 @@ export default function OnlineCourseDetailPage() {
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 pb-12">
         <div>
-          <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
+          <Button asChild variant="ghost" size="sm" className="-ml-2 text-slate-600">
             <Link to="/courses">
               <ArrowLeft className="h-4 w-4" />
               Back to Catalog
@@ -92,73 +92,72 @@ export default function OnlineCourseDetailPage() {
           </Button>
         </div>
 
-        <section
-          className={`rounded-2xl bg-gradient-to-br ${course.thumbnailGradient} p-6 text-white shadow-sm sm:p-8`}
-        >
-          <div className="grid gap-6 lg:grid-cols-[1fr_320px] lg:items-center">
+        <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+          <div className="h-1.5 w-full bg-blue-700" />
+          <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[1fr_320px] lg:items-center">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className="border-white/25 bg-white/15 text-white">
+                <Badge variant="outline" className="border-slate-200 text-slate-700">
                   {course.category}
                 </Badge>
-                <Badge className="border-white/25 bg-slate-950/30 text-white">
+                <Badge variant="outline" className="border-slate-200 text-slate-600">
                   {COURSE_LEVEL_LABEL[course.level]}
                 </Badge>
                 {course.isCompleted ? (
-                  <Badge className="border-emerald-300/40 bg-emerald-500 text-white">
+                  <Badge className="bg-emerald-600 text-white">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Completed
                   </Badge>
                 ) : null}
               </div>
 
-              <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                 {course.title}
               </h1>
-              <p className="max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
+              <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
                 {course.description}
               </p>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/90">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-xs font-bold text-white">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">
                     {course.instructor.avatarInitials}
                   </span>
                   <div>
-                    <p className="font-medium leading-none">{course.instructor.name}</p>
-                    <p className="text-xs text-white/75">{course.instructor.title}</p>
+                    <p className="font-medium leading-none text-slate-900">{course.instructor.name}</p>
+                    <p className="text-xs text-slate-500">{course.instructor.title}</p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 font-medium">
-                  <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
+                <span className="inline-flex items-center gap-1 font-medium text-slate-800 tabular-nums">
+                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                   {course.rating.toFixed(1)} ({course.reviewCount} reviews)
                 </span>
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex items-center gap-1 tabular-nums">
                   <Users className="h-4 w-4" />
                   {course.enrolledCount.toLocaleString()} learners
                 </span>
               </div>
             </div>
 
-            <Card className="border-white/20 bg-white text-slate-900 shadow-lg">
+            <Card className="rounded-lg border-slate-200 bg-slate-50/70 py-5 shadow-none">
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">
-                  {course.isEnrolled ? "Your Course Progress" : "Start Learning Today"}
+                <CardTitle className="text-base text-slate-900">
+                  {course.isEnrolled ? "Your Course Progress" : "Start Learning"}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 text-xs text-slate-600">
-                  <div className="rounded-lg bg-slate-50 p-2.5">
+                  <div className="rounded-md border border-slate-200 bg-white p-2.5">
                     <p className="text-slate-500">Duration</p>
                     <p className="mt-0.5 flex items-center gap-1 font-semibold text-slate-900">
-                      <Clock className="h-3.5 w-3.5 text-blue-600" />
+                      <Clock className="h-3.5 w-3.5 text-blue-700" />
                       ~{course.estimatedHours} hours
                     </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-2.5">
+                  <div className="rounded-md border border-slate-200 bg-white p-2.5">
                     <p className="text-slate-500">Curriculum</p>
                     <p className="mt-0.5 flex items-center gap-1 font-semibold text-slate-900">
-                      <BookOpen className="h-3.5 w-3.5 text-blue-600" />
+                      <BookOpen className="h-3.5 w-3.5 text-blue-700" />
                       {course.totalLessons} lessons
                     </p>
                   </div>
@@ -171,18 +170,18 @@ export default function OnlineCourseDetailPage() {
                         <span className="text-slate-600">
                           {course.completedCount} of {course.totalLessons} lessons completed
                         </span>
-                        <span className="font-semibold text-blue-700">
+                        <span className="font-semibold text-blue-700 tabular-nums">
                           {course.progressPercent}%
                         </span>
                       </div>
                       <Progress
                         value={course.progressPercent}
-                        className="h-2 bg-blue-100 [&>[data-slot=progress-indicator]]:bg-blue-600"
+                        className="h-2 bg-slate-200 [&>[data-slot=progress-indicator]]:bg-blue-700"
                       />
                     </div>
                     <Button
                       asChild
-                      className="w-full bg-blue-600 text-white hover:bg-blue-700"
+                      className="w-full bg-blue-700 text-white hover:bg-blue-800"
                     >
                       <Link to={resumeHref}>
                         <Play className="h-4 w-4" />
@@ -197,7 +196,7 @@ export default function OnlineCourseDetailPage() {
                 ) : (
                   <Button
                     type="button"
-                    className="w-full bg-blue-600 text-white hover:bg-blue-700"
+                    className="w-full bg-blue-700 text-white hover:bg-blue-800"
                     disabled={enrollMutation.isPending}
                     onClick={handleEnrollAndStart}
                   >
@@ -212,14 +211,14 @@ export default function OnlineCourseDetailPage() {
 
         <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
           <div className="space-y-8">
-            <Card className="py-5">
+            <Card className="rounded-lg border-slate-200 py-5 shadow-none">
               <CardHeader className="pb-2">
                 <CardTitle className="text-lg">What you will learn</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-2">
                 {course.learningOutcomes.map((outcome, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 text-sm text-foreground/90">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <div key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
                     <span>{outcome}</span>
                   </div>
                 ))}
@@ -229,13 +228,13 @@ export default function OnlineCourseDetailPage() {
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-xl font-semibold text-foreground">Course Syllabus</h2>
-                  <p className="text-sm text-muted-foreground">
+                  <h2 className="text-xl font-semibold text-slate-900">Course Syllabus</h2>
+                  <p className="text-sm text-slate-600">
                     {course.modules.length} modules • {course.totalLessons} lessons
                   </p>
                 </div>
                 {!course.isEnrolled ? (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-slate-500">
                     Enroll to unlock interactive lessons & progress tracking
                   </span>
                 ) : null}
@@ -252,7 +251,7 @@ export default function OnlineCourseDetailPage() {
           </div>
 
           <aside className="space-y-4">
-            <Card className="py-5">
+            <Card className="rounded-lg border-slate-200 py-5 shadow-none">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Skills you will gain</CardTitle>
               </CardHeader>
