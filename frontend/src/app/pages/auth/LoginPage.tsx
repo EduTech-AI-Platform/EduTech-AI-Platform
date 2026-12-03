@@ -108,8 +108,12 @@ export const LoginPage: React.FC = () => {
             dispatch(setLogin(res));
         } catch (err) {
             if (axios.isAxiosError(err)) {
-                const backendMsg = err.response?.data?.message;
-                setError(backendMsg || "Invalid email or password");
+                if (!err.response) {
+                    setError(err.message || "Unable to connect to the server.");
+                } else {
+                    const backendMsg = err.response.data?.message;
+                    setError(backendMsg || "Invalid email or password");
+                }
             } else if (err instanceof Error) {
                 setError(err.message);
             } else {
