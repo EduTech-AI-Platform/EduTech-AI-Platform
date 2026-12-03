@@ -1,0 +1,473 @@
+﻿{
+    "date":  "2026-12-03",
+    "command":  ".\\mvnw.cmd test",
+    "total":  77,
+    "passed":  55,
+    "failed":  22,
+    "errors":  0,
+    "skipped":  0,
+    "cases":  [
+                  {
+                      "suite":  "fa.training.courseservice.CourseServiceIntegrationTests",
+                      "test":  "contextLoadsAndInternalEndpointsWork",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.CourseServiceIntegrationTests",
+                      "test":  "dashboardSummaryWorksWithAuthenticatedActor",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_createRejectsOutOfRangeValues(String, String)[1]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_createRejectsOutOfRangeValues(String, String)[2]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_createRejectsOutOfRangeValues(String, String)[3]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_createRejectsOutOfRangeValues(String, String)[4]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_createRejectsOutOfRangeValues(String, String)[5]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_createRejectsOutOfRangeValues(String, String)[6]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc31_personalScheduleAcceptsValidDateRange",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc34_markEntryValidatesScoreRange(String, int)[1]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc34_markEntryValidatesScoreRange(String, int)[2]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc34_markEntryValidatesScoreRange(String, int)[3]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc34_markEntryValidatesScoreRange(String, int)[4]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc25_myEnrollmentsEndpointExists",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c200\u003e but was:\u003c500\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br33_closedClassRejectsAttendanceWrites",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc35_lockEndpointExists",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c200\u003e but was:\u003c500\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[1]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[2]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[3]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[4]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[5]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[6]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[7]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[8]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[9]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[10]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[11]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[12]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[13]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc01_11_15_37_39_catalogReadsWork(String)[14]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc02_validDraftTopicIsPersisted",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br31_unassignedStaffCannotViewClass",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br03_activeTopicCannotBeUpdated",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_missingAuthorityIsForbidden(String)[1]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_missingAuthorityIsForbidden(String)[2]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_missingAuthorityIsForbidden(String)[3]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_missingAuthorityIsForbidden(String)[4]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_missingAuthorityIsForbidden(String)[5]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br06_clonePreservesSourceAndCreatesDraft",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc19_29_30_classViewsWork(String)[1]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc19_29_30_classViewsWork(String)[2]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc19_29_30_classViewsWork(String)[3]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c200\u003e but was:\u003c500\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc36_enrolledTraineeCanViewUnpublishedMarks",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c200\u003e but was:\u003c500\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc09_syllabusExportProducesReadableWorkbook",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br14_updateMustAlsoRejectActivatingEmptyProgram",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br02_technicalGroupIsRequired",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br13_activeProgramIsReadOnly",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br14_statusEndpointRejectsEmptyProgram",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br01_duplicateCodeVersionIsRejected",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc32_attendanceRequiresActiveCalendar",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br29_terminalEnrollmentCannotBeReopenedViaPut(String)[1]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br29_terminalEnrollmentCannotBeReopenedViaPut(String)[2]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br29_terminalEnrollmentCannotBeReopenedViaPut(String)[3]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c400\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br24_ongoingClassCannotBeDeleted",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc40_traineeWithoutDashboardAccessIsForbidden(String)[1]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c403\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc40_traineeWithoutDashboardAccessIsForbidden(String)[2]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c403\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc40_traineeWithoutDashboardAccessIsForbidden(String)[3]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c403\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc40_traineeWithoutDashboardAccessIsForbidden(String)[4]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c403\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc40_traineeWithoutDashboardAccessIsForbidden(String)[5]",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c403\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br16_staleProgramVersionIsRejected",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_updateRejectsOutOfRangeValues(String, String)[1]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_updateRejectsOutOfRangeValues(String, String)[2]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_updateRejectsOutOfRangeValues(String, String)[3]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_updateRejectsOutOfRangeValues(String, String)[4]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_updateRejectsOutOfRangeValues(String, String)[5]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br04_updateRejectsOutOfRangeValues(String, String)[6]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc40_attendanceRateRespectsBrandFilter",
+                      "result":  "FAIL",
+                      "failure":  "\nexpected: 0.0\n but was: 100.0"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc25_traineeCannotReadAnotherTraineesHistory",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c403\u003e but was:\u003c200\u003e"
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_anonymousIsUnauthorized(String)[1]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_anonymousIsUnauthorized(String)[2]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_anonymousIsUnauthorized(String)[3]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_anonymousIsUnauthorized(String)[4]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br32_anonymousIsUnauthorized(String)[5]",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br05_topicWithoutAssessmentCannotActivate",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br29_passedEnrollmentCannotChangeStatus",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "br23_draftClassCannotCompleteDirectly",
+                      "result":  "PASS",
+                      "failure":  null
+                  },
+                  {
+                      "suite":  "fa.training.courseservice.SrsCourseManagementTests",
+                      "test":  "uc35_unlockEndpointExists",
+                      "result":  "FAIL",
+                      "failure":  "Status expected:\u003c200\u003e but was:\u003c500\u003e"
+                  }
+              ]
+}
