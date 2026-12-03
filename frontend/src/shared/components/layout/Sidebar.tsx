@@ -11,6 +11,7 @@ import { useActiveModuleGroups } from "@/shared/hooks/useSidebarMenus";
 import { iconMap } from "@/shared/components/datatable/iconMap";
 import { withReviewNavigation } from "@/shared/utils/review-navigation";
 import { usePermissions } from "@/shared/hooks/usePermissions";
+import { isDevAuthBypassEnabled } from "@/shared/auth/dev-auth";
 
 const HIDDEN_SIDEBAR_PATHS = new Set([
     "/topic-chapter",
@@ -90,11 +91,29 @@ export function SidebarMenu() {
             ],
         };
         const canManageQuestionTags = activeRole?.toUpperCase() === "ADMIN";
+        const normalizedRole = (activeRole ?? "").toUpperCase();
+        const canAuthorOnlineCourses =
+            isDevAuthBypassEnabled ||
+            (normalizedRole !== "TRAINEE" && normalizedRole !== "STUDENT");
         const existingUrls = new Set(moduleGroups.flatMap((group) => group.modules.map((module) => module.url)));
         const missingCatalogModules = catalogGroup.modules.filter((module) => !existingUrls.has(module.url));
-        const visibleGroups = activeRole?.toUpperCase() === "ADMIN" && missingCatalogModules.length
+        const withAdminCatalog = activeRole?.toUpperCase() === "ADMIN" && missingCatalogModules.length
             ? [...moduleGroups, { ...catalogGroup, modules: missingCatalogModules }]
             : moduleGroups;
+
+        const onlineStudioModules = [
+            { id: "manage-courses", title: "Manage Courses", url: "/manage-courses", icon: "graduation-cap" },
+            { id: "ai-video-studio", title: "AI Video & Voice Studio", url: "/ai-video-studio", icon: "mic" },
+        ].filter((module) => !existingUrls.has(module.url));
+        const onlineStudioGroup = {
+            id: "online-learning",
+            name: "Online Learning",
+            modules: onlineStudioModules,
+        };
+        const visibleGroups =
+            canAuthorOnlineCourses && onlineStudioModules.length > 0
+                ? [...withAdminCatalog, onlineStudioGroup]
+                : withAdminCatalog;
 
         const groupsWithReviews = withReviewNavigation(visibleGroups, activeRole);
 

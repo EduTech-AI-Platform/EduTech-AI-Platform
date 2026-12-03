@@ -15,7 +15,7 @@ import { cn } from "@/shared/lib/utils";
 import { iconMap } from "@/shared/components/datatable/iconMap";
 import { getHomePathByRole } from "@/shared/utils/rbac.utils";
 import { usePermissions } from "@/shared/hooks/usePermissions";
-import { ChevronDown, LogOutIcon, Menu } from "lucide-react";
+import { BookOpen, ChevronDown, Compass, LogOutIcon, Menu } from "lucide-react";
 import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -72,13 +72,43 @@ export function StudentNavbar() {
           onClick={() => navigate(getHomePathByRole(activeRole, hasPermission))}
           className="flex h-auto min-w-0 items-center justify-start gap-3 px-0 hover:bg-transparent"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-blue-800 text-sm font-semibold text-white">
-            RB
+          <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-blue-700 text-sm font-semibold text-white">
+            ET
           </div>
-          <span className="truncate text-lg font-bold text-blue-800">FAMS S26</span>
+          <span className="truncate text-lg font-bold text-blue-700">EduTech Learning</span>
         </Button>
 
         <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/student")}
+            className={cn(
+              "h-9 rounded-[10px] border border-transparent px-3 text-sm",
+              "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              pathname === "/student" && "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100",
+            )}
+          >
+            <BookOpen className="h-4 w-4" />
+            <span>My Learning</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/courses")}
+            className={cn(
+              "h-9 rounded-[10px] border border-transparent px-3 text-sm",
+              "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              (pathname === "/courses" || pathname.startsWith("/courses/")) &&
+                "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100",
+            )}
+          >
+            <Compass className="h-4 w-4" />
+            <span>Explore Courses</span>
+          </Button>
+
           {hasMenuItems ? (
             navGroups.map((group) => {
               const groupHasActive = group.items.some((item) => item.isActive);
@@ -144,6 +174,31 @@ export function StudentNavbar() {
             </DropdownMenuTrigger>
 
             <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuLabel className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Learning
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => navigate("/student")}
+                className={cn(
+                  "gap-2",
+                  pathname === "/student" && "bg-blue-50 text-blue-800 focus:bg-blue-100 focus:text-blue-800",
+                )}
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>My Learning</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => navigate("/courses")}
+                className={cn(
+                  "gap-2",
+                  (pathname === "/courses" || pathname.startsWith("/courses/")) &&
+                    "bg-blue-50 text-blue-800 focus:bg-blue-100 focus:text-blue-800",
+                )}
+              >
+                <Compass className="h-4 w-4" />
+                <span>Explore Courses</span>
+              </DropdownMenuItem>
+              {hasMenuItems && <DropdownMenuSeparator />}
               {hasMenuItems ? (
                 navGroups.map((group, groupIndex) => (
                   <div key={`mobile-${group.id}`}>

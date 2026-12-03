@@ -21,3 +21,5 @@ export * from "./calendar.api";
 export * from "./class-milestone.api";
 export * from "./attendance.api";
 export * from "./course-dashboard.api";
+export * from "./online-course.api";
+export * from "./lesson-media.api";

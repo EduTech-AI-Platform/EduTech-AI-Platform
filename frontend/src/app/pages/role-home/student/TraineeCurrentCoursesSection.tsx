@@ -453,12 +453,6 @@ export function TraineeCurrentCoursesSection() {
     classDetailQueries.some((q) => q.isLoading) ||
     classTopicsQueries.some((q) => q.isLoading);
 
-  // Overall statistics
-  const totalClassesCount = enrollments.length;
-  const totalTopicsCount = allTopics.length;
-  const totalSessionsCount = allTopics.reduce((sum, t) => sum + (t.totalSessions || 0), 0);
-  const totalHoursCount = Math.round(allTopics.reduce((sum, t) => sum + (t.totalDurationMinutes || 0), 0) / 60);
-
   return (
     <section className="space-y-6">
      
@@ -589,7 +583,7 @@ export function TraineeCurrentCoursesSection() {
         <div className="space-y-8">
           {topicsByClass.map(({ classInfo, topics }) => (
             <div key={classInfo.trainingClassId} className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-l-4 border-primary pl-3 py-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-foreground font-mono">
                     {classInfo.trainingClassCode}

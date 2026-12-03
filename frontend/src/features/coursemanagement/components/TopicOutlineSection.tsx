@@ -39,7 +39,7 @@ import {
   BookOpen,
   GripVertical,
   Loader2,
-  Sparkles,
+  Wand2,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -679,9 +679,9 @@ export function TopicOutlineSection({
                         variant="outline"
                         disabled
                         size="sm"
-                        className="gap-1.5 shadow-xs text-indigo-600 border-indigo-200 dark:text-indigo-400 dark:border-indigo-800 opacity-50 cursor-not-allowed"
+                        className="gap-1.5 opacity-50 cursor-not-allowed"
                       >
-                        <Sparkles className="h-4 w-4 text-indigo-500" />
+                        <Wand2 className="h-4 w-4" />
                         AI Preview
                       </Button>
                     </span>
@@ -694,9 +694,9 @@ export function TopicOutlineSection({
                   variant="outline"
                   onClick={onAiPreview}
                   size="sm"
-                  className="gap-1.5 shadow-xs text-indigo-600 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-400 dark:border-indigo-800 dark:hover:bg-indigo-950/50"
+                  className="gap-1.5"
                 >
-                  <Sparkles className="h-4 w-4 text-indigo-500" />
+                  <Wand2 className="h-4 w-4 text-blue-700" />
                   AI Preview
                 </Button>
               )
@@ -735,9 +735,9 @@ export function TopicOutlineSection({
                           variant="outline"
                           disabled
                           size="sm"
-                          className="gap-1.5 text-indigo-600 border-indigo-200 dark:text-indigo-400 dark:border-indigo-800 opacity-50 cursor-not-allowed"
+                          className="gap-1.5 opacity-50 cursor-not-allowed"
                         >
-                          <Sparkles className="h-4 w-4 text-indigo-500" />
+                          <Wand2 className="h-4 w-4" />
                           AI Preview
                         </Button>
                       </span>
@@ -750,9 +750,9 @@ export function TopicOutlineSection({
                     variant="outline"
                     onClick={onAiPreview}
                     size="sm"
-                    className="gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50 dark:text-indigo-400 dark:border-indigo-800 dark:hover:bg-indigo-950/50"
+                    className="gap-1.5"
                   >
-                    <Sparkles className="h-4 w-4 text-indigo-500" />
+                    <Wand2 className="h-4 w-4 text-blue-700" />
                     AI Preview
                   </Button>
                 )
