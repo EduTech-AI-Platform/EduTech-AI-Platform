@@ -58,6 +58,9 @@ import DepartmentUsersPage from "@/features/usermanagement/pages/department-user
 import MyTraineesPage from "@/features/usermanagement/pages/managed-trainee/MyTraineesPage";
 import InstructorTraineesPage from "@/features/usermanagement/pages/managed-trainee/InstructorTraineesPage";
 import StudentLandingPage from "@/app/pages/role-home/student/StudentLandingPage";
+import OnlineCourseCatalogPage from "@/features/coursemanagement/pages/online-course/OnlineCourseCatalogPage";
+import OnlineCourseDetailPage from "@/features/coursemanagement/pages/online-course/OnlineCourseDetailPage";
+import LessonPlayerPage from "@/features/coursemanagement/pages/online-course/LessonPlayerPage";
 import TeacherLandingPage from "@/app/pages/role-home/teacher/TeacherLandingPage";
 import UserImportPage from "@/features/usermanagement/pages/user/UserImportPage";
 import PasswordPolicyPage from "@/features/usermanagement/pages/password-policy/PasswordPolicyPage";
@@ -209,6 +212,10 @@ export const routes: RouteConfig[] = [
     component: StudentLandingPage,
     requiredPermission: TRAINEE_DASHBOARD_PERMISSION,
   },
+  { path: "/courses", component: OnlineCourseCatalogPage },
+  { path: "/courses/:courseId", component: OnlineCourseDetailPage },
+  { path: "/courses/:courseId/learn", component: LessonPlayerPage, layout: "standalone" },
+  { path: "/courses/:courseId/learn/:lessonId", component: LessonPlayerPage, layout: "standalone" },
   {
     path: "/teacher",
     component: TeacherLandingPage,
