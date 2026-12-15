@@ -1,5 +1,17 @@
+import ReceivedReviewResultsPage from "@/features/testmanagement/pages/peer-review/ReceivedReviewResultsPage";
+import AssessmentDashboardPage from "@/features/testmanagement/pages/dashboard/AssessmentDashboardPage";
+import InterviewManagementPage from "@/features/testmanagement/pages/interview/InterviewManagementPage";
+import InterviewScheduleCreatePage from "@/features/testmanagement/pages/interview/InterviewScheduleCreatePage";
+import GuestInterviewJoinPage from "@/features/testmanagement/pages/interview/GuestInterviewJoinPage";
+import InterviewTemplateListPage from "@/features/testmanagement/pages/interview-template/InterviewTemplateListPage";
+import InterviewTemplateFormPage from "@/features/testmanagement/pages/interview-template/InterviewTemplateFormPage";
+import QuestionRubricPreviewPage from "@/features/testmanagement/pages/question-rubric/QuestionRubricPreviewPage";
+import RubricManagementPreviewPage from "@/features/testmanagement/pages/rubric-management/RubricManagementPreviewPage";
+import InterviewReportPage from "@/features/interview/pages/InterviewReportPage";
 import { ClassActivityListPage } from "@/features/coursemanagement/pages/class-activity/ClassActivityListPage";
 import UserReportPage from "@/features/usermanagement/pages/user-report/UserReportPage";
+import DepartmentDashboardPage from "@/features/usermanagement/pages/department-dashboard/DepartmentDashboardPage";
+import ReferenceCatalogsPage from "@/features/usermanagement/pages/reference-catalogs/ReferenceCatalogsPage";
 import SubmittedDemoWorksPage from "@/features/testmanagement/pages/peer-review/SubmittedDemoWorksPage";
 import InstructorReviewsPage from "@/features/testmanagement/pages/peer-review/InstructorReviewsPage";
 import { LogoutPage } from "@/app/pages/auth/LogoutPage";
@@ -20,23 +32,44 @@ import AssignedReviewsPage from "@/features/testmanagement/pages/peer-review/Ass
 import PeerReviewAssignmentsPage from "@/features/testmanagement/pages/peer-review/PeerReviewAssignmentsPage";
 import AssessmentTakingPage from "@/features/testmanagement/pages/assessment/AssessmentTakingPage";
 import AttemptTakePage from "@/features/testmanagement/pages/attempt/AttemptTakePage";
-import InviteLinkDetailPage from "@/features/testmanagement/pages/invite-link/InviteLinkDetailPage";
+import CandidateLinkPage from "@/features/testmanagement/pages/candidates/CandidateLinkPage";
+import {
+  AttemptsParentRedirect,
+  LegacyAttemptRedirect,
+  LegacyLinkRedirect,
+} from "@/features/testmanagement/pages/candidates/LegacyRedirects";
 import AttemptGradingPage from "@/features/testmanagement/pages/attempt-grading/AttemptGradingPage";
+import AttemptRubricGradingRedirect from "@/features/testmanagement/pages/attempt-grading/AttemptRubricGradingRedirect";
+import CandidateAssessmentHubPage from "@/features/testmanagement/pages/candidates/CandidateAssessmentHubPage";
 import CandidateAssessmentsPage from "@/features/testmanagement/pages/candidates/CandidateAssessmentsPage";
 import CandidateGroupListPage from "@/features/testmanagement/pages/candidate-group/CandidateGroupListPage";
 import CandidateGroupDetailPage from "@/features/testmanagement/pages/candidate-group/CandidateGroupDetailPage";
+import CandidateMemberPage from "@/features/testmanagement/pages/candidates/CandidateMemberPage";
+import MyAssessmentsPage from "@/features/testmanagement/pages/my-assessments/MyAssessmentsPage";
 import AssessmentListPage from "@/features/testmanagement/pages/assessment/AssessmentListPage";
 import AssessmentCreatePage from "@/features/testmanagement/pages/assessment/AssessmentCreatePage";
 import AssessmentDetailPage from "@/features/testmanagement/pages/assessment/AssessmentDetailPage";
 import AssessmentEditPage from "@/features/testmanagement/pages/assessment/AssessmentEditPage";
+import MonitoringConfigCreatePage from "@/features/testmanagement/pages/monitoring-config/MonitoringConfigCreatePage";
+import MonitoringAssessmentListPage from "@/features/testmanagement/pages/monitoring-config/MonitoringAssessmentListPage";
+import MonitoringParticipantsPage from "@/features/testmanagement/pages/monitoring/MonitoringParticipantsPage";
+import MonitoringAssessmentReportPage from "@/features/testmanagement/pages/monitoring/MonitoringAssessmentReportPage";
+import MonitoringParticipantDetailsPage from "@/features/testmanagement/pages/monitoring/MonitoringParticipantDetailsPage";
+import TeacherMonitoringDashboardPage from "@/features/testmanagement/pages/monitoring/TeacherMonitoringDashboardPage";
+import LiveMonitoringPage from "@/features/testmanagement/pages/monitoring/LiveMonitoringPage";
 import ExamPolicyListPage from "@/features/testmanagement/pages/exam-policy/ExamPolicyListPage";
 import ExamPolicyEditorPage from "@/features/testmanagement/pages/exam-policy/ExamPolicyEditorPage";
 import QuestionTagGroupsPage from "@/features/testmanagement/pages/question-catalog/QuestionTagGroupsPage";
 import QuestionTagsPage from "@/features/testmanagement/pages/question-catalog/QuestionTagsPage";
-import QuestionBanksPage, { QuestionBanksPreviewPage } from "@/features/testmanagement/pages/question-catalog/QuestionBanksPage";
+import QuestionBanksPage, { EssayQuestionBanksPage, QuestionBanksPreviewPage } from "@/features/testmanagement/pages/question-catalog/QuestionBanksPage";
 import CodingProblemsPage from "@/features/testmanagement/pages/question-catalog/CodingProblemsPage";
 import CodingProblemReviewPage from "@/features/testmanagement/pages/question-catalog/CodingProblemReviewPage";
 import CodingQuestionBankCreatePage from "@/features/testmanagement/pages/question-catalog/CodingQuestionBankCreatePage";
+import CodingQuestionBankDetailPage from "@/features/testmanagement/pages/question-catalog/CodingQuestionBankDetailPage";
+import EssayQuestionFormPage from "@/features/testmanagement/pages/question-catalog/EssayQuestionFormPage";
+import EssayQuestionImportPage from "@/features/testmanagement/pages/question-catalog/EssayQuestionImportPage";
+import EssayQuestionBankFormPage from "@/features/testmanagement/pages/question-catalog/EssayQuestionBankFormPage";
+import EssayQuestionBankDetailPage from "@/features/testmanagement/pages/question-catalog/EssayQuestionBankDetailPage";
 import QuestionCatalogPreviewPage from "@/features/testmanagement/pages/question-catalog/QuestionCatalogPreviewPage";
 import { CourseDashboardPage } from "@/features/coursemanagement/pages/dashboard/CourseDashboardPage";
 import { TrainingClassListPage } from "@/features/coursemanagement/pages/training-class/TrainingClassListPage";
@@ -63,11 +96,23 @@ import OnlineCourseDetailPage from "@/features/coursemanagement/pages/online-cou
 import LessonPlayerPage from "@/features/coursemanagement/pages/online-course/LessonPlayerPage";
 import OnlineCourseStudioListPage from "@/features/coursemanagement/pages/online-course-studio/OnlineCourseStudioListPage";
 import OnlineCourseBuilderPage from "@/features/coursemanagement/pages/online-course-studio/OnlineCourseBuilderPage";
+import CourseCategoriesPage from "@/features/coursemanagement/pages/online-course-studio/CourseCategoriesPage";
+import AiCourseSyllabusPage from "@/features/coursemanagement/pages/online-course-studio/AiCourseSyllabusPage";
+import AiKeysManagerPage from "@/features/coursemanagement/pages/online-course-studio/AiKeysManagerPage";
+import AiSlideStudioPage from "@/features/coursemanagement/pages/online-course-studio/AiSlideStudioPage";
 import AiVideoStudioPage from "@/features/coursemanagement/pages/online-course-studio/AiVideoStudioPage";
+import MyCertificatesPage from "@/features/coursemanagement/pages/certificate/MyCertificatesPage";
+import StudioCertificatesPage from "@/features/coursemanagement/pages/certificate/StudioCertificatesPage";
+import CertificateVerifyPage from "@/features/coursemanagement/pages/certificate/CertificateVerifyPage";
 import TeacherLandingPage from "@/app/pages/role-home/teacher/TeacherLandingPage";
 import UserImportPage from "@/features/usermanagement/pages/user/UserImportPage";
+import CvBatchPage from "@/features/recruitment/pages/CvBatchPage";
 import PasswordPolicyPage from "@/features/usermanagement/pages/password-policy/PasswordPolicyPage";
+import PaymentSuccessPage from "@/features/usermanagement/pages/payment/PaymentSuccessPage";
+import PaymentFailPage from "@/features/usermanagement/pages/payment/PaymentFailPage";
 import SecurityAlertsManagementPage from "@/app/pages/dashboard/SecurityAlertsManagementPage";
+import InterviewQuestionsPage from "@/features/testmanagement/pages/interview-questions/InterviewQuestionsPage";
+import { usesQuestionCatalogTheme, withQuestionCatalogTheme } from "@/features/testmanagement/components/QuestionCatalogTheme";
 import { Navigate } from "react-router-dom";
 import { createElement, type ComponentType } from "react";
 import { buildEntityRoutes } from "./build-router";
@@ -78,6 +123,8 @@ import {
 
 export interface RouteConfig {
   path: string;
+  // Route components have different prop types; the router mounts them without injected props.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   component: ComponentType<any>;
   requiredPermission?: string;
   requiredPermissions?: string[];
@@ -90,13 +137,39 @@ export interface RouteConfig {
 const QuestionsRedirect: ComponentType = () =>
   createElement(Navigate, { to: "/question-banks", replace: true });
 
-export const routes: RouteConfig[] = [
+const routeDefinitions: RouteConfig[] = [
+  { path: "/interviews", component: InterviewManagementPage, requiredPermission: "INTERVIEW_READ" },
+  { path: "/interviews/create", component: InterviewScheduleCreatePage, requiredPermission: "INTERVIEW_CREATE" },
+  { path: "/interview/guest", component: GuestInterviewJoinPage, isPublic: true },
+  { path: "/interview-templates", component: InterviewTemplateListPage, requiredPermission: "INTERVIEW_READ" },
+  { path: "/interview-templates/create", component: InterviewTemplateFormPage, requiredPermission: "INTERVIEW_CREATE" },
+  { path: "/interview-templates/:id", component: InterviewTemplateFormPage, requiredPermission: "INTERVIEW_READ" },
+  { path: "/interview-templates/:id/edit", component: InterviewTemplateFormPage, requiredPermission: "INTERVIEW_CREATE" },
+  { path: "/peer-reviews/results/:submissionId", component: ReceivedReviewResultsPage, layout: "standalone" },
+  { path: "/question-rubrics", component: QuestionRubricPreviewPage },
+  { path: "/question-rubrics/create", component: QuestionRubricPreviewPage },
+  { path: "/question-rubrics/:questionId/edit", component: QuestionRubricPreviewPage },
+  { path: "/preview/question-rubrics", component: QuestionRubricPreviewPage, isPublic: true },
+  { path: "/preview/question-rubrics/create", component: QuestionRubricPreviewPage, isPublic: true },
+  { path: "/preview/question-rubrics/:questionId/edit", component: QuestionRubricPreviewPage, isPublic: true },
+  { path: "/interviews/:interviewId/report", component: InterviewReportPage, requiredPermission: "INTERVIEW_READ" },
+  { path: "/rubrics", component: RubricManagementPreviewPage, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/rubrics/create", component: RubricManagementPreviewPage, requiredPermission: "ASSESSMENT_CREATE" },
+  { path: "/rubrics/:rubricId", component: RubricManagementPreviewPage, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/rubrics/:rubricId/edit", component: RubricManagementPreviewPage, requiredPermission: "ASSESSMENT_UPDATE" },
+  { path: "/preview/rubrics", component: RubricManagementPreviewPage, isPublic: true },
+  { path: "/preview/rubrics/create", component: RubricManagementPreviewPage, isPublic: true },
+  { path: "/preview/rubrics/:rubricId", component: RubricManagementPreviewPage, isPublic: true },
+  { path: "/preview/rubrics/:rubricId/edit", component: RubricManagementPreviewPage, isPublic: true },
   { path: "/user-reports", component: UserReportPage, requiredPermissions: ["USER_REPORT_READ", "USER_READ"], requireAll: true, isModuleDriven: true },
+  { path: "/department-dashboard", component: DepartmentDashboardPage, requiredPermission: "USER_READ", isModuleDriven: true },
+  { path: "/reference-catalogs", component: ReferenceCatalogsPage, requiredPermission: "USER_READ", isModuleDriven: true },
   ...(import.meta.env.DEV ? [
     { path: "/peer-reviews/submitted-works", component: SubmittedDemoWorksPage, requiredPermission: import.meta.env.DEV ? undefined : "REVIEW_MODERATE" },
     { path: "/preview/submitted-works", component: SubmittedDemoWorksPage, requiredPermission: import.meta.env.DEV ? undefined : "REVIEW_MODERATE" },
   ] : []),
   { path: "/course-dashboard", component: CourseDashboardPage, isModuleDriven: true },
+  { path: "/course-categories", component: CourseCategoriesPage, isModuleDriven: true },
   { path: "/classes", component: TrainingClassListPage, requiredPermission: "TRAINING_CLASS_READ", isModuleDriven: true },
   { path: "/classes/:id/detail", component: TrainingClassDetailPage, requiredPermission: "TRAINING_CLASS_READ" },
   { path: "/classes/:classId/topic-marks", component: LegacyTopicMarkRedirect, requiredPermission: "TRAINING_CLASS_READ" },
@@ -117,7 +190,8 @@ export const routes: RouteConfig[] = [
   { path: "/trainees/:id/detail", component: TraineeDetailPage },
   { path: "/dashboard", component: Dashboard, isModuleDriven: true },
   { path: "/profile", component: ProfilePage },
-  { path: "/users/import", component: UserImportPage, requiredPermissions: ["USER_IMPORT", "USER_ASSIGN_ROLE"], requireAll: true },
+  { path: "/users/import", component: UserImportPage, requiredPermission: "USER_IMPORT" },
+  { path: "/cv-scan", component: CvBatchPage, requiredPermission: "CV_SCAN_READ", isModuleDriven: true },
   { path: "/user-role-assignments", component: RoleAssignmentsPage, requiredPermission: "USER_ASSIGN_ROLE", isModuleDriven: true },
   {
     path: "/location-department",
@@ -165,18 +239,13 @@ export const routes: RouteConfig[] = [
     requiredPermission: "STUDENT_SCORE_READ",
     isModuleDriven: true,
   },
-  { path: "/peer-reviews/my-assignments/:assignmentId", component: ReviewDetailPage },
-  { path: "/peer-reviews/my-assignments", component: AssignedReviewsPage },
+  { path: "/peer-reviews/my-assignments/:assignmentId", component: ReviewDetailPage, layout: "standalone" },
+  { path: "/peer-reviews/my-assignments", component: AssignedReviewsPage, layout: "standalone" },
   { path: "/peer-reviews/assignments", component: PeerReviewAssignmentsPage },
-  { path: "/assessment/:id", component: AssessmentTakingPage, requiredPermission: "ASSESSMENT_READ" },
-  {
-    path: "/assessment/:id",
-    component: AssessmentTakingPage,
-    requiredPermission: "ASSESSMENT_READ",
-  },
   {
     path: "/take/:assessmentId",
     component: AttemptTakePage,
+    layout: "standalone",
     requiredPermission: "ASSESSMENT_TAKE",
   },
   {
@@ -220,23 +289,60 @@ export const routes: RouteConfig[] = [
   { path: "/courses/:courseId/learn", component: LessonPlayerPage, layout: "standalone" },
   { path: "/courses/:courseId/learn/:lessonId", component: LessonPlayerPage, layout: "standalone" },
   { path: "/manage-courses", component: OnlineCourseStudioListPage },
+  { path: "/manage-courses/ai-syllabus", component: AiCourseSyllabusPage },
+  { path: "/manage-courses/:courseId/ai-syllabus", component: AiCourseSyllabusPage },
   { path: "/manage-courses/:courseId", component: OnlineCourseBuilderPage },
   { path: "/ai-video-studio", component: AiVideoStudioPage },
+  { path: "/ai-slide-studio", component: AiSlideStudioPage },
+  { path: "/ai-keys", component: AiKeysManagerPage },
+  {
+    path: "/certificates",
+    component: MyCertificatesPage,
+    requiredPermission: "CERTIFICATE_READ_SELF",
+    isModuleDriven: true,
+  },
+  {
+    path: "/manage-certificates",
+    component: StudioCertificatesPage,
+    requiredPermission: "CERTIFICATE_READ",
+    isModuleDriven: true,
+  },
+  { path: "/certificates/verify", component: CertificateVerifyPage, isPublic: true },
+  { path: "/certificates/verify/:certificateCode", component: CertificateVerifyPage, isPublic: true },
   {
     path: "/teacher",
     component: TeacherLandingPage,
     requiredPermission: INSTRUCTOR_DASHBOARD_PERMISSION,
   },
+  { path: "/assessment-dashboard", component: AssessmentDashboardPage, requiredPermission: "ASSESSMENT_READ" },
   { path: "/exam-policies", component: ExamPolicyListPage, requiredPermission: "ASSESSMENT_READ" },
   { path: "/exam-policies/create", component: ExamPolicyEditorPage, requiredPermission: "ASSESSMENT_CREATE" },
   { path: "/exam-policies/:id", component: ExamPolicyEditorPage, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/monitoring-configs", component: MonitoringAssessmentListPage, requiredPermission: "ASSESSMENT_UPDATE" },
+  { path: "/monitoring-configs/create", component: MonitoringConfigCreatePage, requiredPermission: "ASSESSMENT_UPDATE" },
+  { path: "/monitoring-configs/:configId/edit", component: MonitoringConfigCreatePage, requiredPermission: "ASSESSMENT_UPDATE" },
+  { path: "/teacher/assessments/:assessmentId/monitoring/participants/:participantId", component: MonitoringParticipantDetailsPage },
+  { path: "/teacher/assessments/:assessmentId/monitoring/report", component: MonitoringAssessmentReportPage },
+  { path: "/teacher/assessments/:assessmentId/monitoring/dashboard", component: TeacherMonitoringDashboardPage },
+  { path: "/teacher/assessments/:assessmentId/monitoring", component: MonitoringParticipantsPage },
+  { path: "/live-monitoring", component: LiveMonitoringPage, requiredPermission: "ASSESSMENT_UPDATE" },
   { path: "/assessments/create", component: AssessmentCreatePage, requiredPermission: "ASSESSMENT_CREATE" },
   { path: "/assessments/:id", component: AssessmentDetailPage, requiredPermission: "ASSESSMENT_READ" },
   { path: "/assessments/:id/edit", component: AssessmentEditPage, requiredPermission: "ASSESSMENT_UPDATE" },
-  { path: "/assessments/:id/links/:linkId", component: InviteLinkDetailPage, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/assessments/:id/links/:linkId", component: LegacyLinkRedirect, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/assessments/:id/links/:linkId/attempts/:attemptId", component: LegacyAttemptRedirect, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/candidates/:assessmentId/:linkId", component: CandidateLinkPage, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/candidates/:assessmentId/:linkId/attempts", component: AttemptsParentRedirect, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/candidates/:assessmentId/:linkId/:memberId", component: CandidateMemberPage, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/candidates/:assessmentId/:linkId/attempts/:attemptId/grade", component: AttemptRubricGradingRedirect, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/candidates/:assessmentId/:linkId/attempts/:attemptId", component: AttemptGradingPage, requiredPermission: "ASSESSMENT_READ" },
   { path: "/candidates", component: CandidateAssessmentsPage, requiredPermission: "ASSESSMENT_READ" },
-  { path: "/assessments/:id/links/:linkId/attempts/:attemptId", component: AttemptGradingPage, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/my-assessments", component: MyAssessmentsPage, requiredPermission: "ASSESSMENT_TAKE" },
+  { path: "/candidates/:assessmentId", component: CandidateAssessmentHubPage, requiredPermission: "ASSESSMENT_READ" },
   { path: "/security-alerts", component: SecurityAlertsManagementPage, requiredPermission: "SECURITY_ALERT_READ", isModuleDriven: true },
+  { path: "/payments/success", component: PaymentSuccessPage, isPublic: true, layout: "standalone" },
+  { path: "/payments/fail", component: PaymentFailPage, isPublic: true, layout: "standalone" },
+  { path: "/payments/cancel", component: PaymentFailPage, isPublic: true, layout: "standalone" },
   {
     path: "/password-policies",
     component: PasswordPolicyPage,
@@ -260,11 +366,23 @@ export const routes: RouteConfig[] = [
   { path: "/question-tag-groups", component: QuestionTagGroupsPage, isModuleDriven: true },
   { path: "/question-tags", component: QuestionTagsPage, isModuleDriven: true },
   { path: "/question-banks", component: QuestionBanksPage, isModuleDriven: true },
+  { path: "/interview-questions", component: InterviewQuestionsPage, requiredPermission: "QUESTION_READ" },
+  { path: "/essay-question-banks", component: EssayQuestionBanksPage, requiredPermission: "QUESTION_BANK_READ" },
+  { path: "/question-banks/:bankId", component: QuestionBanksPage, requiredPermission: "QUESTION_BANK_READ" },
+  { path: "/question-banks/:bankId/edit", component: QuestionBanksPage, requiredPermission: "QUESTION_BANK_UPDATE" },
+  { path: "/question-banks/:bankId/questions/create", component: EssayQuestionFormPage, requiredPermission: "QUESTION_CREATE" },
+  { path: "/question-banks/:bankId/questions/:questionId/edit", component: EssayQuestionFormPage, requiredPermission: "QUESTION_UPDATE" },
+  { path: "/essay-question-banks/create", component: EssayQuestionBankFormPage, requiredPermission: "QUESTION_BANK_CREATE" },
+  { path: "/essay-question-banks/import", component: EssayQuestionImportPage, requiredPermission: "QUESTION_BANK_IMPORT" },
+  { path: "/essay-question-banks/:bankId/edit", component: EssayQuestionBankFormPage, requiredPermission: "QUESTION_BANK_UPDATE" },
+  { path: "/essay-question-banks/:bankId", component: EssayQuestionBankDetailPage, requiredPermission: "QUESTION_BANK_READ" },
   { path: "/coding-problems", component: CodingProblemsPage, isModuleDriven: true },
-  { path: "/coding-problems/banks/create", component: CodingQuestionBankCreatePage, requiredPermission: "ASSESSMENT_CREATE" },
-  { path: "/coding-problems/create", component: CodingProblemsPage, requiredPermission: "ASSESSMENT_CREATE" },
-  { path: "/coding-problems/:id/edit", component: CodingProblemsPage, requiredPermission: "ASSESSMENT_UPDATE" },
-  { path: "/coding-problems/:id/review", component: CodingProblemReviewPage, requiredPermission: "ASSESSMENT_READ" },
+  { path: "/coding-problems/banks/create", component: CodingQuestionBankCreatePage, requiredPermission: "QUESTION_BANK_CREATE" },
+  { path: "/coding-problems/banks/:bankId/edit", component: CodingQuestionBankCreatePage, requiredPermission: "QUESTION_BANK_UPDATE" },
+  { path: "/coding-problems/banks/:bankId", component: CodingQuestionBankDetailPage, requiredPermission: "QUESTION_BANK_READ" },
+  { path: "/coding-problems/create", component: CodingProblemsPage, requiredPermission: "QUESTION_CREATE" },
+  { path: "/coding-problems/:id/edit", component: CodingProblemsPage, requiredPermission: "QUESTION_UPDATE" },
+  { path: "/coding-problems/:id/review", component: CodingProblemReviewPage, requiredPermission: "QUESTION_READ" },
   {
     path: "/question-banks",
     component: QuestionBanksPage,
@@ -277,6 +395,8 @@ export const routes: RouteConfig[] = [
   { path: "/preview/question-tag-groups", component: QuestionCatalogPreviewPage, isPublic: true },
   { path: "/preview/question-tags", component: QuestionCatalogPreviewPage, isPublic: true },
   { path: "/preview/question-banks", component: QuestionBanksPreviewPage, isPublic: true },
+  { path: "/preview/question-banks/:bankId", component: QuestionBanksPreviewPage, isPublic: true },
+  { path: "/preview/question-banks/:bankId/edit", component: QuestionBanksPreviewPage, isPublic: true },
   { path: "/preview/questions", component: QuestionBanksPreviewPage, isPublic: true },
   { path: "/topic-sessions", component: () => createElement(Navigate, { to: "/topic-session", replace: true }) },
   { path: "/topic-chapters", component: () => createElement(Navigate, { to: "/topic-chapter", replace: true }) },
@@ -293,3 +413,14 @@ export const routes: RouteConfig[] = [
   { path: "/oauth2/redirect", component: OAuth2RedirectPage, isPublic: true },
   { path: "/unauthorized", component: Unauthorized, isPublic: true },
 ];
+
+const themedComponents = new Map<ComponentType, ComponentType>();
+export const routes: RouteConfig[] = routeDefinitions.map(route => {
+  if (!usesQuestionCatalogTheme(route.path)) return route;
+  let themed = themedComponents.get(route.component);
+  if (!themed) {
+    themed = withQuestionCatalogTheme(route.component);
+    themedComponents.set(route.component, themed);
+  }
+  return { ...route, component: themed };
+});

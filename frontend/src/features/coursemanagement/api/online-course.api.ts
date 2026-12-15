@@ -1,8 +1,6 @@
-import {
-  DEFAULT_SEED_ENROLLMENTS,
-  MOCK_ONLINE_COURSES,
-} from "@/features/coursemanagement/data/online-course.mock";
+import axiosInstance from "@/shared/api/axios";
 import type {
+  CourseCategory,
   CourseUpsertInput,
   LearnerEnrollmentState,
   LessonUpsertInput,
@@ -11,104 +9,11 @@ import type {
   OnlineCourseFilters,
   OnlineCourseWithProgress,
   OnlineLesson,
-  OnlineModule,
   StudioCourseSummary,
 } from "@/features/coursemanagement/types/online-course.types";
 
-const ENROLLMENT_STORAGE_PREFIX = "edutech.onlineCourses.v1";
-const CATALOG_STORAGE_KEY = "edutech.onlineCourses.catalog.v1";
-
-function cloneCourses(courses: OnlineCourse[]): OnlineCourse[] {
-  return JSON.parse(JSON.stringify(courses)) as OnlineCourse[];
-}
-
-function readCatalogCourses(): OnlineCourse[] {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return cloneCourses(MOCK_ONLINE_COURSES);
-  }
-
-  const raw = window.localStorage.getItem(CATALOG_STORAGE_KEY);
-  if (!raw) {
-    const seeded = cloneCourses(MOCK_ONLINE_COURSES);
-    window.localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(seeded));
-    return seeded;
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as OnlineCourse[];
-    return Array.isArray(parsed) ? parsed : cloneCourses(MOCK_ONLINE_COURSES);
-  } catch {
-    return cloneCourses(MOCK_ONLINE_COURSES);
-  }
-}
-
-function writeCatalogCourses(courses: OnlineCourse[]): void {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return;
-  }
-  window.localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(courses));
-}
-
-function getStorageKey(userKey: string): string {
-  const normalized = (userKey || "guest").trim().toLowerCase() || "guest";
-  return `${ENROLLMENT_STORAGE_PREFIX}:${normalized}`;
-}
-
-function readEnrollments(userKey: string): Record<string, LearnerEnrollmentState> {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return Object.fromEntries(DEFAULT_SEED_ENROLLMENTS.map((item) => [item.courseId, item]));
-  }
-
-  const key = getStorageKey(userKey);
-  const raw = window.localStorage.getItem(key);
-
-  if (!raw) {
-    const seeded = Object.fromEntries(
-      DEFAULT_SEED_ENROLLMENTS.map((item) => [
-        item.courseId,
-        {
-          ...item,
-          completedLessonIds: [...item.completedLessonIds],
-          quizScores: { ...item.quizScores },
-        },
-      ]),
-    );
-    window.localStorage.setItem(key, JSON.stringify(seeded));
-    return seeded;
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as Record<string, LearnerEnrollmentState>;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeEnrollments(
-  userKey: string,
-  enrollments: Record<string, LearnerEnrollmentState>,
-): void {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return;
-  }
-  window.localStorage.setItem(getStorageKey(userKey), JSON.stringify(enrollments));
-}
-
-function slugify(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "online-course";
-}
-
-function makeInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "IN";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+const LEARNER_BASE = "/v1/online-courses";
+const STUDIO_BASE = "/v1/studio/online-courses";
 
 export function flattenCourseLessons(course: OnlineCourse): OnlineLesson[] {
   return [...course.modules]
@@ -154,391 +59,269 @@ export function enrichCourseWithProgress(
   };
 }
 
-function findPublishedCourseOrThrow(courseId: string): OnlineCourse {
-  const course = readCatalogCourses().find(
-    (item) => item.published && (item.id === courseId || item.slug === courseId),
-  );
-  if (!course) {
-    throw new Error(`Online course not found: ${courseId}`);
+function buildFilterParams(filters?: OnlineCourseFilters): Record<string, string> | undefined {
+  if (!filters) return undefined;
+  const params: Record<string, string> = {};
+  if (filters.search?.trim()) params.search = filters.search.trim();
+  if (filters.category && filters.category !== "ALL") params.category = filters.category;
+  if (filters.level && filters.level !== "ALL") params.level = filters.level;
+  if (filters.enrollmentStatus && filters.enrollmentStatus !== "ALL") {
+    params.enrollmentStatus = filters.enrollmentStatus;
   }
-  return course;
+  return Object.keys(params).length > 0 ? params : undefined;
 }
 
-function findStudioCourseIndexOrThrow(courses: OnlineCourse[], courseId: string): number {
-  const idx = courses.findIndex(
-    (item) => item.id === courseId || item.slug === courseId,
-  );
-  if (idx < 0) {
-    throw new Error(`Studio course not found: ${courseId}`);
-  }
-  return idx;
-}
-
-function toStudioSummary(course: OnlineCourse): StudioCourseSummary {
-  const lessons = flattenCourseLessons(course);
+function normalizeCoursePayload(input: CourseUpsertInput): CourseUpsertInput {
   return {
-    ...course,
-    moduleCount: course.modules.length,
-    lessonCount: lessons.length,
-    totalMinutes: lessons.reduce((sum, lesson) => sum + lesson.durationMinutes, 0),
+    title: input.title.trim(),
+    subtitle: input.subtitle?.trim() ?? "",
+    description: input.description?.trim() ?? "",
+    category: input.category?.trim() || "Backend & Cloud",
+    level: input.level,
+    estimatedHours: Math.max(1, Number(input.estimatedHours) || 1),
+    instructorName: input.instructorName?.trim() || "Course Author",
+    instructorTitle: input.instructorTitle?.trim() || "Lead Instructor",
+    thumbnailGradient: input.thumbnailGradient || "from-blue-600 via-indigo-600 to-sky-500",
+    skills: (input.skills ?? []).filter(Boolean),
+    learningOutcomes: (input.learningOutcomes ?? []).filter(Boolean),
+    published: input.published,
   };
 }
 
+function normalizeLessonPayload(input: LessonUpsertInput): Omit<LessonUpsertInput, "id"> {
+  const rest = { ...input };
+  delete rest.id;
+  return {
+    ...rest,
+    title: input.title.trim(),
+    summary: input.summary?.trim() ?? "",
+    durationMinutes: Math.max(1, Number(input.durationMinutes) || 5),
+  };
+}
+
+export function extractOnlineCourseApiError(error: unknown, fallback: string): string {
+  if (error && typeof error === "object") {
+    const maybeAxios = error as {
+      response?: { data?: { message?: string; error?: string } };
+      message?: string;
+    };
+    const msg = maybeAxios.response?.data?.message || maybeAxios.response?.data?.error;
+    if (msg && msg.trim()) return msg.trim();
+    if (maybeAxios.message && maybeAxios.message.trim()) return maybeAxios.message.trim();
+  }
+  return fallback;
+}
+
 export const onlineCourseApi = {
+  // --- Learner Methods (/api/v1/online-courses/**) ---
+
   async getCourses(
-    userKey: string,
+    _userKey: string,
     filters?: OnlineCourseFilters,
   ): Promise<OnlineCourseWithProgress[]> {
-    const enrollments = readEnrollments(userKey);
-    const search = filters?.search?.trim().toLowerCase() ?? "";
-    const category = filters?.category && filters.category !== "ALL" ? filters.category : null;
-    const level = filters?.level && filters.level !== "ALL" ? filters.level : null;
-    const enrollmentStatus = filters?.enrollmentStatus ?? "ALL";
-
-    return readCatalogCourses()
-      .filter((course) => course.published)
-      .map((course) => enrichCourseWithProgress(course, enrollments[course.id]))
-      .filter((course) => {
-        if (category && course.category !== category) return false;
-        if (level && course.level !== level) return false;
-        if (enrollmentStatus === "ENROLLED" && !course.isEnrolled) return false;
-        if (enrollmentStatus === "NOT_ENROLLED" && course.isEnrolled) return false;
-        if (search) {
-          const haystack = [
-            course.title,
-            course.subtitle,
-            course.category,
-            course.instructor.name,
-            ...course.skills,
-          ]
-            .join(" ")
-            .toLowerCase();
-          if (!haystack.includes(search)) return false;
-        }
-        return true;
-      });
+    const { data } = await axiosInstance.get<OnlineCourseWithProgress[]>(LEARNER_BASE, {
+      params: buildFilterParams(filters),
+    });
+    return data ?? [];
   },
 
-  async getEnrolledCourses(userKey: string): Promise<OnlineCourseWithProgress[]> {
-    const courses = await this.getCourses(userKey, { enrollmentStatus: "ENROLLED" });
-    return [...courses].sort((a, b) => {
-      const timeA = a.lastAccessedAt ? Date.parse(a.lastAccessedAt) : 0;
-      const timeB = b.lastAccessedAt ? Date.parse(b.lastAccessedAt) : 0;
-      return timeB - timeA;
-    });
+  async getEnrolledCourses(_userKey: string): Promise<OnlineCourseWithProgress[]> {
+    void _userKey;
+    const { data } = await axiosInstance.get<OnlineCourseWithProgress[]>(
+      `${LEARNER_BASE}/enrolled`,
+    );
+    return data ?? [];
   },
 
   async getCourseDetail(
-    userKey: string,
+    _userKey: string,
     courseId: string,
   ): Promise<OnlineCourseWithProgress> {
-    const course = findPublishedCourseOrThrow(courseId);
-    const enrollments = readEnrollments(userKey);
-    return enrichCourseWithProgress(course, enrollments[course.id]);
+    const { data } = await axiosInstance.get<OnlineCourseWithProgress>(
+      `${LEARNER_BASE}/${encodeURIComponent(courseId)}`,
+    );
+    return data;
   },
 
   async enrollCourse(
-    userKey: string,
+    _userKey: string,
     courseId: string,
   ): Promise<OnlineCourseWithProgress> {
-    const course = findPublishedCourseOrThrow(courseId);
-    const enrollments = readEnrollments(userKey);
-
-    if (!enrollments[course.id]) {
-      const now = new Date().toISOString();
-      const firstLesson = flattenCourseLessons(course)[0];
-      enrollments[course.id] = {
-        courseId: course.id,
-        enrolledAt: now,
-        lastAccessedAt: now,
-        lastLessonId: firstLesson?.id,
-        completedLessonIds: [],
-        quizScores: {},
-      };
-      writeEnrollments(userKey, enrollments);
-    }
-
-    return enrichCourseWithProgress(course, enrollments[course.id]);
+    const { data } = await axiosInstance.post<OnlineCourseWithProgress>(
+      `${LEARNER_BASE}/${encodeURIComponent(courseId)}/enroll`,
+    );
+    return data;
   },
 
   async setActiveLesson(
-    userKey: string,
+    _userKey: string,
     courseId: string,
     lessonId: string,
   ): Promise<OnlineCourseWithProgress> {
-    const course = findPublishedCourseOrThrow(courseId);
-    const enrollments = readEnrollments(userKey);
-    const now = new Date().toISOString();
-
-    if (!enrollments[course.id]) {
-      enrollments[course.id] = {
-        courseId: course.id,
-        enrolledAt: now,
-        lastAccessedAt: now,
-        lastLessonId: lessonId,
-        completedLessonIds: [],
-        quizScores: {},
-      };
-    } else {
-      enrollments[course.id] = {
-        ...enrollments[course.id],
-        lastAccessedAt: now,
-        lastLessonId: lessonId,
-      };
-    }
-
-    writeEnrollments(userKey, enrollments);
-    return enrichCourseWithProgress(course, enrollments[course.id]);
+    const { data } = await axiosInstance.put<OnlineCourseWithProgress>(
+      `${LEARNER_BASE}/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}/active`,
+    );
+    return data;
   },
 
   async toggleLessonComplete(
-    userKey: string,
+    _userKey: string,
     courseId: string,
     lessonId: string,
     completed?: boolean,
   ): Promise<OnlineCourseWithProgress> {
-    const course = findPublishedCourseOrThrow(courseId);
-    const enrollments = readEnrollments(userKey);
-    const now = new Date().toISOString();
-
-    const current = enrollments[course.id] ?? {
-      courseId: course.id,
-      enrolledAt: now,
-      lastAccessedAt: now,
-      lastLessonId: lessonId,
-      completedLessonIds: [],
-      quizScores: {},
-    };
-
-    const existing = new Set(current.completedLessonIds);
-    const shouldComplete = completed ?? !existing.has(lessonId);
-
-    if (shouldComplete) {
-      existing.add(lessonId);
-    } else {
-      existing.delete(lessonId);
-    }
-
-    enrollments[course.id] = {
-      ...current,
-      lastAccessedAt: now,
-      lastLessonId: lessonId,
-      completedLessonIds: [...existing],
-    };
-
-    writeEnrollments(userKey, enrollments);
-    return enrichCourseWithProgress(course, enrollments[course.id]);
+    const { data } = await axiosInstance.put<OnlineCourseWithProgress>(
+      `${LEARNER_BASE}/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}/progress`,
+      completed === undefined ? {} : { completed },
+    );
+    return data;
   },
 
   async submitLessonQuiz(
-    userKey: string,
+    _userKey: string,
     courseId: string,
     lessonId: string,
     scorePercent: number,
   ): Promise<{ course: OnlineCourseWithProgress; passed: boolean }> {
-    const course = findPublishedCourseOrThrow(courseId);
-    const lesson = flattenCourseLessons(course).find((item) => item.id === lessonId);
-    const passingScore = lesson?.quizMeta?.passingScore ?? 60;
-    const passed = scorePercent >= passingScore;
-
-    const enrollments = readEnrollments(userKey);
-    const now = new Date().toISOString();
-    const current = enrollments[course.id] ?? {
-      courseId: course.id,
-      enrolledAt: now,
-      lastAccessedAt: now,
-      lastLessonId: lessonId,
-      completedLessonIds: [],
-      quizScores: {},
-    };
-
-    const previousBest = current.quizScores[lessonId] ?? 0;
-    const completedSet = new Set(current.completedLessonIds);
-    if (passed) {
-      completedSet.add(lessonId);
-    }
-
-    enrollments[course.id] = {
-      ...current,
-      lastAccessedAt: now,
-      lastLessonId: lessonId,
-      completedLessonIds: [...completedSet],
-      quizScores: {
-        ...current.quizScores,
-        [lessonId]: Math.max(previousBest, scorePercent),
-      },
-    };
-
-    writeEnrollments(userKey, enrollments);
-    return {
-      course: enrichCourseWithProgress(course, enrollments[course.id]),
-      passed,
-    };
+    const { data } = await axiosInstance.post<{
+      course: OnlineCourseWithProgress;
+      passed: boolean;
+    }>(
+      `${LEARNER_BASE}/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}/quiz-submit`,
+      { scorePercent },
+    );
+    return data;
   },
 
-  // --- Admin / Instructor Studio Methods ---
+  // --- Admin / Instructor Studio Methods (/api/v1/studio/online-courses/**) ---
 
   async getStudioCourses(): Promise<StudioCourseSummary[]> {
-    return readCatalogCourses().map(toStudioSummary);
+    const { data } = await axiosInstance.get<StudioCourseSummary[]>(STUDIO_BASE);
+    return data ?? [];
   },
 
   async getStudioCourseDetail(courseId: string): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    return toStudioSummary(courses[idx]);
+    const { data } = await axiosInstance.get<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}`,
+    );
+    return data;
   },
 
   async createCourse(input: CourseUpsertInput): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const slug = slugify(input.title);
-    const id = `course-${slug}-${Date.now().toString(36)}`;
-
-    const created: OnlineCourse = {
-      id,
-      slug,
-      title: input.title.trim(),
-      subtitle: input.subtitle.trim(),
-      description: input.description.trim(),
-      category: input.category.trim() || "Backend & Cloud",
-      level: input.level,
-      instructor: {
-        name: input.instructorName.trim() || "Course Author",
-        title: input.instructorTitle.trim() || "Lead Instructor",
-        avatarInitials: makeInitials(input.instructorName || "Course Author"),
-      },
-      rating: 5.0,
-      reviewCount: 0,
-      enrolledCount: 0,
-      estimatedHours: Math.max(1, Number(input.estimatedHours) || 1),
-      thumbnailGradient: input.thumbnailGradient || "from-blue-600 via-indigo-600 to-sky-500",
-      skills: input.skills.filter(Boolean),
-      learningOutcomes: input.learningOutcomes.filter(Boolean),
-      published: Boolean(input.published),
-      modules: [],
-    };
-
-    writeCatalogCourses([created, ...courses]);
-    return toStudioSummary(created);
+    const { data } = await axiosInstance.post<StudioCourseSummary>(
+      STUDIO_BASE,
+      normalizeCoursePayload(input),
+    );
+    return data;
   },
 
   async updateCourse(
     courseId: string,
     input: Partial<CourseUpsertInput>,
   ): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    const current = courses[idx];
+    let payload: CourseUpsertInput;
 
-    const nextInstructorName =
-      input.instructorName !== undefined
-        ? input.instructorName.trim() || current.instructor.name
-        : current.instructor.name;
+    if (input.title !== undefined && input.level !== undefined) {
+      payload = normalizeCoursePayload({
+        title: input.title,
+        subtitle: input.subtitle ?? "",
+        description: input.description ?? "",
+        category: input.category ?? "Backend & Cloud",
+        level: input.level,
+        estimatedHours: input.estimatedHours ?? 1,
+        instructorName: input.instructorName ?? "",
+        instructorTitle: input.instructorTitle ?? "",
+        thumbnailGradient: input.thumbnailGradient ?? "",
+        skills: input.skills ?? [],
+        learningOutcomes: input.learningOutcomes ?? [],
+        published: input.published,
+      });
+    } else {
+      const current = await this.getStudioCourseDetail(courseId);
+      payload = normalizeCoursePayload({
+        title: input.title ?? current.title,
+        subtitle: input.subtitle ?? current.subtitle,
+        description: input.description ?? current.description,
+        category: input.category ?? current.category,
+        level: input.level ?? current.level,
+        estimatedHours: input.estimatedHours ?? current.estimatedHours,
+        instructorName: input.instructorName ?? current.instructor.name,
+        instructorTitle: input.instructorTitle ?? current.instructor.title,
+        thumbnailGradient: input.thumbnailGradient ?? current.thumbnailGradient,
+        skills: input.skills ?? current.skills,
+        learningOutcomes: input.learningOutcomes ?? current.learningOutcomes,
+        published: input.published ?? current.published,
+      });
+    }
 
-    const updated: OnlineCourse = {
-      ...current,
-      title: input.title !== undefined ? input.title.trim() : current.title,
-      subtitle: input.subtitle !== undefined ? input.subtitle.trim() : current.subtitle,
-      description:
-        input.description !== undefined ? input.description.trim() : current.description,
-      category: input.category !== undefined ? input.category.trim() : current.category,
-      level: input.level ?? current.level,
-      estimatedHours:
-        input.estimatedHours !== undefined
-          ? Math.max(1, Number(input.estimatedHours) || 1)
-          : current.estimatedHours,
-      thumbnailGradient: input.thumbnailGradient ?? current.thumbnailGradient,
-      skills: input.skills !== undefined ? input.skills.filter(Boolean) : current.skills,
-      learningOutcomes:
-        input.learningOutcomes !== undefined
-          ? input.learningOutcomes.filter(Boolean)
-          : current.learningOutcomes,
-      published: input.published !== undefined ? input.published : current.published,
-      instructor: {
-        name: nextInstructorName,
-        title:
-          input.instructorTitle !== undefined
-            ? input.instructorTitle.trim() || current.instructor.title
-            : current.instructor.title,
-        avatarInitials: makeInitials(nextInstructorName),
-      },
-    };
-
-    courses[idx] = updated;
-    writeCatalogCourses(courses);
-    return toStudioSummary(updated);
+    const { data } = await axiosInstance.put<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}`,
+      payload,
+    );
+    return data;
   },
 
   async toggleCoursePublish(
     courseId: string,
     published?: boolean,
   ): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    const nextPublished = published ?? !courses[idx].published;
-    courses[idx] = { ...courses[idx], published: nextPublished };
-    writeCatalogCourses(courses);
-    return toStudioSummary(courses[idx]);
+    const { data } = await axiosInstance.patch<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}/publish`,
+      published === undefined ? {} : { published },
+    );
+    return data;
+  },
+
+  async createNewVersion(courseId: string): Promise<StudioCourseSummary> {
+    const { data } = await axiosInstance.post<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}/new-version`,
+    );
+    return data;
+  },
+
+  async getCourseVersions(courseId: string): Promise<StudioCourseSummary[]> {
+    const { data } = await axiosInstance.get<StudioCourseSummary[]>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}/versions`,
+    );
+    return Array.isArray(data) ? data : [];
   },
 
   async deleteCourse(courseId: string): Promise<void> {
-    const courses = readCatalogCourses();
-    const next = courses.filter(
-      (item) => item.id !== courseId && item.slug !== courseId,
-    );
-    writeCatalogCourses(next);
+    await axiosInstance.delete(`${STUDIO_BASE}/${encodeURIComponent(courseId)}`);
   },
 
   async upsertModule(
     courseId: string,
     input: ModuleUpsertInput,
   ): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    const course = courses[idx];
+    const body = {
+      title: input.title.trim(),
+      description: input.description?.trim() ?? "",
+    };
 
     if (input.id) {
-      const modules = course.modules.map((mod) =>
-        mod.id === input.id
-          ? {
-              ...mod,
-              title: input.title.trim(),
-              description: input.description.trim(),
-            }
-          : mod,
+      const { data } = await axiosInstance.put<StudioCourseSummary>(
+        `${STUDIO_BASE}/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(input.id)}`,
+        body,
       );
-      courses[idx] = { ...course, modules };
-    } else {
-      const nextOrder =
-        course.modules.reduce((max, item) => Math.max(max, item.order), 0) + 1;
-      const createdModule: OnlineModule = {
-        id: `mod-${Date.now().toString(36)}-${nextOrder}`,
-        courseId: course.id,
-        order: nextOrder,
-        title: input.title.trim(),
-        description: input.description.trim(),
-        lessons: [],
-      };
-      courses[idx] = { ...course, modules: [...course.modules, createdModule] };
+      return data;
     }
 
-    writeCatalogCourses(courses);
-    return toStudioSummary(courses[idx]);
+    const { data } = await axiosInstance.post<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}/modules`,
+      body,
+    );
+    return data;
   },
 
   async deleteModule(
     courseId: string,
     moduleId: string,
   ): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    const filtered = courses[idx].modules
-      .filter((mod) => mod.id !== moduleId)
-      .sort((a, b) => a.order - b.order)
-      .map((mod, orderIdx) => ({ ...mod, order: orderIdx + 1 }));
-
-    courses[idx] = { ...courses[idx], modules: filtered };
-    writeCatalogCourses(courses);
-    return toStudioSummary(courses[idx]);
+    const { data } = await axiosInstance.delete<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}`,
+    );
+    return data;
   },
 
   async moveModule(
@@ -546,20 +329,23 @@ export const onlineCourseApi = {
     moduleId: string,
     direction: "UP" | "DOWN",
   ): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    const sorted = [...courses[idx].modules].sort((a, b) => a.order - b.order);
+    const current = await this.getStudioCourseDetail(courseId);
+    const sorted = [...current.modules].sort((a, b) => a.order - b.order);
     const pos = sorted.findIndex((mod) => mod.id === moduleId);
     const swapPos = direction === "UP" ? pos - 1 : pos + 1;
 
-    if (pos >= 0 && swapPos >= 0 && swapPos < sorted.length) {
-      [sorted[pos], sorted[swapPos]] = [sorted[swapPos], sorted[pos]];
+    if (pos < 0 || swapPos < 0 || swapPos >= sorted.length) {
+      return current;
     }
 
-    const renumbered = sorted.map((mod, orderIdx) => ({ ...mod, order: orderIdx + 1 }));
-    courses[idx] = { ...courses[idx], modules: renumbered };
-    writeCatalogCourses(courses);
-    return toStudioSummary(courses[idx]);
+    [sorted[pos], sorted[swapPos]] = [sorted[swapPos], sorted[pos]];
+    const orderedIds = sorted.map((mod) => Number(mod.id));
+
+    const { data } = await axiosInstance.patch<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}/modules/reorder`,
+      { orderedIds },
+    );
+    return data;
   },
 
   async upsertLesson(
@@ -567,57 +353,18 @@ export const onlineCourseApi = {
     moduleId: string,
     input: LessonUpsertInput,
   ): Promise<{ course: StudioCourseSummary; lesson: OnlineLesson }> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    const course = courses[idx];
-    const modIndex = course.modules.findIndex((mod) => mod.id === moduleId);
-    if (modIndex < 0) {
-      throw new Error(`Module not found: ${moduleId}`);
-    }
+    const body = normalizeLessonPayload(input);
+    const lessonUrl = `${STUDIO_BASE}/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}/lessons`;
 
-    const targetModule = course.modules[modIndex];
-    let savedLesson: OnlineLesson;
+    const { data: savedLesson } = input.id
+      ? await axiosInstance.put<OnlineLesson>(
+          `${lessonUrl}/${encodeURIComponent(input.id)}`,
+          body,
+        )
+      : await axiosInstance.post<OnlineLesson>(lessonUrl, body);
 
-    if (input.id) {
-      const existing = targetModule.lessons.find((item) => item.id === input.id);
-      savedLesson = {
-        ...(existing ?? {
-          id: input.id,
-          moduleId,
-          order: targetModule.lessons.length + 1,
-        }),
-        ...input,
-        id: input.id,
-        moduleId,
-        title: input.title.trim(),
-        summary: input.summary.trim(),
-        durationMinutes: Math.max(1, Number(input.durationMinutes) || 5),
-      };
-      const lessons = targetModule.lessons.map((item) =>
-        item.id === input.id ? savedLesson : item,
-      );
-      course.modules[modIndex] = { ...targetModule, lessons };
-    } else {
-      const nextOrder =
-        targetModule.lessons.reduce((max, item) => Math.max(max, item.order), 0) + 1;
-      savedLesson = {
-        ...input,
-        id: `les-${Date.now().toString(36)}-${nextOrder}`,
-        moduleId,
-        order: nextOrder,
-        title: input.title.trim(),
-        summary: input.summary.trim(),
-        durationMinutes: Math.max(1, Number(input.durationMinutes) || 5),
-      };
-      course.modules[modIndex] = {
-        ...targetModule,
-        lessons: [...targetModule.lessons, savedLesson],
-      };
-    }
-
-    courses[idx] = { ...course, modules: [...course.modules] };
-    writeCatalogCourses(courses);
-    return { course: toStudioSummary(courses[idx]), lesson: savedLesson };
+    const course = await this.getStudioCourseDetail(courseId);
+    return { course, lesson: savedLesson };
   },
 
   async deleteLesson(
@@ -625,20 +372,10 @@ export const onlineCourseApi = {
     moduleId: string,
     lessonId: string,
   ): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    const modules = courses[idx].modules.map((mod) => {
-      if (mod.id !== moduleId) return mod;
-      const lessons = mod.lessons
-        .filter((lesson) => lesson.id !== lessonId)
-        .sort((a, b) => a.order - b.order)
-        .map((lesson, orderIdx) => ({ ...lesson, order: orderIdx + 1 }));
-      return { ...mod, lessons };
-    });
-
-    courses[idx] = { ...courses[idx], modules };
-    writeCatalogCourses(courses);
-    return toStudioSummary(courses[idx]);
+    const { data } = await axiosInstance.delete<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}/lessons/${encodeURIComponent(lessonId)}`,
+    );
+    return data;
   },
 
   async moveLesson(
@@ -647,24 +384,53 @@ export const onlineCourseApi = {
     lessonId: string,
     direction: "UP" | "DOWN",
   ): Promise<StudioCourseSummary> {
-    const courses = readCatalogCourses();
-    const idx = findStudioCourseIndexOrThrow(courses, courseId);
-    const modules = courses[idx].modules.map((mod) => {
-      if (mod.id !== moduleId) return mod;
-      const sorted = [...mod.lessons].sort((a, b) => a.order - b.order);
-      const pos = sorted.findIndex((lesson) => lesson.id === lessonId);
-      const swapPos = direction === "UP" ? pos - 1 : pos + 1;
-      if (pos >= 0 && swapPos >= 0 && swapPos < sorted.length) {
-        [sorted[pos], sorted[swapPos]] = [sorted[swapPos], sorted[pos]];
-      }
-      return {
-        ...mod,
-        lessons: sorted.map((lesson, orderIdx) => ({ ...lesson, order: orderIdx + 1 })),
-      };
-    });
+    const current = await this.getStudioCourseDetail(courseId);
+    const targetModule = current.modules.find((mod) => mod.id === moduleId);
+    if (!targetModule) {
+      throw new Error(`Module not found: ${moduleId}`);
+    }
 
-    courses[idx] = { ...courses[idx], modules };
-    writeCatalogCourses(courses);
-    return toStudioSummary(courses[idx]);
+    const sorted = [...targetModule.lessons].sort((a, b) => a.order - b.order);
+    const pos = sorted.findIndex((lesson) => lesson.id === lessonId);
+    const swapPos = direction === "UP" ? pos - 1 : pos + 1;
+
+    if (pos < 0 || swapPos < 0 || swapPos >= sorted.length) {
+      return current;
+    }
+
+    [sorted[pos], sorted[swapPos]] = [sorted[swapPos], sorted[pos]];
+    const orderedIds = sorted.map((lesson) => Number(lesson.id));
+
+    const { data } = await axiosInstance.patch<StudioCourseSummary>(
+      `${STUDIO_BASE}/${encodeURIComponent(courseId)}/modules/${encodeURIComponent(moduleId)}/lessons/reorder`,
+      { orderedIds },
+    );
+    return data;
+  },
+
+  async getCategories(): Promise<CourseCategory[]> {
+    const { data } = await axiosInstance.get<CourseCategory[]>(
+      `${STUDIO_BASE}/categories`,
+    );
+    return data ?? [];
+  },
+
+  async createCategory(name: string): Promise<CourseCategory> {
+    const { data } = await axiosInstance.post<CourseCategory>(
+      `${STUDIO_BASE}/categories`,
+      { name },
+    );
+    return data;
+  },
+
+  async deleteCategory(categoryId: string): Promise<void> {
+    await axiosInstance.delete(
+      `${STUDIO_BASE}/categories/${encodeURIComponent(categoryId)}`,
+    );
   },
 };
+
+// Courses always use backend IDs, including when the media demo adapter is enabled.
+export function usesMockOnlineCourses(): boolean {
+  return false;
+}

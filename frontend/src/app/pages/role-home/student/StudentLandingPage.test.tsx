@@ -3,6 +3,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createOnlineCourseAxiosMock } from "@/features/coursemanagement/api/online-course.test-mock";
+
+const mockBackend = createOnlineCourseAxiosMock();
+
+vi.mock("@/shared/api/axios", () => ({
+  default: {
+    get: vi.fn((url: string, config?: { params?: Record<string, string> }) =>
+      mockBackend.get(url, config),
+    ),
+    post: vi.fn((url: string, body?: unknown) => mockBackend.post(url, body)),
+    put: vi.fn((url: string, body?: unknown) => mockBackend.put(url, body)),
+    patch: vi.fn((url: string, body?: unknown) => mockBackend.patch(url, body)),
+    delete: vi.fn((url: string) => mockBackend.delete(url)),
+  },
+}));
 
 vi.mock("@/shared/hooks/usePermissions", () => ({
   usePermissions: () => ({
@@ -29,6 +44,7 @@ vi.mock("@/app/pages/role-home/student/TraineeCurrentCoursesSection", () => ({
 describe("StudentLandingPage", () => {
   beforeEach(() => {
     localStorage.clear();
+    mockBackend.reset();
   });
 
   it("renders English Coursera Learner Home with Continue Learning, My Learning, and FAMS quick links", async () => {

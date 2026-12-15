@@ -23,9 +23,36 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import type { AttemptApi } from "@/features/testmanagement/api/attempt.api";
+import type { AttemptDTO } from "@/features/testmanagement/types/attempt";
+import { useAttemptFileUpload } from "@/features/testmanagement/hooks/useAttemptFileUpload";
+import type { SubmitNotice } from "@/features/testmanagement/components/exam/SubmitReviewDialog";
+
+type FileTransfer = ReturnType<typeof useAttemptFileUpload> & {
+  submitted: boolean;
+  submitting: boolean;
+  onSubmit: () => void;
+  notice?: SubmitNotice | null;
+};
+
+export function AttemptFileSubmissionPage({ attempt, api, secondsLeft, submitting, onSubmit, notice }: {
+  attempt: AttemptDTO; api: AttemptApi; secondsLeft: number; submitting: boolean;
+  onSubmit: () => void; notice?: SubmitNotice | null;
+}) {
+  const submitted = attempt.status !== "IN_PROGRESS";
+  const isTimeUp = secondsLeft <= 0;
+  const transfer = useAttemptFileUpload(attempt, api, submitted || submitting || isTimeUp);
+  const minutes = Math.floor(Math.max(0, secondsLeft) / 60);
+  const seconds = Math.max(0, secondsLeft) % 60;
+  return <AssessmentExternalSubmissionPage
+    assessment={{ id: attempt.assessmentId, title: attempt.assessmentTitle, type: "FILE_UPLOAD", description: attempt.fileSubmission?.description }}
+    isTimeUp={isTimeUp} timeLabel={`${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`}
+    transfer={{ ...transfer, submitted, submitting, onSubmit, notice }} />;
+}
 
 type Props = {
-  assessment: AssessmentDTO;
+  assessment: Pick<AssessmentDTO, "id" | "title" | "type" | "description">;
+  transfer?: FileTransfer;
   isTimeUp: boolean;
   timeLabel: string;
 };
@@ -39,15 +66,19 @@ const isHttpUrl = (value: string) => {
   }
 };
 
-export function AssessmentExternalSubmissionPage({ assessment, isTimeUp, timeLabel }: Props) {
+export function AssessmentExternalSubmissionPage({ assessment, isTimeUp, timeLabel, transfer }: Props) {
   const isFileUpload = assessment.type === "FILE_UPLOAD";
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
+  const selectedFile = transfer ? transfer.selectedFile : previewFile;
+  const setSelectedFile = (file: File | null) => transfer ? transfer.selectFile(file) : setPreviewFile(file);
+  const savedFile = transfer?.submission?.file;
+  const locked = isTimeUp || Boolean(transfer?.submitted || transfer?.submitting || transfer?.uploading || transfer?.submission?.locked);
   const [fileInputKey, setFileInputKey] = useState(0);
   const [urlInput, setUrlInput] = useState("");
   const [showReview, setShowReview] = useState(false);
   const trimmedUrl = urlInput.trim();
   const validUrl = isHttpUrl(trimmedUrl);
-  const hasDraft = isFileUpload ? Boolean(selectedFile) : validUrl;
+  const hasDraft = isFileUpload ? transfer ? Boolean(savedFile) && !selectedFile && !locked : Boolean(selectedFile) : validUrl;
   const submissionLabel = isFileUpload ? "File upload" : "Submit URL";
 
   return (
@@ -112,29 +143,47 @@ export function AssessmentExternalSubmissionPage({ assessment, isTimeUp, timeLab
                     <Input
                       key={fileInputKey}
                       type="file"
-                      disabled={isTimeUp}
+                      disabled={locked}
+                      accept={transfer ? ".pdf,.docx,.zip,.txt" : undefined}
                       aria-label="Choose submission file"
                       className="sr-only"
-                      onChange={(event) => setSelectedFile(event.currentTarget.files?.[0] ?? null)}
+                      onChange={(event) => {
+                        setSelectedFile(event.currentTarget.files?.[0] ?? null);
+                        event.currentTarget.value = "";
+                      }}
                     />
                     <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E4F4F1] text-[#0E817B]">
                       <CloudUpload className="h-6 w-6" />
                     </span>
                     <span className="text-sm font-semibold text-[#20334D]">{selectedFile ? "Choose a different file" : "Choose a file from your computer"}</span>
-                    <span className="text-xs text-[#71808C]">The file stays on this page until submission is supported.</span>
+                    <span className="text-xs text-[#71808C]">{transfer ? "PDF, DOCX, ZIP or TXT · maximum 25 MiB · one saved file per attempt" : "Preview only — the file is not sent to the server."}</span>
                   </label>
                   {selectedFile && (
                     <div className="flex items-center gap-3 rounded-lg border border-[#BFE4D4] bg-[#EFFAF5] p-4" aria-live="polite">
                       <FileText className="h-5 w-5 shrink-0 text-[#0E817B]" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-[#20334D]" title={selectedFile.name}>{selectedFile.name}</p>
-                        <p className="text-xs text-[#64758A]">{new Intl.NumberFormat("en-GB").format(selectedFile.size)} bytes · Selected, not uploaded to the server</p>
+                        <p className="text-xs text-[#64758A]">{new Intl.NumberFormat("en-GB").format(selectedFile.size)} bytes · Selected, not saved yet</p>
                       </div>
-                      <Button type="button" variant="ghost" size="icon" aria-label="Remove selected file" onClick={() => { setSelectedFile(null); setFileInputKey((value) => value + 1); }}>
+                      <Button type="button" variant="ghost" size="icon" aria-label="Discard selected file" disabled={locked} onClick={() => { setSelectedFile(null); setFileInputKey((value) => value + 1); }}>
                         <X className="h-4 w-4" />
                       </Button>
                     </div>
                   )}
+                  {transfer && selectedFile && <Button type="button" disabled={locked} onClick={() => { void transfer.upload(); }}>
+                    <CloudUpload className="h-4 w-4" /> Upload and save file
+                  </Button>}
+                  {transfer?.uploading && <div role="status" className="space-y-2 text-sm">
+                    <p>{transfer.stageLabel} {transfer.progress}%</p>
+                    <progress max={100} value={transfer.progress} className="w-full" />
+                  </div>}
+                  {transfer?.error && <p role="alert" className="text-sm text-red-700">{transfer.error}</p>}
+                  {savedFile && <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                    <p className="font-semibold">{transfer?.submitted ? "Submitted file" : "Saved file"}: {savedFile.filename}</p>
+                    <p>{new Intl.NumberFormat("en-GB").format(savedFile.sizeBytes)} bytes · Saved {new Date(savedFile.confirmedAt).toLocaleString()}</p>
+                    <Button type="button" variant="outline" disabled={transfer?.downloading} onClick={() => { void transfer?.download(); }}>Download saved file</Button>
+                  </div>}
+                  {transfer?.submitted && !savedFile && <p className="text-sm text-amber-800">The attempt was finalized without a saved file.</p>}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -166,7 +215,7 @@ export function AssessmentExternalSubmissionPage({ assessment, isTimeUp, timeLab
               )}
             </CardContent>
           </Card>
-          {isTimeUp && <p className="mt-3 flex items-center gap-2 text-xs font-medium text-[#BE3434]"><Clock3 className="h-4 w-4" /> Time is up.</p>}
+          {isTimeUp && !transfer?.submitted && <p className="mt-3 flex items-center gap-2 text-xs font-medium text-[#BE3434]"><Clock3 className="h-4 w-4" /> Time is up.</p>}
         </section>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-[78px]">
@@ -178,13 +227,23 @@ export function AssessmentExternalSubmissionPage({ assessment, isTimeUp, timeLab
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#20334D]">{submissionLabel}</p>
                   <p className="mt-1 break-all text-xs leading-5 text-[#64758A]">
-                    {isFileUpload ? selectedFile?.name ?? "No file selected" : validUrl ? trimmedUrl : "No valid URL entered"}
+                    {isFileUpload ? savedFile?.filename ?? selectedFile?.name ?? "No file saved" : validUrl ? trimmedUrl : "No valid URL entered"}
                   </p>
                 </div>
               </div>
               <p className="flex items-start gap-2 text-xs leading-5 text-[#8D4A24]">
-                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" /> Your work has not been sent to the server. Reloading this page will discard the selected file or URL.
+                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" /> {transfer
+                  ? transfer.submitted ? "Submission finalized. The saved file can no longer be replaced."
+                    : selectedFile ? "The selected file is not saved yet. Upload it before submitting, or discard it to keep the previous saved file."
+                      : savedFile ? "The file is saved. Submit before the deadline; at timeout the last saved file is finalized automatically."
+                        : "No file is saved yet. Selecting a file alone does not upload or submit it."
+                  : "Your work has not been sent to the server. Reloading discards the selected file or URL."}
               </p>
+              {transfer?.notice && <p role="alert" className="text-sm text-red-700">{transfer.notice.text}</p>}
+              {transfer?.submitting && <p role="status" className="text-sm">Finalizing submission…</p>}
+              {transfer && isTimeUp && !transfer.submitted && !transfer.submitting && transfer.notice && (
+                <Button type="button" variant="outline" onClick={transfer.onSubmit}>Retry finalizing submission</Button>
+              )}
               <Button type="button" variant="outline" disabled={!hasDraft || isTimeUp} onClick={() => setShowReview(true)} className="w-full border-[#CFD9E5] text-xs">
                 <ClipboardCheck className="h-4 w-4" /> Review submission
               </Button>
@@ -195,7 +254,7 @@ export function AssessmentExternalSubmissionPage({ assessment, isTimeUp, timeLab
 
       <footer className="mt-auto border-t border-[#E2E8F0] bg-white px-5 py-2.5 text-[10px] text-[#68798E]">
         <div className="mx-auto flex w-full max-w-[1480px] items-center gap-1.5 px-2 lg:px-5">
-          <Info className="h-3.5 w-3.5 text-[#0E817B]" /> Your submission is being prepared on this page.
+          <Info className="h-3.5 w-3.5 text-[#0E817B]" /> {transfer ? transfer.submitted ? "Submission recorded." : "Upload and save your file, then submit your work." : "Your submission is being prepared on this page."}
         </div>
       </footer>
 
@@ -207,12 +266,14 @@ export function AssessmentExternalSubmissionPage({ assessment, isTimeUp, timeLab
           </DialogHeader>
           <div className="rounded-lg border border-[#DCE8F6] bg-[#EFF5FF] p-4">
             <p className="text-xs font-semibold text-[#425B7A]">{submissionLabel}</p>
-            <p className="mt-2 break-all text-sm font-medium text-[#20334D]">{isFileUpload ? selectedFile?.name : trimmedUrl}</p>
+            <p className="mt-2 break-all text-sm font-medium text-[#20334D]">{isFileUpload ? savedFile?.filename ?? selectedFile?.name : trimmedUrl}</p>
           </div>
-          <p className="text-xs leading-5 text-[#8D4A24]">Submission is not connected yet. This content has not been saved to the server.</p>
+          <p className="text-xs leading-5 text-[#8D4A24]">{transfer ? "Submitting finalizes the saved file. You cannot replace it afterwards." : "Preview only. This content has not been saved to the server."}</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setShowReview(false)}>Back</Button>
-            <Button type="button" disabled className="bg-[#F37021] text-white opacity-55">Submit</Button>
+            <Button type="button" disabled={!transfer || !hasDraft || locked} className="bg-[#F37021] text-white" onClick={() => {
+              if (transfer && hasDraft && !locked) { setShowReview(false); transfer.onSubmit(); }
+            }}>Submit</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

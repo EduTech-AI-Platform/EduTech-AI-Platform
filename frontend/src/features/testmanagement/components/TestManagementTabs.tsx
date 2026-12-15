@@ -3,7 +3,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 
 export function TestManagementTabs({ value }: { value: "assessments" | "policies" }) {
   const navigate = useNavigate();
-  return <Tabs value={value} onValueChange={(tab) => navigate(tab === "policies" ? "/exam-policies" : "/assessments")}>
-    <TabsList aria-label="Test Management"><TabsTrigger value="assessments">Assessments</TabsTrigger><TabsTrigger value="policies">Exam Policies</TabsTrigger></TabsList>
+  return <Tabs className="w-fit max-w-full" value={value} onValueChange={(tab) => navigate(tab === "policies" ? "/exam-policies" : "/assessments")}>
+    <TabsList aria-label="Test Management" className="w-fit max-w-full self-start">
+      <TabsTrigger value="assessments" className="flex-none">Assessments</TabsTrigger>
+      <TabsTrigger value="policies" className="flex-none">Exam Policies</TabsTrigger>
+    </TabsList>
   </Tabs>;
 }

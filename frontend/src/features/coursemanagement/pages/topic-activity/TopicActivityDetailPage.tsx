@@ -36,7 +36,7 @@ export function TopicActivityDetailPage() {
   const topicId = session.data?.topicId;
   const topic = useQuery({
     queryKey: ["topic-activity-topic", topicId],
-    queryFn: async () => (await axiosInstance.get<TopicDetailDTO>(`/topics/${topicId}`)).data,
+    queryFn: async () => (await axiosInstance.get<TopicDetailDTO>(`/v1/topics/${topicId}`)).data,
     enabled: validId && activity.isSuccess && session.isSuccess && topicId !== undefined,
   });
   const canEdit = validId && activity.isSuccess && session.isSuccess && topic.isSuccess;

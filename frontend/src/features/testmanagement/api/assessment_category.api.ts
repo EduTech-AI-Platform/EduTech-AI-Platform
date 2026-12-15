@@ -7,4 +7,16 @@ const base = createBaseApiService<AssessmentCategoryDTO, AssessmentCategoryFilte
     path: path
 });
 
-export const assessmentCategoryApi = Object.assign({}, base, {});
+export const assessmentCategoryApi = Object.assign({}, base, {
+    getAll: async (): Promise<AssessmentCategoryDTO[]> => {
+        const firstPage = await base.getPage({ page: 0, size: 100 });
+        if (firstPage.totalPages <= 1) return firstPage.content;
+
+        const remainingPages = await Promise.all(
+            Array.from({ length: firstPage.totalPages - 1 }, (_, index) =>
+                base.getPage({ page: index + 1, size: 100 }),
+            ),
+        );
+        return [firstPage, ...remainingPages].flatMap((page) => page.content);
+    },
+});

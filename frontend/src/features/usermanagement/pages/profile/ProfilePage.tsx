@@ -19,10 +19,11 @@ import { ConfirmDialog } from "@/shared/components/ui/confirmdialog";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Modal } from "@/shared/components/ui/modal";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import type { Pagination } from "@/shared/types";
 import { formatRoleLabel } from "@/shared/utils/rbac.utils";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Camera, Check, Clock, Cloud, Code, Database, Globe, Laptop, Layers, Layout, Lock, LogOut, Monitor, Plus, RefreshCw, Search, Server, Shield, ShieldAlert, Smartphone, Sparkles, Upload, X, } from "lucide-react";
+import { AlertTriangle, Camera, Check, Clock, Cloud, Code, Database, Globe, History, Laptop, Layers, Layout, Lock, LogOut, Monitor, Plus, RefreshCw, Search, Server, Shield, ShieldAlert, Smartphone, Sparkles, Upload, User, X, } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -37,16 +38,28 @@ const GENDER_LABEL: Record<string, string> = {
 function InfoRow({
   label,
   wide,
+  colSpan,
   children,
 }: {
   label: string;
   wide?: boolean;
+  colSpan?: 2 | 3;
   children: React.ReactNode;
 }) {
+  const spanClass =
+    colSpan === 3
+      ? "sm:col-span-3"
+      : colSpan === 2 || wide
+        ? "sm:col-span-2"
+        : undefined;
   return (
-    <div className={wide ? "sm:col-span-2" : undefined}>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-sm font-medium">{children || "—"}</dd>
+    <div className={spanClass}>
+      <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm font-medium text-foreground break-words">
+        {children || "—"}
+      </dd>
     </div>
   );
 }
@@ -82,6 +95,24 @@ interface SkillItem {
   categoryName?: string;
 }
 
+interface ProfileResponsePayload extends Omit<UserProfileDTO, "skillIds"> {
+  skillNames?: string[];
+  skillIds?: Array<number | string>;
+}
+
+interface RawSkillRecord {
+  id?: number | string;
+  name?: string;
+  code?: string;
+  categoryId?: number | string;
+  categoryName?: string;
+}
+
+interface SkillPageShape {
+  items?: RawSkillRecord[];
+  content?: RawSkillRecord[];
+}
+
 const getCategoryIcon = (categoryName?: string) => {
   const cat = (categoryName || "").toLowerCase();
   if (cat.includes("front") || cat.includes("ui") || cat.includes("web")) {
@@ -114,6 +145,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [checkingPolicy, setCheckingPolicy] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [activePageTab, setActivePageTab] = useState<string>("overview");
   const [errorMap, setErrorMap] = useState<Record<string, string>>({});
 
   // Categorized skill management backed by real Skill & SkillCategory database records
@@ -150,7 +182,7 @@ export default function ProfilePage() {
   const profileAuditApi = useMemo(
     () => ({
       ...auditApi,
-      getPage: async (pagination: Pagination, search?: string, _filter?: any) => {
+      getPage: async (pagination: Pagination, search?: string) => {
         const data = await profileApi.getAuditLogs();
         let list = Array.isArray(data) ? [...data] : [];
         if (search && search.trim()) {
@@ -203,11 +235,11 @@ export default function ProfilePage() {
   const loadProfile = async () => {
     try {
       setLoading(true);
-      let data = await profileApi.getProfile();
+      const data: ProfileResponsePayload = await profileApi.getProfile();
 
-      const rawSkills = (data as any).skillNames ?? data.skills ?? [];
-      const rawSkillIds = ((data as any).skillIds ?? []).map(Number);
-      data = { ...data, skills: rawSkills, skillIds: rawSkillIds };
+      const rawSkills = data.skillNames ?? data.skills ?? [];
+      const rawSkillIds = (data.skillIds ?? []).map(Number);
+      const normalizedData: UserProfileDTO = { ...data, skills: rawSkills, skillIds: rawSkillIds };
 
       if (Array.isArray(rawSkills) && Array.isArray(rawSkillIds) && rawSkills.length === rawSkillIds.length) {
         setAvailableSkills((prev) => {
@@ -222,11 +254,11 @@ export default function ProfilePage() {
         });
       }
 
-      setProfile(data);
-      setFormData({ ...data, password: "" });
+      setProfile(normalizedData);
+      setFormData({ ...normalizedData, password: "" });
       setErrorMap({});
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err.message || "Failed to load user profile");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to load user profile"));
     } finally {
       setLoading(false);
     }
@@ -234,14 +266,14 @@ export default function ProfilePage() {
 
   const loadAvailableSkills = async () => {
     try {
-      const res = await skillApi.getPage({ page: 0, size: 500 });
-      const items = (res as any)?.items || (res as any)?.content || res || [];
+      const res = (await skillApi.getPage({ page: 0, size: 500 })) as SkillPageShape | RawSkillRecord[];
+      const items = Array.isArray(res) ? res : res?.items || res?.content || [];
       if (Array.isArray(items)) {
         setAvailableSkills((prev) => {
           const map = new Map(prev.map((s) => [s.id, s]));
           items
-            .filter((s: any) => s && s.name)
-            .forEach((s: any) => {
+            .filter((s): s is RawSkillRecord & { name: string } => Boolean(s && s.name))
+            .forEach((s) => {
               map.set(Number(s.id), {
                 id: Number(s.id),
                 name: s.name,
@@ -270,7 +302,7 @@ export default function ProfilePage() {
     }
   };
 
-  const handleInputChange = (field: keyof UserProfileDTO, value: any) => {
+  const handleInputChange = <K extends keyof UserProfileDTO>(field: K, value: UserProfileDTO[K]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errorMap[field]) {
       setErrorMap((prev) => {
@@ -283,8 +315,9 @@ export default function ProfilePage() {
 
   const handleStartEdit = () => {
     if (profile) {
-      const currentSkills = (profile as any).skillNames ?? profile.skills ?? [];
-      const currentSkillIds = ((profile as any).skillIds ?? []).map(Number);
+      const profilePayload = profile as ProfileResponsePayload;
+      const currentSkills = profilePayload.skillNames ?? profile.skills ?? [];
+      const currentSkillIds = (profilePayload.skillIds ?? []).map(Number);
       setFormData({
         ...profile,
         password: "",
@@ -296,13 +329,15 @@ export default function ProfilePage() {
     setSelectedSkillId("");
     setSkillSearchQuery("");
     setActiveCategoryTab("ALL");
+    setActivePageTab("overview");
     setIsEditing(true);
   };
 
   const handleCancelEdit = () => {
     if (profile) {
-      const currentSkills = (profile as any).skillNames ?? profile.skills ?? [];
-      const currentSkillIds = ((profile as any).skillIds ?? []).map(Number);
+      const profilePayload = profile as ProfileResponsePayload;
+      const currentSkills = profilePayload.skillNames ?? profile.skills ?? [];
+      const currentSkillIds = (profilePayload.skillIds ?? []).map(Number);
       setFormData({
         ...profile,
         password: "",
@@ -527,8 +562,8 @@ export default function ProfilePage() {
       setProfile((prev) => (prev ? { ...prev, avatarUrl: newAvatarUrl } : null));
       setFormData((prev) => ({ ...prev, avatarUrl: newAvatarUrl }));
       toast.success("Avatar uploaded successfully to Supabase Storage");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err.message || "Failed to upload avatar");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to upload avatar"));
     } finally {
       setUploadingAvatar(false);
       e.target.value = "";
@@ -590,10 +625,10 @@ export default function ProfilePage() {
         payload.password = formData.password.trim();
       }
 
-      const updated = await profileApi.updateProfile(payload);
+      const updated = (await profileApi.updateProfile(payload)) as ProfileResponsePayload;
 
-      const rawSkills = (updated as any).skillNames ?? updated.skills ?? formData.skills ?? [];
-      const rawSkillIds = (((updated as any).skillIds ?? formData.skillIds ?? []) as number[]).map(Number);
+      const rawSkills = updated.skillNames ?? updated.skills ?? formData.skills ?? [];
+      const rawSkillIds = (updated.skillIds ?? formData.skillIds ?? []).map(Number);
       const normalizedUpdated: UserProfileDTO = {
         ...updated,
         skills: rawSkills,
@@ -610,7 +645,7 @@ export default function ProfilePage() {
       );
       loadSessions();
       queryClient.invalidateQueries({ queryKey: ["entities", auditConfig.schema.entityName] });
-    } catch (err: any) {
+    } catch (err: unknown) {
       const backendErrors = getServerFieldErrors(err);
       if (backendErrors && typeof backendErrors === "object") {
         const mapped: Record<string, string> = {};
@@ -659,8 +694,8 @@ export default function ProfilePage() {
       setSessionActionDialog((prev) => ({ ...prev, open: false }));
       loadSessions();
       queryClient.invalidateQueries({ queryKey: ["entities", auditConfig.schema.entityName] });
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err.message || "Failed to revoke session");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to revoke session"));
     } finally {
       setSessionActionLoading(false);
     }
@@ -693,26 +728,40 @@ export default function ProfilePage() {
   const initials =
     `${profile?.firstName?.[0] || ""}${profile?.lastName?.[0] || ""}`.toUpperCase() || "U";
   const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(" ");
+  const departmentDisplay = profile?.departmentName || profile?.departmentNames?.join(", ");
+  const hasTraineeDetails = Boolean(
+    profile?.major ||
+      profile?.university ||
+      profile?.gpa !== undefined ||
+      profile?.academicStatus ||
+      profile?.enrollmentDate
+  );
+  const hasInstructorDetails = Boolean(
+    profile?.specialization ||
+      profile?.degree ||
+      profile?.experienceYears !== undefined ||
+      profile?.contractType ||
+      profile?.bio
+  );
 
   return (
     <MainLayout pathName={{ profile: "Profile" }}>
-      <div className="flex w-full flex-col gap-6">
-        {/* Top Header */}
-        <div className="um-profile-header flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card p-4">
-          <div className="flex items-center gap-3">
-
-            <div className="relative group size-16 shrink-0">
+      <div className="flex flex-1 min-h-0 w-full flex-col gap-3.5">
+        {/* Compact Top Identity & Actions Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative group size-13 sm:size-14 shrink-0">
               {profile?.avatarUrl ? (
                 <img
                   src={profile.avatarUrl}
                   alt={profile.firstName || "Avatar"}
-                  className="size-16 rounded-full border object-cover shadow-sm"
+                  className="size-13 sm:size-14 rounded-full border object-cover shadow-xs"
                   onError={(e) => {
                     (e.target as HTMLElement).style.display = "none";
                   }}
                 />
               ) : (
-                <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary">
+                <div className="flex size-13 sm:size-14 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary">
                   {initials}
                 </div>
               )}
@@ -726,7 +775,7 @@ export default function ProfilePage() {
                   <RefreshCw className="size-4 animate-spin" />
                 ) : (
                   <>
-                    <Camera className="size-4" />
+                    <Camera className="size-3.5" />
                     <span className="mt-0.5 text-[9px] font-medium">Change</span>
                   </>
                 )}
@@ -740,20 +789,36 @@ export default function ProfilePage() {
                 />
               </label>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-semibold tracking-tight">{fullName || "Profile"}</h1>
-                {profile?.userCode && (
-                  <Badge variant="outline" className="text-xs">
-                    {profile.userCode}
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-semibold tracking-tight leading-tight">
+                  {fullName || "Profile"}
+                </h1>
+                {profile?.account && (
+                  <Badge variant="outline" className="font-mono text-[11px] px-2 py-0">
+                    {profile.account}
+                  </Badge>
+                )}
+                {profile?.userType && (
+                  <Badge variant="secondary" className="text-[11px] px-2 py-0">
+                    {profile.userType}
                   </Badge>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">{profile?.email || "—"}</p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
+                <span className="truncate">{profile?.email || "—"}</span>
+                {departmentDisplay && (
+                  <>
+                    <span aria-hidden="true" className="text-border">•</span>
+                    <span className="truncate">{departmentDisplay}</span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -762,9 +827,9 @@ export default function ProfilePage() {
                 loadSessions();
                 setSessionsModalOpen(true);
               }}
-              className="gap-1.5"
+              className="h-8 gap-1.5 text-xs"
             >
-              <Shield className="size-4 text-primary" />
+              <Shield className="size-3.5 text-primary" />
               <span>Active Sessions</span>
               {sessions.length > 0 && (
                 <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px]">
@@ -774,7 +839,7 @@ export default function ProfilePage() {
             </Button>
 
             {!isEditing ? (
-              <Button type="button" size="sm" onClick={handleStartEdit}>
+              <Button type="button" size="sm" onClick={handleStartEdit} className="h-8 text-xs">
                 Edit Profile
               </Button>
             ) : (
@@ -785,10 +850,17 @@ export default function ProfilePage() {
                   size="sm"
                   onClick={handleCancelEdit}
                   disabled={saving || checkingPolicy}
+                  className="h-8 text-xs"
                 >
                   Cancel
                 </Button>
-                <Button type="button" size="sm" onClick={handleSaveClick} disabled={saving || checkingPolicy}>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSaveClick}
+                  disabled={saving || checkingPolicy}
+                  className="h-8 text-xs"
+                >
                   {checkingPolicy ? "Checking policy..." : saving ? "Saving..." : "Save Changes"}
                 </Button>
               </div>
@@ -796,456 +868,557 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Row 1: Personal Information & Skills with perfectly equal bottom heights */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          {/* Left Column: Personal Information (occupies 2 cols) */}
-          <Card className="lg:col-span-2 flex flex-col h-full">
-            <CardHeader>
-              <CardTitle className="text-base">Personal Information</CardTitle>
-              <CardDescription>
-                Account identity details and your personal contact information.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex-1 flex flex-col justify-between">
-              {isEditing ? (
-                <form onSubmit={handleSaveClick} className="space-y-6"><fieldset className="contents" disabled={saving || checkingPolicy}>
-                  <div className="flex items-center gap-2 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
-                    <ShieldAlert className="size-4 shrink-0 text-amber-500" />
-                    <span>
-                      Identity info (Name, Email, Date of birth, Gender) is managed by Administrator. You can update your contact information and password below.
-                    </span>
-                  </div>
+        {/* Page Tabs: Single-Page Overview vs Separated Audit History */}
+        <Tabs
+          value={activePageTab}
+          onValueChange={setActivePageTab}
+          className="flex flex-1 min-h-0 flex-col gap-3.5"
+        >
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <TabsList className="w-fit">
+              <TabsTrigger value="overview" className="cursor-pointer gap-1.5 px-3 text-xs sm:text-sm">
+                <User className="size-3.5" />
+                <span>Overview</span>
+              </TabsTrigger>
+              <TabsTrigger value="audit" className="cursor-pointer gap-1.5 px-3 text-xs sm:text-sm">
+                <History className="size-3.5" />
+                <span>Activity &amp; Audit History</span>
+                {auditTable.total > 0 && (
+                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px]">
+                    {auditTable.total}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-                  <div>
-                    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Identity (Read-only)
-                    </h3>
-                    <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-                      <InfoRow label="First name">{profile?.firstName}</InfoRow>
-                      <InfoRow label="Last name">{profile?.lastName}</InfoRow>
-                      <InfoRow label="Email">{profile?.email}</InfoRow>
-                      <InfoRow label="Date of birth">{profile?.dateOfBirth}</InfoRow>
-                      <InfoRow label="Gender">
-                        {profile?.gender ? GENDER_LABEL[profile.gender] ?? profile.gender : ""}
+          {/* Tab 1: Overview — All Profile Information & 2FA on One Screen */}
+          <TabsContent
+            value="overview"
+            className="mt-0 flex-1 min-h-0 data-[state=inactive]:hidden"
+          >
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 items-stretch">
+              {/* Left Column (7/12): Personal Information + Compact Two-Factor Authentication */}
+              <div className="flex flex-col gap-3.5 lg:col-span-7">
+                <Card className="flex-1 gap-3 py-3.5 shadow-xs">
+                  <CardHeader className="px-4 pb-0 gap-1">
+                    <CardTitle className="text-sm font-semibold">Personal Information</CardTitle>
+                    <CardDescription className="text-xs">
+                      Account identity details and your personal contact information.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex-1 px-4">
+                    {isEditing ? (
+                      <form onSubmit={handleSaveClick} className="space-y-4">
+                        <fieldset className="contents" disabled={saving || checkingPolicy}>
+                          <div className="rounded-lg border bg-muted/40 p-2.5 space-y-2">
+                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                              <ShieldAlert className="size-3.5 shrink-0 text-amber-500" />
+                              <span>
+                                Identity fields are managed by Administrator. Update your contact details and password below.
+                              </span>
+                            </div>
+                            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 pt-0.5">
+                              <InfoRow label="First name">{profile?.firstName}</InfoRow>
+                              <InfoRow label="Last name">{profile?.lastName}</InfoRow>
+                              <InfoRow label="Gender">
+                                {profile?.gender ? GENDER_LABEL[profile.gender] ?? profile.gender : ""}
+                              </InfoRow>
+                              <InfoRow label="Email" colSpan={2}>{profile?.email}</InfoRow>
+                              <InfoRow label="Date of birth">{profile?.dateOfBirth}</InfoRow>
+                            </dl>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <Field id="phone" label="Phone" error={errorMap.phone}>
+                              <Input
+                                id="phone"
+                                className="h-8 text-sm"
+                                value={formData.phone || ""}
+                                onChange={(e) => handleInputChange("phone", e.target.value)}
+                              />
+                            </Field>
+
+                            <Field
+                              id="password"
+                              label="New Password"
+                              error={errorMap.password}
+                              helpText="Leave blank to keep current password"
+                            >
+                              <div className="relative">
+                                <Input
+                                  id="password"
+                                  type="password"
+                                  className="h-8 pr-8 text-sm"
+                                  placeholder="Enter new password"
+                                  value={formData.password || ""}
+                                  onChange={(e) => handleInputChange("password", e.target.value)}
+                                  aria-invalid={!!errorMap.password}
+                                />
+                                <Lock className="pointer-events-none absolute right-2.5 top-2 size-3.5 text-muted-foreground" />
+                              </div>
+                              <PwnedPasswordAlert password={formData.password || ""} className="mt-1.5" />
+                            </Field>
+
+                            <div className="sm:col-span-2">
+                              <Field id="address" label="Address" error={errorMap.address}>
+                                <Input
+                                  id="address"
+                                  className="h-8 text-sm"
+                                  value={formData.address || ""}
+                                  onChange={(e) => handleInputChange("address", e.target.value)}
+                                />
+                              </Field>
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <Field
+                                id="avatarUrl"
+                                label="Avatar"
+                                error={errorMap.avatarUrl}
+                                helpText="Upload an image to Supabase Storage or enter an image URL directly"
+                              >
+                                <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
+                                  <Input
+                                    id="avatarUrl"
+                                    placeholder="https://... or upload file"
+                                    value={formData.avatarUrl || ""}
+                                    onChange={(e) => handleInputChange("avatarUrl", e.target.value)}
+                                    className="h-8 flex-1 text-sm"
+                                  />
+                                  <label
+                                    htmlFor="form-avatar-file-input"
+                                    className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium shadow-xs hover:bg-accent hover:text-accent-foreground cursor-pointer shrink-0 gap-1.5"
+                                  >
+                                    {uploadingAvatar ? (
+                                      <RefreshCw className="size-3.5 animate-spin" />
+                                    ) : (
+                                      <Upload className="size-3.5" />
+                                    )}
+                                    <span>{uploadingAvatar ? "Uploading..." : "Upload File"}</span>
+                                    <input
+                                      id="form-avatar-file-input"
+                                      type="file"
+                                      accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+                                      className="hidden"
+                                      onChange={handleAvatarFileSelect}
+                                      disabled={uploadingAvatar}
+                                    />
+                                  </label>
+                                </div>
+                              </Field>
+                            </div>
+                          </div>
+                        </fieldset>
+                      </form>
+                    ) : (
+                      <div className="space-y-3.5">
+                        <dl className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-3">
+                          <InfoRow label="First name">{profile?.firstName}</InfoRow>
+                          <InfoRow label="Last name">{profile?.lastName}</InfoRow>
+                          <InfoRow label="Gender">
+                            {profile?.gender ? GENDER_LABEL[profile.gender] ?? profile.gender : ""}
+                          </InfoRow>
+                          <InfoRow label="Email">{profile?.email}</InfoRow>
+                          <InfoRow label="Phone">{profile?.phone}</InfoRow>
+                          <InfoRow label="Date of birth">{profile?.dateOfBirth}</InfoRow>
+                          <InfoRow label="Address" colSpan={3}>{profile?.address}</InfoRow>
+                        </dl>
+
+                        {hasTraineeDetails && (
+                          <div className="border-t pt-3">
+                            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              Academic Profile
+                            </h3>
+                            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+                              {profile?.academicStatus && (
+                                <InfoRow label="Academic Status">{profile.academicStatus}</InfoRow>
+                              )}
+                              {profile?.university && (
+                                <InfoRow label="University">{profile.university}</InfoRow>
+                              )}
+                              {profile?.major && <InfoRow label="Major">{profile.major}</InfoRow>}
+                              {profile?.gpa !== undefined && (
+                                <InfoRow label="GPA">{profile.gpa}</InfoRow>
+                              )}
+                              {profile?.enrollmentDate && (
+                                <InfoRow label="Enrollment Date">{profile.enrollmentDate}</InfoRow>
+                              )}
+                            </dl>
+                          </div>
+                        )}
+
+                        {hasInstructorDetails && (
+                          <div className="border-t pt-3">
+                            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              Instructor Profile
+                            </h3>
+                            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+                              {profile?.specialization && (
+                                <InfoRow label="Specialization">{profile.specialization}</InfoRow>
+                              )}
+                              {profile?.degree && <InfoRow label="Degree">{profile.degree}</InfoRow>}
+                              {profile?.experienceYears !== undefined && (
+                                <InfoRow label="Experience">{profile.experienceYears} years</InfoRow>
+                              )}
+                              {profile?.contractType && (
+                                <InfoRow label="Contract Type">{profile.contractType}</InfoRow>
+                              )}
+                              {profile?.bio && (
+                                <InfoRow label="Bio" colSpan={3}>{profile.bio}</InfoRow>
+                              )}
+                            </dl>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Two-Factor Authentication inline on Overview */}
+                <TwoFactorSettings compact />
+              </div>
+
+              {/* Right Column (5/12): Account Details + Skills & Competencies */}
+              <div className="flex flex-col gap-3.5 lg:col-span-5">
+                <Card className="shrink-0 gap-3 py-3.5 shadow-xs">
+                  <CardHeader className="px-4 pb-0">
+                    <CardTitle className="text-sm font-semibold">Account Details</CardTitle>
+                  </CardHeader>
+                  <CardContent className="px-4">
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+                      <InfoRow label="Account">{profile?.account}</InfoRow>
+                      <InfoRow label="Department">{departmentDisplay}</InfoRow>
+                      <InfoRow label="Levels">
+                        {profile?.levelNames && profile.levelNames.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {profile.levelNames.map((name) => (
+                              <Badge key={name} variant="secondary" className="text-[11px] px-1.5 py-0">
+                                {name}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : profile?.levelCodes && profile.levelCodes.length > 0 ? (
+                          profile.levelCodes.join(", ")
+                        ) : null}
+                      </InfoRow>
+                      <InfoRow label="Roles">
+                        {roles && roles.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {roles.map((r) => (
+                              <Badge key={r} variant="secondary" className="text-[11px] px-1.5 py-0">
+                                {formatRoleLabel(r)}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : null}
                       </InfoRow>
                     </dl>
-                  </div>
+                  </CardContent>
+                </Card>
 
-                  <div>
-                    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Contact & Security
-                    </h3>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <Field id="phone" label="Phone" error={errorMap.phone}>
-                        <Input
-                          id="phone"
-                          value={formData.phone || ""}
-                          onChange={(e) => handleInputChange("phone", e.target.value)}
-                        />
-                      </Field>
-
-                      <Field
-                        id="password"
-                        label="New Password"
-                        error={errorMap.password}
-                        helpText="Leave blank to keep current password"
-                      >
-                        <div className="relative">
-                          <Input
-                            id="password"
-                            type="password"
-                            placeholder="Enter new password (min. 6 chars)"
-                            value={formData.password || ""}
-                            onChange={(e) => handleInputChange("password", e.target.value)}
-                            aria-invalid={!!errorMap.password}
-                          />
-                          <Lock className="pointer-events-none absolute right-3 top-2.5 size-4 text-muted-foreground" />
-                        </div>
-                        <PwnedPasswordAlert password={formData.password || ""} className="mt-2" />
-                      </Field>
-
-                      <div className="sm:col-span-2">
-                        <Field id="address" label="Address" error={errorMap.address}>
-                          <Input
-                            id="address"
-                            value={formData.address || ""}
-                            onChange={(e) => handleInputChange("address", e.target.value)}
-                          />
-                        </Field>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <Field id="avatarUrl" label="Avatar" error={errorMap.avatarUrl} helpText="Upload an image to Supabase Storage or enter an image URL directly">
-                          <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
-                            <Input
-                              id="avatarUrl"
-                              placeholder="https://... or upload file"
-                              value={formData.avatarUrl || ""}
-                              onChange={(e) => handleInputChange("avatarUrl", e.target.value)}
-                              className="flex-1"
-                            />
-                            <label
-                              htmlFor="form-avatar-file-input"
-                              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium shadow-sm hover:bg-accent hover:text-accent-foreground cursor-pointer shrink-0 gap-1.5"
-                            >
-                              {uploadingAvatar ? (
-                                <RefreshCw className="size-3.5 animate-spin" />
-                              ) : (
-                                <Upload className="size-3.5" />
-                              )}
-                              <span>{uploadingAvatar ? "Uploading..." : "Upload File"}</span>
-                              <input
-                                id="form-avatar-file-input"
-                                type="file"
-                                accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
-                                className="hidden"
-                                onChange={handleAvatarFileSelect}
-                                disabled={uploadingAvatar}
-                              />
-                            </label>
-                          </div>
-                        </Field>
-                      </div>
+                <Card className="flex-1 flex flex-col min-h-0 gap-2.5 py-3.5 shadow-xs">
+                  <CardHeader className="px-4 pb-0 gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <CardTitle className="text-sm font-semibold flex items-center gap-1.5">
+                        <Layers className="size-4 text-primary" />
+                        <span>Skills &amp; Competencies</span>
+                      </CardTitle>
+                      {isEditing ? (
+                        <Badge variant="outline" className="text-[11px] font-normal px-1.5 py-0">
+                          {formData.skills?.length || 0} selected
+                        </Badge>
+                      ) : (profile?.skills?.length ?? 0) > 0 ? (
+                        <Badge variant="secondary" className="text-[11px] font-normal px-1.5 py-0">
+                          {profile?.skills?.length}
+                        </Badge>
+                      ) : null}
                     </div>
-                  </div>
-                </fieldset></form>
-              ) : (
-                <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-                  <InfoRow label="First name">{profile?.firstName}</InfoRow>
-                  <InfoRow label="Last name">{profile?.lastName}</InfoRow>
-                  <InfoRow label="Email">{profile?.email}</InfoRow>
-                  <InfoRow label="Phone">{profile?.phone}</InfoRow>
-                  <InfoRow label="Date of birth">{profile?.dateOfBirth}</InfoRow>
-                  <InfoRow label="Gender">
-                    {profile?.gender ? GENDER_LABEL[profile.gender] ?? profile.gender : ""}
-                  </InfoRow>
-                  <InfoRow label="Address" wide>{profile?.address}</InfoRow>
-                </dl>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Right Column: Account Details + Skills (occupies 1 col) */}
-          <div className="flex flex-col gap-6 h-full">
-            <Card className="shrink-0">
-              <CardHeader>
-                <CardTitle className="text-base">Account Details</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <dl className="space-y-4">
-                  <InfoRow label="User code">{profile?.userCode}</InfoRow>
-                  <InfoRow label="Level">{profile?.levelName || profile?.levelCode}</InfoRow>
-                  <InfoRow label="Department">
-                    {profile?.departmentName || profile?.departmentNames?.join(", ")}
-                  </InfoRow>
-                  <InfoRow label="Roles">
-                    {roles && roles.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {roles.map((r) => (
-                          <Badge key={r} variant="secondary">
-                            {formatRoleLabel(r)}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : null}
-                  </InfoRow>
-                </dl>
-              </CardContent>
-            </Card>
-
-            <Card className="flex-1 flex flex-col">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Layers className="size-4 text-primary" />
-                      <span>Skills & Competencies</span>
-                    </CardTitle>
                     <CardDescription className="text-xs">
                       {isEditing
-                        ? "Select skills organized by category (Frontend, Backend, Database, Cloud/DevOps, Soft Skills)."
-                        : "Professional skills verified and categorized across engineering domains."}
+                        ? "Select skills by category (Frontend, Backend, Database, Cloud/DevOps, Soft Skills)."
+                        : "Verified skills categorized across engineering domains."}
                     </CardDescription>
-                  </div>
-                  {isEditing && (
-                    <Badge variant="outline" className="text-xs font-normal">
-                      {formData.skills?.length || 0} selected
-                    </Badge>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="flex-1 flex flex-col justify-between space-y-4">
-                {isEditing ? (
-                  <div className="space-y-3.5">
-                    {/* Currently selected skills overview bar */}
-                    {formData.skills && formData.skills.length > 0 ? (
-                      <div className="rounded-lg border bg-muted/30 p-2.5 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[11px]">
-                            Selected Skills ({formData.skills.length})
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setFormData((prev) => ({ ...prev, skills: [], skillIds: [] }))}
-                            className="text-[11px] text-destructive hover:underline font-medium"
-                          >
-                            Clear all
-                          </button>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                          {formData.skills.map((skill) => (
-                            <Badge
-                              key={skill}
-                              variant="secondary"
-                              className="flex items-center gap-1.5 py-0.5 px-2 bg-primary/10 text-primary border-primary/20 text-xs"
-                            >
-                              <span>{skill}</span>
+                  </CardHeader>
+                  <CardContent className="flex-1 flex flex-col min-h-0 px-4">
+                    {isEditing ? (
+                      <div className="space-y-2.5">
+                        {/* Currently selected skills overview bar */}
+                        {formData.skills && formData.skills.length > 0 ? (
+                          <div className="rounded-lg border bg-muted/30 p-2 space-y-1.5">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
+                                Selected Skills ({formData.skills.length})
+                              </span>
                               <button
                                 type="button"
-                                onClick={() => handleRemoveSkill(skill)}
-                                className="rounded-full p-0.5 hover:bg-primary/20 text-primary/70 hover:text-primary"
-                                title={`Remove ${skill}`}
+                                onClick={() => setFormData((prev) => ({ ...prev, skills: [], skillIds: [] }))}
+                                className="text-[11px] text-destructive hover:underline font-medium"
+                              >
+                                Clear all
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+                              {formData.skills.map((skill) => (
+                                <Badge
+                                  key={skill}
+                                  variant="secondary"
+                                  className="flex items-center gap-1 py-0.5 px-2 bg-primary/10 text-primary border-primary/20 text-xs"
+                                >
+                                  <span>{skill}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveSkill(skill)}
+                                    className="rounded-full p-0.5 hover:bg-primary/20 text-primary/70 hover:text-primary"
+                                    title={`Remove ${skill}`}
+                                  >
+                                    <X className="size-3" />
+                                  </button>
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="rounded-lg border border-dashed p-2 text-center text-xs text-muted-foreground bg-muted/10">
+                            No skills selected yet. Click any skill chip below to add.
+                          </div>
+                        )}
+
+                        {/* Quick search input + Select dropdown with optgroup */}
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
+                          <div className="relative flex-1">
+                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+                            <Input
+                              type="text"
+                              placeholder="Search skills..."
+                              value={skillSearchQuery}
+                              onChange={(e) => setSkillSearchQuery(e.target.value)}
+                              className="h-8 pl-8 text-xs"
+                            />
+                            {skillSearchQuery && (
+                              <button
+                                type="button"
+                                onClick={() => setSkillSearchQuery("")}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-foreground"
                               >
                                 <X className="size-3" />
                               </button>
-                            </Badge>
-                          ))}
+                            )}
+                          </div>
+
+                          {/* Dropdown with optgroups for fast keyboard select + test compatibility */}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <select
+                              value={selectedSkillId}
+                              onChange={(e) => setSelectedSkillId(e.target.value)}
+                              className="h-8 rounded-md border border-input bg-background px-2 text-xs max-w-[170px]"
+                            >
+                              <option value="">Select skill from system...</option>
+                              {groupedSkills.map((group) => {
+                                const availableInGroup = group.skills.filter(
+                                  (s) => !(formData.skills || []).some((us) => us.toLowerCase() === s.name.toLowerCase())
+                                );
+                                if (availableInGroup.length === 0) return null;
+                                return (
+                                  <optgroup key={group.categoryName} label={group.categoryName}>
+                                    {availableInGroup.map((s) => (
+                                      <option key={s.id} value={s.id}>
+                                        {s.name}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                );
+                              })}
+                            </select>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={handleAddSkillFromSelect}
+                              disabled={!selectedSkillId}
+                              className="h-8 shrink-0 px-2.5 text-xs"
+                            >
+                              <Plus className="mr-1 size-3" />
+                              Add
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="rounded-lg border border-dashed p-2.5 text-center text-xs text-muted-foreground bg-muted/10">
-                        No skills selected yet. Click any skill chip below to add.
-                      </div>
-                    )}
 
-                    {/* Quick search input + Select dropdown with optgroup */}
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-0.5">
-                      <div className="relative flex-1">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-                        <Input
-                          type="text"
-                          placeholder="Search skills (React, Java, Docker, SQL)..."
-                          value={skillSearchQuery}
-                          onChange={(e) => setSkillSearchQuery(e.target.value)}
-                          className="h-8 pl-8 text-xs"
-                        />
-                        {skillSearchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setSkillSearchQuery("")}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-foreground"
-                          >
-                            <X className="size-3" />
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Dropdown with optgroups for fast keyboard select + test compatibility */}
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <select
-                          value={selectedSkillId}
-                          onChange={(e) => setSelectedSkillId(e.target.value)}
-                          className="h-8 rounded-md border border-input bg-background px-2 text-xs max-w-[200px]"
-                        >
-                          <option value="">Select skill from system...</option>
-                          {groupedSkills.map((group) => {
-                            const availableInGroup = group.skills.filter(
-                              (s) => !(formData.skills || []).some((us) => us.toLowerCase() === s.name.toLowerCase())
-                            );
-                            if (availableInGroup.length === 0) return null;
+                        {/* Category tabs */}
+                        <div className="flex flex-wrap items-center gap-1 border-b pb-1.5">
+                          {categoryTabList.map((cat) => {
+                            const count =
+                              cat === "ALL"
+                                ? availableSkills.length
+                                : groupedSkills.find((g) => g.categoryName === cat)?.skills.length || 0;
+                            const isSelectedTab = activeCategoryTab === cat;
                             return (
-                              <optgroup key={group.categoryName} label={group.categoryName}>
-                                {availableInGroup.map((s) => (
-                                  <option key={s.id} value={s.id}>
-                                    {s.name}
-                                  </option>
-                                ))}
-                              </optgroup>
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setActiveCategoryTab(cat)}
+                                className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium transition-all ${
+                                  isSelectedTab
+                                    ? "bg-primary text-primary-foreground shadow-xs"
+                                    : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                }`}
+                              >
+                                {cat !== "ALL" && getCategoryIcon(cat)}
+                                <span>{cat}</span>
+                                <span
+                                  className={`text-[10px] ${
+                                    isSelectedTab ? "text-primary-foreground/80" : "text-muted-foreground/60"
+                                  }`}
+                                >
+                                  ({count})
+                                </span>
+                              </button>
                             );
                           })}
-                        </select>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={handleAddSkillFromSelect}
-                          disabled={!selectedSkillId}
-                          className="h-8 shrink-0 px-2.5 text-xs"
-                        >
-                          <Plus className="mr-1 size-3" />
-                          Add
-                        </Button>
-                      </div>
-                    </div>
+                        </div>
 
-                    {/* Category tabs */}
-                    <div className="flex flex-wrap items-center gap-1 border-b pb-2">
-                      {categoryTabList.map((cat) => {
-                        const count = cat === "ALL"
-                          ? availableSkills.length
-                          : (groupedSkills.find((g) => g.categoryName === cat)?.skills.length || 0);
-                        const isSelectedTab = activeCategoryTab === cat;
-                        return (
-                          <button
-                            key={cat}
-                            type="button"
-                            onClick={() => setActiveCategoryTab(cat)}
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                              isSelectedTab
-                                ? "bg-primary text-primary-foreground shadow-xs"
-                                : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
-                            }`}
-                          >
-                            {cat !== "ALL" && getCategoryIcon(cat)}
-                            <span>{cat}</span>
-                            <span className={`text-[10px] ${isSelectedTab ? "text-primary-foreground/80" : "text-muted-foreground/60"}`}>
-                              ({count})
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                        {/* Grouped interactive skill chips */}
+                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                          {filteredGroupedSkills.length > 0 ? (
+                            filteredGroupedSkills.map((group) => {
+                              const selectedCountInGroup = group.skills.filter((s) =>
+                                (formData.skills || []).some((us) => us.toLowerCase() === s.name.toLowerCase())
+                              ).length;
+                              const allSelected = selectedCountInGroup === group.skills.length;
 
-                    {/* Grouped interactive skill chips */}
-                    <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
-                      {filteredGroupedSkills.length > 0 ? (
-                        filteredGroupedSkills.map((group) => {
-                          const selectedCountInGroup = group.skills.filter((s) =>
-                            (formData.skills || []).some((us) => us.toLowerCase() === s.name.toLowerCase())
-                          ).length;
-                          const allSelected = selectedCountInGroup === group.skills.length;
-
-                          return (
-                            <div key={group.categoryName} className="rounded-lg border bg-card/60 p-2.5 space-y-2">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1.5">
-                                  {getCategoryIcon(group.categoryName)}
-                                  <span className="text-xs font-semibold">{group.categoryName}</span>
-                                  <span className="text-[11px] text-muted-foreground">
-                                    ({selectedCountInGroup}/{group.skills.length})
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2 text-[11px]">
-                                  {allSelected ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleClearCategory(group.skills)}
-                                      className="text-muted-foreground hover:text-destructive transition-colors"
-                                    >
-                                      Deselect all
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleSelectAllCategory(group.skills)}
-                                      className="text-primary hover:underline font-medium"
-                                    >
-                                      Select all
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="flex flex-wrap gap-1.5">
-                                {group.skills.map((skill) => {
-                                  const isSelected = (formData.skills || []).some(
-                                    (s) => s.toLowerCase() === skill.name.toLowerCase()
-                                  );
-                                  return (
-                                    <button
-                                      key={skill.id}
-                                      type="button"
-                                      onClick={() => handleToggleSkill(skill)}
-                                      className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all cursor-pointer select-none ${
-                                        isSelected
-                                          ? "bg-primary text-primary-foreground font-medium shadow-xs ring-1 ring-primary"
-                                          : "bg-background border border-input text-foreground hover:bg-accent hover:border-primary/50"
-                                      }`}
-                                    >
-                                      {isSelected ? (
-                                        <Check className="size-3.5 stroke-[2.5]" />
+                              return (
+                                <div key={group.categoryName} className="rounded-lg border bg-card/60 p-2 space-y-1.5">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5">
+                                      {getCategoryIcon(group.categoryName)}
+                                      <span className="text-xs font-semibold">{group.categoryName}</span>
+                                      <span className="text-[10px] text-muted-foreground">
+                                        ({selectedCountInGroup}/{group.skills.length})
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-[11px]">
+                                      {allSelected ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleClearCategory(group.skills)}
+                                          className="text-muted-foreground hover:text-destructive transition-colors"
+                                        >
+                                          Deselect all
+                                        </button>
                                       ) : (
-                                        <Plus className="size-3 text-muted-foreground" />
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSelectAllCategory(group.skills)}
+                                          className="text-primary hover:underline font-medium"
+                                        >
+                                          Select all
+                                        </button>
                                       )}
-                                      <span>{skill.name}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })
-                      ) : (
-                        <p className="text-center py-4 text-xs text-muted-foreground">
-                          No skills found matching "{skillSearchQuery}".
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ) : userGroupedSkills.length > 0 ? (
-                  <div className="space-y-2.5">
-                    {userGroupedSkills.map((group) => (
-                      <div
-                        key={group.categoryName}
-                        className="rounded-lg border bg-muted/20 p-2.5 space-y-1.5 hover:bg-muted/30 transition-colors"
-                      >
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                          {getCategoryIcon(group.categoryName)}
-                          <span className="text-foreground font-medium">{group.categoryName}</span>
-                          <span className="text-[10px] rounded-full bg-muted px-1.5 py-0.2 text-muted-foreground font-normal">
-                            {group.skills.length}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {group.skills.map((skill) => (
-                            <Badge
-                              key={skill}
-                              variant="secondary"
-                              className="px-2 py-0.5 text-xs font-medium border bg-background/80"
-                            >
-                              {skill}
-                            </Badge>
-                          ))}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap gap-1">
+                                    {group.skills.map((skill) => {
+                                      const isSelected = (formData.skills || []).some(
+                                        (s) => s.toLowerCase() === skill.name.toLowerCase()
+                                      );
+                                      return (
+                                        <button
+                                          key={skill.id}
+                                          type="button"
+                                          onClick={() => handleToggleSkill(skill)}
+                                          className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-xs transition-all cursor-pointer select-none ${
+                                            isSelected
+                                              ? "bg-primary text-primary-foreground font-medium shadow-xs ring-1 ring-primary"
+                                              : "bg-background border border-input text-foreground hover:bg-accent hover:border-primary/50"
+                                          }`}
+                                        >
+                                          {isSelected ? (
+                                            <Check className="size-3 stroke-[2.5]" />
+                                          ) : (
+                                            <Plus className="size-3 text-muted-foreground" />
+                                          )}
+                                          <span>{skill.name}</span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <p className="text-center py-3 text-xs text-muted-foreground">
+                              No skills found matching "{skillSearchQuery}".
+                            </p>
+                          )}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-6 text-center space-y-1">
-                    <Layers className="size-7 text-muted-foreground/40 mb-1" />
-                    <p className="text-sm font-medium text-muted-foreground">No skills recorded yet</p>
-                    <p className="text-xs text-muted-foreground/70">
-                      Click "Edit Profile" above to choose your skills across Frontend, Backend, Database, Cloud/DevOps, and Soft Skills.
-                    </p>
-                  </div>
-                )}
+                    ) : userGroupedSkills.length > 0 ? (
+                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        {userGroupedSkills.map((group) => (
+                          <div
+                            key={group.categoryName}
+                            className="rounded-lg border bg-muted/20 p-2 space-y-1.5 hover:bg-muted/30 transition-colors"
+                          >
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                              {getCategoryIcon(group.categoryName)}
+                              <span className="text-foreground font-medium">{group.categoryName}</span>
+                              <span className="text-[10px] rounded-full bg-muted px-1.5 text-muted-foreground font-normal">
+                                {group.skills.length}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {group.skills.map((skill) => (
+                                <Badge
+                                  key={skill}
+                                  variant="secondary"
+                                  className="px-2 py-0.5 text-xs font-medium border bg-background/80"
+                                >
+                                  {skill}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex flex-1 flex-col items-center justify-center py-4 text-center space-y-1">
+                        <Layers className="size-6 text-muted-foreground/40 mb-0.5" />
+                        <p className="text-xs font-medium text-muted-foreground">No skills recorded yet</p>
+                        <p className="text-[11px] text-muted-foreground/70">
+                          Click &quot;Edit Profile&quot; above to select your engineering &amp; soft skills.
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* Tab 2: Activity & Audit History */}
+          <TabsContent
+            value="audit"
+            className="mt-0 flex-1 min-h-0 flex flex-col data-[state=inactive]:hidden"
+          >
+            <Card className="flex-1 min-h-0 flex flex-col overflow-hidden gap-3 py-3.5 shadow-xs">
+              <CardHeader className="px-4 pb-0 gap-1">
+                <CardTitle className="text-sm font-semibold">Activity &amp; Audit History</CardTitle>
+                <CardDescription className="text-xs">
+                  Recent security events, sign-ins, and profile changes recorded for your account.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1 min-h-0 px-4">
+                <ProTable
+                  table={auditTable}
+                  hideActions
+                  autoPageSize={false}
+                  mode="default"
+                />
               </CardContent>
             </Card>
-          </div>
-        </div>
-
-        {/* Two-Factor Authentication Settings */}
-        <TwoFactorSettings />
-
-        {/* Row 2: Audit Logs using project's standard audits UI component (AC4) */}
-        <Card className="overflow-hidden">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div>
-              <CardTitle className="text-base">Activity & Audit History</CardTitle>
-              <CardDescription>
-                Recent security events and actions recorded for your account.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent className="min-h-[380px] p-4">
-            <ProTable
-              table={auditTable}
-              hideActions
-              autoPageSize={false}
-              mode="default"
-            />
-          </CardContent>
-        </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* Active Login Sessions Modal (UFR-SYS-003) */}

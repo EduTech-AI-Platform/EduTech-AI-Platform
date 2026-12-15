@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClassAttendanceTab } from "./ClassAttendanceTab";
 import { attendanceApi, type ClassAttendanceResponse } from "../api/attendance.api";
@@ -62,6 +62,8 @@ describe("ClassAttendanceTab", () => {
   };
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-02T10:00:00"));
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -69,6 +71,10 @@ describe("ClassAttendanceTab", () => {
     });
     vi.clearAllMocks();
     vi.mocked(attendanceApi.getClassAttendance).mockResolvedValue(mockResponse);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   function renderComponent(canEditAttendance = true) {

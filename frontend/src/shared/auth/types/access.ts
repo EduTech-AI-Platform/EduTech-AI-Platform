@@ -13,4 +13,7 @@ export interface CurrentAccessDTO {
   globalPermissionCodes: string[];
   roleAssignments: RoleScopeDTO[];
   menuGroups: AccessMenuGroupDTO[];
+  permissionScopes?: Record<string, { global: boolean; departmentIds: number[] }>;
+  globalOnlyPermissionCodes?: string[];
+  adminWorkspace?: "SYSTEM" | "DEPARTMENT" | null;
 }

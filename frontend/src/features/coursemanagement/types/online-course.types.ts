@@ -1,6 +1,11 @@
+import type { KnowledgeCitation } from "@/features/coursemanagement/types/knowledge-base.types";
+import type { SlideStyleConfig } from "@/features/coursemanagement/types/slide-studio.types";
+
 export type LessonType = "VIDEO" | "SLIDE" | "READING" | "QUIZ";
 
 export type CourseLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+
+export type OnlineCourseStatus = "DRAFT" | "ACTIVE" | "INACTIVE";
 
 export interface OnlineSlideItem {
   id: string;
@@ -10,7 +15,10 @@ export interface OnlineSlideItem {
   bullets: string[];
   narrationScript: string;
   visualHint?: string;
+  layoutKey?: string | null;
+  style?: SlideStyleConfig | null;
   durationSeconds?: number;
+  citations?: KnowledgeCitation[];
 }
 
 export interface OnlineQuizQuestion {
@@ -31,6 +39,9 @@ export interface OnlineQuizMeta {
 export interface OnlineTranscriptCue {
   timestamp: string;
   text: string;
+  startSeconds?: number;
+  sceneId?: string;
+  beatId?: string;
 }
 
 export interface OnlineLessonResource {
@@ -80,6 +91,9 @@ export interface OnlineCourseInstructor {
 
 export interface OnlineCourse {
   id: string;
+  courseCode?: string;
+  versionNumber?: number;
+  status?: OnlineCourseStatus;
   slug: string;
   title: string;
   subtitle: string;
@@ -105,6 +119,8 @@ export interface LearnerEnrollmentState {
   lastLessonId?: string;
   completedLessonIds: string[];
   quizScores: Record<string, number>;
+  certificateCode?: string | null;
+  certificateIssuedAt?: string | null;
 }
 
 export interface OnlineCourseWithProgress extends OnlineCourse {
@@ -119,6 +135,8 @@ export interface OnlineCourseWithProgress extends OnlineCourse {
   nextLessonId?: string;
   completedLessonIds: string[];
   quizScores: Record<string, number>;
+  certificateCode?: string | null;
+  certificateIssuedAt?: string | null;
 }
 
 export interface OnlineCourseFilters {
@@ -170,4 +188,9 @@ export interface StudioCourseSummary extends OnlineCourse {
   moduleCount: number;
   lessonCount: number;
   totalMinutes: number;
+}
+
+export interface CourseCategory {
+  id: string;
+  name: string;
 }

@@ -8,5 +8,5 @@ export const assessmentTypeApi = createBaseApiService<
   AssessmentTypeDTO,
   AssessmentTypeFilterDTO
 >({
-  path: "/assessment-types",
+  path: "/v1/assessment-types",
 });

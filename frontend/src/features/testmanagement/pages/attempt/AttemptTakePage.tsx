@@ -1,9 +1,10 @@
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { attemptApi } from "@/features/testmanagement/api/attempt.api";
 import AttemptRunner from "@/features/testmanagement/components/AttemptRunner";
 
 export default function AttemptTakePage() {
   const { assessmentId } = useParams<{ assessmentId: string }>();
+  const navigate = useNavigate();
 
   if (!assessmentId) {
     return (
@@ -11,5 +12,6 @@ export default function AttemptTakePage() {
     );
   }
 
-  return <AttemptRunner assessmentId={assessmentId} api={attemptApi} />;
+  return <AttemptRunner assessmentId={assessmentId} api={attemptApi}
+    onReturn={() => navigate("/my-assessments", { replace: true })} />;
 }

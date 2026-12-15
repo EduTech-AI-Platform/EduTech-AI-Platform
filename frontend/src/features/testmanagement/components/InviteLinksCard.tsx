@@ -210,7 +210,10 @@ export function InviteLinksCard({
           await queryClient.invalidateQueries({
             queryKey: ["invite-links", assessmentId],
           });
-          open(link.id);
+          await queryClient.invalidateQueries({
+            queryKey: ["candidate-hub", assessmentId],
+          });
+          navigate("/candidates/" + assessmentId);
         }}
       />
     </Card>

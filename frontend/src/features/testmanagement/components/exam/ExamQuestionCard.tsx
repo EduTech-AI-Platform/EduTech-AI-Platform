@@ -1,9 +1,13 @@
+import { renderQuestionMediaText } from "@/features/testmanagement/components/renderQuestionMedia";
 import { BookmarkCheck, Check, Flag } from "lucide-react";
+import { CodingTask } from "@/features/testmanagement/components/exam/CodingTask";
 import type { AttemptQuestionDTO } from "@/features/testmanagement/types/attempt";
 import { isChoiceQuestion } from "@/features/testmanagement/utils/attempt.utils";
+import { isCodeQuestion } from "@/features/testmanagement/utils/attemptCode";
 import {
   charLimit,
   isTextQuestion,
+  limitAnswerText,
   wordCount,
 } from "@/features/testmanagement/utils/attemptText";
 import { questionKind } from "@/features/testmanagement/utils/examSections";
@@ -58,7 +62,7 @@ export function renderQuestionContent(content: string) {
               {link[1]}
             </a>
           );
-        return <span key={partIndex}>{part}</span>;
+        return <span key={partIndex}>{renderQuestionMediaText(part)}</span>;
       });
     const contentNode = heading ? (
       <strong className={heading[1].length === 1 ? "text-lg" : "font-semibold"}>
@@ -145,7 +149,7 @@ function ChoiceOptions({
               {letter}
             </span>
             <span className="min-w-0 flex-1 text-sm leading-6 text-[#14243B]">
-              {option.content}
+              {renderQuestionMediaText(option.content)}
             </span>
             <span
               aria-hidden="true"
@@ -187,7 +191,9 @@ function TextAnswer({
           value={text}
           maxLength={limit}
           readOnly={locked}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) =>
+            onChange(limitAnswerText(question, event.target.value))
+          }
           placeholder="Enter your answer..."
           aria-label="Essay answer"
           className="min-h-64 w-full resize-y rounded-lg border border-[#D8E1E2] bg-white p-5 text-[15px] leading-7 text-[#14243B] outline-none transition-colors placeholder:text-[#89959F] focus:border-[#0E817B] focus:ring-2 focus:ring-[#0E817B]/15"
@@ -202,7 +208,9 @@ function TextAnswer({
               : ""}
           </span>
           <span className={cn(overMaximum && "font-semibold text-[#BE3434]")}>
-            {words} words
+            {question.maxWords
+              ? words + " / " + question.maxWords + " words"
+              : words + " words"}
           </span>
         </div>
       </div>
@@ -224,6 +232,59 @@ function TextAnswer({
         {text.length} / {limit}
       </div>
     </div>
+  );
+}
+
+interface QuestionHeaderProps {
+  number: number;
+  total: number;
+  question: AttemptQuestionDTO;
+  flagged: boolean;
+  onToggleFlag: () => void;
+}
+
+export function QuestionHeader({
+  number,
+  total,
+  question,
+  flagged,
+  onToggleFlag,
+}: QuestionHeaderProps) {
+  return (
+    <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-[#E8EDF3] px-6 py-4 sm:px-7">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="text-[10px] font-bold tracking-[0.12em] text-[#4A5E76]">
+          QUESTION {String(number).padStart(2, "0")} / {total}
+        </span>
+        <span className="rounded-full bg-[#E6F7F4] px-2.5 py-1 text-[10px] font-semibold text-[#08796F]">
+          {questionKind(question)}
+        </span>
+        <span className="hidden rounded-md bg-[#EFF5FF] px-2.5 py-1.5 text-[10px] font-semibold text-[#425B7A] sm:inline-flex">
+          Points: {question.points}
+        </span>
+      </div>
+      <Button
+        type="button"
+        variant={flagged ? "secondary" : "outline"}
+        size="sm"
+        aria-pressed={flagged}
+        onClick={onToggleFlag}
+        className={cn(
+          "h-8 shrink-0 gap-1.5 border-[#D8E1E2] px-2.5 text-[11px]",
+          flagged &&
+            "border-[#F6C9AE] bg-[#FFF2E9] text-[#B84A0A] hover:bg-[#FFE9DA]",
+        )}
+      >
+        {flagged ? (
+          <BookmarkCheck className="h-3.5 w-3.5" />
+        ) : (
+          <Flag className="h-3.5 w-3.5" />
+        )}
+        <span className="hidden sm:inline">
+          {flagged ? "Flagged" : "Flag for review"}
+        </span>
+      </Button>
+    </CardHeader>
   );
 }
 
@@ -261,40 +322,13 @@ export function ExamQuestionCard({
       className="scroll-mt-24 gap-0 overflow-hidden rounded-xl border-[#E1E8F0] bg-white py-0 shadow-[0_2px_8px_rgba(20,36,59,0.04)]"
       aria-current={current ? "step" : undefined}
     >
-      <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-[#E8EDF3] px-6 py-4 sm:px-7">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-[10px] font-bold tracking-[0.12em] text-[#4A5E76]">
-            QUESTION {String(number).padStart(2, "0")} / {total}
-          </span>
-          <span className="rounded-full bg-[#E6F7F4] px-2.5 py-1 text-[10px] font-semibold text-[#08796F]">
-            {questionKind(question)}
-          </span>
-          <span className="hidden rounded-md bg-[#EFF5FF] px-2.5 py-1.5 text-[10px] font-semibold text-[#425B7A] sm:inline-flex">
-            Points: {question.points}
-          </span>
-        </div>
-        <Button
-          type="button"
-          variant={flagged ? "secondary" : "outline"}
-          size="sm"
-          aria-pressed={flagged}
-          onClick={onToggleFlag}
-          className={cn(
-            "h-8 shrink-0 gap-1.5 border-[#D8E1E2] px-2.5 text-[11px]",
-            flagged &&
-              "border-[#F6C9AE] bg-[#FFF2E9] text-[#B84A0A] hover:bg-[#FFE9DA]",
-          )}
-        >
-          {flagged ? (
-            <BookmarkCheck className="h-3.5 w-3.5" />
-          ) : (
-            <Flag className="h-3.5 w-3.5" />
-          )}
-          <span className="hidden sm:inline">
-            {flagged ? "Flagged" : "Flag for review"}
-          </span>
-        </Button>
-      </CardHeader>
+      <QuestionHeader
+        number={number}
+        total={total}
+        question={question}
+        flagged={flagged}
+        onToggleFlag={onToggleFlag}
+      />
       <CardContent className="space-y-5 px-6 py-5 sm:px-7 sm:py-6">
         {choice && (
           <div className="text-right text-[10px] text-[#8492A3]">
@@ -324,6 +358,13 @@ export function ExamQuestionCard({
           <TextAnswer
             question={question}
             text={text}
+            locked={locked}
+            onChange={onTextChange}
+          />
+        ) : isCodeQuestion(question) ? (
+          <CodingTask
+            question={question}
+            code={text}
             locked={locked}
             onChange={onTextChange}
           />

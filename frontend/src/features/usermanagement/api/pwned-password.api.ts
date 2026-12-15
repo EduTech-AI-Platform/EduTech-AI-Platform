@@ -80,7 +80,7 @@ export async function checkPwnedPassword(
     }
 
     return { isPwned: false, breachCount: 0, checked: true };
-  } catch (error) {
+  } catch (_error) {
     return { isPwned: false, breachCount: 0, checked: false };
   }
 }

@@ -11,7 +11,7 @@ const baseStaffRoleService = createBaseApiService<
   StaffRoleSummaryDTO,
   StaffRoleFilterDTO
 >({
-  path: "/staff-roles",
+  path: "/v1/staff-roles",
 });
 
 export const staffRoleApi = {
@@ -19,7 +19,7 @@ export const staffRoleApi = {
 
   getById: async (id: number | string): Promise<StaffRoleDetailDTO> => {
     const response = await axiosInstance.get<StaffRoleDetailDTO>(
-      `/staff-roles/${id}`,
+      `/v1/staff-roles/${id}`,
     );
     return response.data;
   },
@@ -28,7 +28,7 @@ export const staffRoleApi = {
     payload: StaffRoleRequestDTO,
   ): Promise<StaffRoleDetailDTO> => {
     const response = await axiosInstance.post<StaffRoleDetailDTO>(
-      "/staff-roles",
+      "/v1/staff-roles",
       payload,
     );
     return response.data;
@@ -39,7 +39,7 @@ export const staffRoleApi = {
     payload: StaffRoleRequestDTO,
   ): Promise<StaffRoleDetailDTO> => {
     const response = await axiosInstance.put<StaffRoleDetailDTO>(
-      `/staff-roles/${id}`,
+      `/v1/staff-roles/${id}`,
       payload,
     );
     return response.data;

@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react"
 import {
     Activity,
     AlertTriangle,
+    Award,
     BarChart3,
     Bell,
     BookOpen,
@@ -183,6 +184,7 @@ export const iconMap = {
     wallet: Wallet,
     package: Package,
     "graduation-cap": GraduationCap,
+    award: Award,
 
     // Data / Infra
     database: Database,

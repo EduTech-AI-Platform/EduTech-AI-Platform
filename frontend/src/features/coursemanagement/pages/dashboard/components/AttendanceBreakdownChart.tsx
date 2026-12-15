@@ -110,12 +110,12 @@ export const AttendanceBreakdownChart: React.FC<AttendanceBreakdownChartProps> =
 
           {/* Breakdown items */}
           <div className="flex flex-col gap-2 min-w-[140px]">
-            {safeData.map((item) => {
+            {safeData.map((item, idx) => {
               const color = ATTENDANCE_COLORS[(item?.name || "").toUpperCase()] || DEFAULT_ATTENDANCE_COLOR;
               const count = item?.count ?? 0;
               const percent = totalSessions > 0 ? ((count / totalSessions) * 100).toFixed(1) : "0";
               return (
-                <div key={item?.name || Math.random()} className="flex items-center justify-between gap-3 text-xs">
+                <div key={item?.name ?? `att-${idx}`} className="flex items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"

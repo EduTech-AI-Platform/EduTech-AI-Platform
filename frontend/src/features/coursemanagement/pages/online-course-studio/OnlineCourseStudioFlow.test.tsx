@@ -1,9 +1,24 @@
 import OnlineCourseBuilderPage from "@/features/coursemanagement/pages/online-course-studio/OnlineCourseBuilderPage";
 import OnlineCourseStudioListPage from "@/features/coursemanagement/pages/online-course-studio/OnlineCourseStudioListPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createOnlineCourseAxiosMock } from "@/features/coursemanagement/api/online-course.test-mock";
+
+const mockBackend = createOnlineCourseAxiosMock();
+
+vi.mock("@/shared/api/axios", () => ({
+  default: {
+    get: vi.fn((url: string, config?: { params?: Record<string, string> }) =>
+      mockBackend.get(url, config),
+    ),
+    post: vi.fn((url: string, body?: unknown) => mockBackend.post(url, body)),
+    put: vi.fn((url: string, body?: unknown) => mockBackend.put(url, body)),
+    patch: vi.fn((url: string, body?: unknown) => mockBackend.patch(url, body)),
+    delete: vi.fn((url: string) => mockBackend.delete(url)),
+  },
+}));
 
 vi.mock("@/shared/hooks/usePermissions", () => ({
   usePermissions: () => ({
@@ -46,6 +61,7 @@ function renderStudio(initialEntry: string) {
 describe("Online Course Studio Admin UI Flow", () => {
   beforeEach(() => {
     localStorage.clear();
+    mockBackend.reset();
     if (!globalThis.ResizeObserver) {
       globalThis.ResizeObserver = class {
         observe() {}
@@ -76,7 +92,7 @@ describe("Online Course Studio Admin UI Flow", () => {
     expect(screen.getByText("Draft")).toBeInTheDocument();
   });
 
-  it("adds a module, opens Lesson Editor, generates AI slides, and saves the lesson", async () => {
+  it("adds a module and saves a lesson before opening media tools", async () => {
     renderStudio("/manage-courses/course-spring-microservices");
 
     expect(
@@ -101,19 +117,19 @@ describe("Online Course Studio Admin UI Flow", () => {
       target: { value: "Distributed Tracing with OpenTelemetry" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Generate PPTX Slides/i }));
-    expect(
-      await screen.findByRole("button", { name: /Slide Deck \(4\)/i }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /Compose & Sync Video/i }),
-    );
+    expect(screen.getByText("Save this lesson before generating media.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: /Compose & Sync Video/i})).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Create Lesson/i }));
 
     expect(
       await screen.findByText("Distributed Tracing with OpenTelemetry"),
     ).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Edit Lesson/i }).at(-1)!);
+    expect(screen.getByRole("link", { name: "Open Slide Studio" })).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Open Video Studio" })).toHaveAttribute("target", "_blank");
+    fireEvent.click(screen.getByRole("button", { name: /Save Lesson/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });

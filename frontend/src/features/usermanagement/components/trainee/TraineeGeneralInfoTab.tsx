@@ -2,9 +2,7 @@ import {
   BookOpen,
   Calendar,
   CreditCard,
-  FileBadge,
   GitBranch,
-  Globe,
   GraduationCap,
   Home,
   IdCard,
@@ -41,16 +39,9 @@ export function TraineeGeneralInfoTab({ trainee }: Props) {
 
           <div className="space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <FileBadge className="h-3.5 w-3.5" /> Trainee Code
-            </span>
-            <p className="font-semibold text-primary">{trainee.traineeCode || "—"}</p>
-          </div>
-
-          <div className="space-y-1">
-            <span className="text-xs text-muted-foreground flex items-center gap-1.5">
               <Mail className="h-3.5 w-3.5" /> FPT Corporate Account
             </span>
-            <p className="font-medium text-foreground">{trainee.fptAccount || "—"}</p>
+            <p className="font-medium text-foreground">{trainee.account || "—"}</p>
           </div>
 
           <div className="space-y-1">
@@ -86,13 +77,6 @@ export function TraineeGeneralInfoTab({ trainee }: Props) {
               <CreditCard className="h-3.5 w-3.5" /> National ID (CCCD)
             </span>
             <p className="font-medium font-mono text-foreground">{trainee.nationalId || "—"}</p>
-          </div>
-
-          <div className="space-y-1">
-            <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <CreditCard className="h-3.5 w-3.5" /> Employee / Card ID
-            </span>
-            <p className="font-medium font-mono text-foreground">{trainee.cardId || "—"}</p>
           </div>
 
           <div className="space-y-1">
@@ -146,22 +130,15 @@ export function TraineeGeneralInfoTab({ trainee }: Props) {
               <GraduationCap className="h-3.5 w-3.5" /> University GPA
             </span>
             <p className="font-semibold text-primary">
-              {trainee.universityGpa != null ? `${trainee.universityGpa} / 4.0` : "—"}
+              {trainee.gpa != null ? `${trainee.gpa} / 4.0` : "—"}
             </p>
           </div>
 
           <div className="space-y-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" /> Graduation Year
+              <Calendar className="h-3.5 w-3.5" /> Graduation Date
             </span>
-            <p className="font-medium text-foreground">{trainee.graduationYear || "—"}</p>
-          </div>
-
-          <div className="space-y-1">
-            <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <Globe className="h-3.5 w-3.5" /> Foreign Languages
-            </span>
-            <p className="font-medium text-foreground">{trainee.foreignLanguage || "—"}</p>
+            <p className="font-medium text-foreground">{trainee.graduationDate || "—"}</p>
           </div>
         </CardContent>
       </Card>

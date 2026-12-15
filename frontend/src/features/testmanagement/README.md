@@ -2,6 +2,13 @@
 
 This feature owns Test team's test/score pages, APIs, DTOs, and feature-specific UI. Auto-CRUD schema and route metadata belong in `crud-configs/`; rendered page components belong in `pages/`. The pre-existing `student-score` and `topic-mark-gradebook` demonstrations were placed here because they model test results. Common authentication, layouts, CRUD/table infrastructure, and UI primitives belong in `src/shared/`.
 
+### Tệp trong câu hỏi
+
+- Dùng bucket Cloudflare R2 riêng tư. Điền biến môi trường theo `backend/services/docker/question-media.env.example`. Trên Windows, chạy `scripts/start-assessment-r2.ps1` để nạp `question-media.env` khi khởi động assessment-service.
+- Dùng nút tải media trong trình soạn thảo để chèn ảnh, âm thanh hoặc video ở vị trí con trỏ. Giới hạn mỗi tệp là 5 MiB cho ảnh, 20 MiB cho âm thanh và 100 MiB cho video. Mỗi phiên bản câu hỏi có tối đa 10 tệp và tổng 200 MiB.
+- Bài làm dùng media của phiên bản câu hỏi đã ghim. Tệp trong phần giải thích xuất hiện trong báo cáo khi đáp án được phép công bố. Đường dẫn R2 có hiệu lực 15 phút.
+- Trong form câu hỏi Quiz, giải thích được thu gọn sau nút **Add explanation**; giải thích đã lưu vẫn hiện khi sửa. Ô đáp án thấp, trải dài theo chiều ngang; nút tải media nằm cùng hàng ở cuối ô nhập, không có các nút định dạng văn bản. Các đáp án trùng được viền đỏ nhạt trực tiếp trên từng ô, không hiện thông báo riêng.
+
 
 ## EXM-012 — màn hình phân công đánh giá
 
@@ -134,11 +141,14 @@ sửa hạn riêng từng phân công đã được thay thế bởi yêu cầu 
   lại lỗi, thông báo rõ backend đã nhận và yêu cầu refresh trước khi thao tác tiếp.
 - Dùng shared Axios để giữ token/interceptor hiện có; không gửi tenantId/userId giả,
   không thêm X-Dev-User hoặc bật bypass. Backend kiểm tra ASSIGN + tenant + scope.
-- Vite thêm proxy `/grading-api` -> localhost:5002, bỏ prefix rồi chuyển nguyên
-  `/api/v1/...`. Cần restart Vite sau đổi config và restart grading để nhận API mới;
-  kiểm tra cấu hình DB/migration theo nhóm trước khi restart backend. Không tự restart
-  backend trong phiên này. Khi deploy, reverse proxy cần route tương ứng hoặc đặt
-  `VITE_GRADING_API_URL` thành base origin của grading/gateway (không kèm /api/v1).
+- Vite proxy `/grading-api` tới API Gateway ở `localhost:8090`, bỏ prefix rồi
+  chuyển nguyên path `/api/v1/...`. Gateway định tuyến `/api/v1/answer-reviews/**`
+  và `/api/v1/rubric-proposals/**` tới Grading Service qua Eureka. Trong môi trường
+  deploy, reverse proxy phải chuyển `/grading-api` tới API Gateway hoặc
+  `VITE_GRADING_API_URL` phải là origin của API Gateway.
+- Vite proxy `/ws/monitoring` tới API Gateway; Gateway chuyển WebSocket tới
+  Attempt Service qua Eureka. Gateway chỉ cho phép handshake đi qua; Attempt Service
+  vẫn xác thực JWT trong STOMP CONNECT.
   Assessment catalog tiếp tục dùng assessmentApi/shared Axios hiện có (8090 proxy).
 - Catalog assessment lấy banks.questions[].rubricId. Contract hiện chưa có pinned
   version; UI chỉ tái sử dụng binding đã có từ cấu hình phân công, và đối chiếu rubric

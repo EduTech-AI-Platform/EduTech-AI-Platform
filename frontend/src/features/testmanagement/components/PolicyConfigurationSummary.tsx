@@ -1,6 +1,4 @@
 import { Badge } from "@/shared/components/ui/badge";
-import { useQuery } from "@tanstack/react-query";
-import { examPolicyApi } from "../api/exam-policy.api";
 import type { PolicyRule } from "../types/exam-policy";
 import type { PolicyVersion } from "../types/exam-policy";
 import { describePolicyRule, policyRuleLabels } from "../utils/exam-policy.utils";
@@ -12,15 +10,11 @@ export function PolicyStateBadge({ state }: { state: PolicyVersion["state"] }) {
 }
 
 function RuleDescription({ rule }: { rule: PolicyRule }) {
-  const id = rule.type === "SCORING" && typeof rule.config?.rubricId === "string" ? rule.config.rubricId : "";
-  const number = Number(rule.config?.versionNumber);
-  const rubric = useQuery({ queryKey: ["policy-rubric-version", id, number],
-    queryFn: () => examPolicyApi.getRubricVersion(id, number), enabled: !!id && Number.isInteger(number) && number > 0 });
-  return <span className="text-muted-foreground">{describePolicyRule(rule, rubric.data?.title)}</span>;
+  return <span className="min-w-0 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{describePolicyRule(rule)}</span>;
 }
 
 export function PolicyConfigurationSummary({ version, showVersion = true }: { version: PolicyVersion; showVersion?: boolean }) {
   return <div className="space-y-3 text-sm">{showVersion && <div className="flex gap-2"><Badge variant="secondary">Revision {version.revisionNumber}</Badge><PolicyStateBadge state={version.state} /></div>}
-    {version.rules.length ? <ul className="divide-y rounded-lg border px-4">{version.rules.map((rule) => <li key={rule.type} className="flex flex-wrap justify-between gap-2 py-3"><span>{policyRuleLabels[rule.type] ?? rule.type}</span><RuleDescription rule={rule} /></li>)}</ul> : <p className="text-muted-foreground">This configuration has no rules.</p>}
+    {version.rules.length ? <ul className="divide-y rounded-lg border px-4">{version.rules.map((rule, index) => <li key={`${rule.type}-${index}`} className="flex flex-wrap justify-between gap-2 py-3"><span>{policyRuleLabels[rule.type as keyof typeof policyRuleLabels] ?? rule.type}</span><RuleDescription rule={rule} /></li>)}</ul> : <p className="text-muted-foreground">This configuration has no rules.</p>}
   </div>;
 }

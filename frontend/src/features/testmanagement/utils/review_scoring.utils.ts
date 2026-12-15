@@ -17,6 +17,12 @@ export function scoreError(raw: string, max: number): string | undefined {
   if (!Number.isFinite(value) || value < 0 || value > max)
     return `Score must be between 0 and ${max}.`;
 }
+export const REVIEW_COMMENT_MAX_LENGTH = 2000;
+
+export function commentError(value: string | null | undefined): string | undefined {
+  if (!value?.trim()) return "A comment is required for this criterion.";
+  if (value.length > REVIEW_COMMENT_MAX_LENGTH) return `Comment must not exceed ${REVIEW_COMMENT_MAX_LENGTH} characters.`;
+}
 export function criterionDraft(
   draft: ReviewDraft,
   answerId: string,
@@ -43,7 +49,7 @@ export function answerProgress(
   for (const criterion of answer.rubric.criteria) {
     const value = criterionDraft(draft, answer.id, criterion.id, results);
     if (!scoreError(value.score, criterion.maxScore)) {
-      completed++;
+      if (!commentError(value.comment)) completed++;
       cents += Math.round(Number(value.score.replace(",", ".")) * 100);
     }
   }
@@ -96,7 +102,7 @@ export function buildScoreBatch(
     )
   )
     throw new Error(
-      "Score every criterion for every question before submitting.",
+      "Score and comment on every criterion for every question before submitting.",
     );
   return {
     answers: assignment.answers.map((answer) => ({
@@ -110,9 +116,34 @@ export function buildScoreBatch(
         return {
           criterionId: criterion.id,
           score: Number(value.score.replace(",", ".")),
-          comment: value.comment.trim() || null,
+          comment: value.comment.trim(),
         };
       }),
     })),
   };
+}
+
+/** Criterion maxima already allocate rubric weights; do not multiply awarded points again. */
+export function rubricWeightedAverage(
+  assignment: AssignedReviewPreview,
+  draft: ReviewDraft,
+  results: ReviewAnswerResult[],
+): number | undefined {
+  if (rubricError(assignment)) return undefined;
+  const progress = assignment.answers.map(answer => answerProgress(answer, draft, results));
+  if (progress.some(item => !item.complete)) return undefined;
+  const weights = assignment.answers.map(answer => answer.scoringWeight);
+  const weighted = weights.some(weight => weight != null);
+  if (weighted && weights.some(weight => weight == null || !Number.isFinite(weight.points) || weight.points <= 0
+    || !Number.isFinite(weight.multiplier) || weight.multiplier < 0)) return undefined;
+  let awarded = 0;
+  let maximum = 0;
+  assignment.answers.forEach((answer, index) => {
+    const rubricMax = answer.rubric.criteria.reduce((sum, criterion) => sum + criterion.maxScore, 0);
+    const weight = weights[index];
+    const share = weighted && weight ? weight.points * weight.multiplier : rubricMax;
+    awarded += progress[index].totalScore / rubricMax * share;
+    maximum += share;
+  });
+  return maximum > 0 ? Math.round(awarded / maximum * 1000) / 100 : undefined;
 }

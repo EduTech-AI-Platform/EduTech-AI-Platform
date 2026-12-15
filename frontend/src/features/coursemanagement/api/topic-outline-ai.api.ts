@@ -13,7 +13,7 @@ export const topicOutlineAiApi = {
     signal?: AbortSignal,
   ): Promise<TopicOutlinePreviewResponse> => {
     const response = await axiosInstance.post<TopicOutlinePreviewResponse>(
-      `/topics/${topicId}/outline/preview`,
+      `/v1/topics/${topicId}/outline/preview`,
       request,
       {
         signal,
@@ -28,7 +28,7 @@ export const topicOutlineAiApi = {
     request: TopicOutlineApplyRequest,
   ): Promise<TopicOutlineApplyResponse> => {
     const response = await axiosInstance.post<TopicOutlineApplyResponse>(
-      `/topics/${topicId}/outline/apply`,
+      `/v1/topics/${topicId}/outline/apply`,
       request,
     );
     return response.data;

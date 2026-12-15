@@ -8,6 +8,7 @@ export function filterAccessibleMenuGroups(
   groups: AccessMenuGroupDTO[],
   permissionCodes: string[],
   registeredPaths?: ReadonlySet<string>,
+  canAccessPermission?: (permissionCode: string) => boolean,
 ): AccessMenuGroupDTO[] {
   const permissions = new Set(permissionCodes.map((code) => code.trim().toUpperCase()));
 
@@ -17,7 +18,10 @@ export function filterAccessibleMenuGroups(
       modules: group.modules.filter((module) => {
         if (registeredPaths && !registeredPaths.has(module.url)) return false;
         const requiredCode = module.requiredPermissionCode?.trim().toUpperCase();
-        return !requiredCode || permissions.has(requiredCode);
+        if (!requiredCode) return true;
+        return canAccessPermission
+          ? canAccessPermission(requiredCode)
+          : permissions.has(requiredCode);
       }),
     }))
     .filter((group) => group.modules.length > 0);

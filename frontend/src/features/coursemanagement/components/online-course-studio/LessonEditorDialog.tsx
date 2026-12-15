@@ -1,4 +1,4 @@
-import { AiLessonMediaStudio } from "@/features/coursemanagement/components/online-course-studio/AiLessonMediaStudio";
+import { Link } from "react-router-dom";
 import type {
   LessonType,
   LessonUpsertInput,
@@ -60,9 +60,9 @@ function LessonEditorForm({
   );
   const [summary, setSummary] = useState(lesson?.summary ?? "");
   const [videoUrl, setVideoUrl] = useState(lesson?.videoUrl ?? "");
-  const [voiceId, setVoiceId] = useState(lesson?.voiceId);
-  const [mediaVersion, setMediaVersion] = useState(lesson?.mediaVersion);
-  const [transcript, setTranscript] = useState<OnlineTranscriptCue[]>(
+  const [voiceId] = useState(lesson?.voiceId);
+  const [mediaVersion] = useState(lesson?.mediaVersion);
+  const [transcript] = useState<OnlineTranscriptCue[]>(
     lesson?.transcript ?? [],
   );
   const [slides, setSlides] = useState<OnlineSlideItem[]>(lesson?.slides ?? []);
@@ -91,7 +91,7 @@ function LessonEditorForm({
       : [DEFAULT_QUESTION()],
   );
 
-  const syntheticLessonId = lesson?.id ?? `draft-lesson-${courseId}`;
+
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -203,32 +203,23 @@ function LessonEditorForm({
       {type === "VIDEO" || type === "SLIDE" ? (
         <Tabs defaultValue="ai-studio" className="w-full">
           <TabsList>
-            <TabsTrigger value="ai-studio">AI Slide & Video Studio</TabsTrigger>
+            <TabsTrigger value="ai-studio">AI Media</TabsTrigger>
             <TabsTrigger value="manual-media">Manual Media Settings</TabsTrigger>
           </TabsList>
 
           <TabsContent value="ai-studio" className="mt-3">
-            <AiLessonMediaStudio
-              key={syntheticLessonId}
-              courseId={courseId}
-              lessonId={syntheticLessonId}
-              initialTopic={title}
-              initialSlides={slides}
-              initialVoiceId={voiceId}
-              onApplyToLesson={({
-                slides: nextSlides,
-                transcript: nextTranscript,
-                estimatedMinutes,
-                voiceId: nextVoiceId,
-                mediaVersion: nextVersion,
-              }) => {
-                setSlides(nextSlides);
-                setTranscript(nextTranscript);
-                setDurationMinutes(String(estimatedMinutes));
-                setVoiceId(nextVoiceId);
-                setMediaVersion(nextVersion);
-              }}
-            />
+            {lesson ? (
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline">
+                  <Link target="_blank" rel="noopener" to={{pathname: "/ai-slide-studio",
+                    search: new URLSearchParams({courseId, lessonId: lesson.id}).toString()}}>Open Slide Studio</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link target="_blank" rel="noopener" to={{pathname: "/ai-video-studio",
+                    search: new URLSearchParams({courseId, lessonId: lesson.id}).toString()}}>Open Video Studio</Link>
+                </Button>
+              </div>
+            ) : <p className="text-sm text-slate-600">Save this lesson before generating media.</p>}
           </TabsContent>
 
           <TabsContent value="manual-media" className="mt-3 space-y-4">

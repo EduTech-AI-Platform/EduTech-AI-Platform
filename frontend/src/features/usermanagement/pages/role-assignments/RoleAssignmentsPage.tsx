@@ -65,9 +65,9 @@ export default function RoleAssignmentsPage() {
 
   const serverRows = useMemo(() => (assignmentsQuery.data ?? []).map((assignment) => ({
       roleId: assignment.roleId,
-      scopeType: assignment.scopeType,
-      departmentId: assignment.departmentId ?? null,
-    })), [assignmentsQuery.data]);
+      scopeType: canGrantGlobally ? assignment.scopeType : "GLOBAL" as const,
+      departmentId: canGrantGlobally ? assignment.departmentId ?? null : null,
+    })), [assignmentsQuery.data, canGrantGlobally]);
   const rows = draftRowsByUser[activeUserId] ?? serverRows;
 
   const updateRows = (update: (current: RoleAssignmentRequest[]) => RoleAssignmentRequest[]) => {
@@ -102,8 +102,8 @@ export default function RoleAssignmentsPage() {
       ...current,
       {
         roleId: roles[0].id,
-        scopeType: canGrantGlobally ? "GLOBAL" : "DEPARTMENT",
-        departmentId: canGrantGlobally ? null : departments[0]?.id ?? null,
+        scopeType: "GLOBAL",
+        departmentId: null,
       },
     ]);
   };
@@ -167,24 +167,33 @@ export default function RoleAssignmentsPage() {
                         {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
                       </select><FieldError id={`role-${index}-error`} errors={validation.errors[`role-${index}`]} />
                     </label>
-                    <label className="space-y-1 text-xs text-muted-foreground">
-                      Scope
-                      <select aria-describedby={validation.errors[`scope-${index}`] ? `scope-${index}-error` : undefined}
-                        name={`scope-${index}`} aria-invalid={!!validation.errors[`scope-${index}`]} aria-label={`Scope ${index + 1}`}
-                        value={row.scopeType}
-                        onChange={(event) => {
-                          const scopeType = event.target.value as RoleAssignmentRequest["scopeType"];
-                          updateAssignment(index, {
-                            scopeType,
-                            departmentId: scopeType === "GLOBAL" ? null : departments[0]?.id ?? null,
-                          });
-                        }}
-                        className="aria-invalid:border-destructive h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
-                      >
-                        {canGrantGlobally ? <option value="GLOBAL">Global</option> : null}
-                        <option value="DEPARTMENT">Department</option>
-                      </select><FieldError id={`scope-${index}-error`} errors={validation.errors[`scope-${index}`]} />
-                    </label>
+                    {canGrantGlobally ? (
+                      <label className="space-y-1 text-xs text-muted-foreground">
+                        Scope
+                        <select aria-describedby={validation.errors[`scope-${index}`] ? `scope-${index}-error` : undefined}
+                          name={`scope-${index}`} aria-invalid={!!validation.errors[`scope-${index}`]} aria-label={`Scope ${index + 1}`}
+                          value={row.scopeType}
+                          onChange={(event) => {
+                            const scopeType = event.target.value as RoleAssignmentRequest["scopeType"];
+                            updateAssignment(index, {
+                              scopeType,
+                              departmentId: scopeType === "GLOBAL" ? null : departments[0]?.id ?? null,
+                            });
+                          }}
+                          className="aria-invalid:border-destructive h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                        >
+                          <option value="GLOBAL">Global</option>
+                          <option value="DEPARTMENT">Department</option>
+                        </select><FieldError id={`scope-${index}-error`} errors={validation.errors[`scope-${index}`]} />
+                      </label>
+                    ) : (
+                      <div className="md:col-span-2 rounded-md bg-muted/50 px-3 py-2 text-sm">
+                        <div className="font-medium text-foreground">Standard role — Global</div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Trainee and Instructor portal access requires a global role assignment.
+                        </p>
+                      </div>
+                    )}
                     {row.scopeType === "DEPARTMENT" ? (
                       <label className="space-y-1 text-xs text-muted-foreground">
                         Department
@@ -201,7 +210,7 @@ export default function RoleAssignmentsPage() {
                           ))}
                         </select><FieldError id={`department-${index}-error`} errors={validation.errors[`department-${index}`]} />
                       </label>
-                    ) : <div className="flex items-end text-sm text-muted-foreground">All departments</div>}
+                    ) : canGrantGlobally ? <div className="flex items-end text-sm text-muted-foreground">All departments</div> : null}
                     <Button
                       type="button"
                       variant="outline"

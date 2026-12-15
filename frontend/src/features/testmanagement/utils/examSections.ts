@@ -4,6 +4,10 @@ import {
   type PickedAnswers,
 } from "@/features/testmanagement/utils/attempt.utils";
 import {
+  isCodeAnswered,
+  isCodeQuestion,
+} from "@/features/testmanagement/utils/attemptCode";
+import {
   hasText,
   isTextQuestion,
   wordCount,
@@ -22,10 +26,12 @@ export interface EssayShortfall {
   minWords: number;
 }
 
+export const CODING_SECTION_TYPE = "CODING";
+
 const SECTION_LABEL: Record<string, string> = {
   QUIZ: "Quiz",
   ESSAY: "Essay",
-  CODING: "Coding",
+  [CODING_SECTION_TYPE]: "Coding",
 };
 
 export function groupIntoSections(
@@ -48,8 +54,22 @@ export function groupIntoSections(
   return sections;
 }
 
+export function countAnswered(
+  questions: AttemptQuestionDTO[],
+  picked: PickedAnswers,
+  texts: TextAnswers,
+): number {
+  return questions.filter(
+    (question) => isAnswerable(question) && isAnswered(question, picked, texts),
+  ).length;
+}
+
 export function isAnswerable(question: AttemptQuestionDTO): boolean {
-  return isChoiceQuestion(question) || isTextQuestion(question);
+  return (
+    isChoiceQuestion(question) ||
+    isTextQuestion(question) ||
+    isCodeQuestion(question)
+  );
 }
 
 export function isAnswered(
@@ -57,6 +77,9 @@ export function isAnswered(
   picked: PickedAnswers,
   texts: TextAnswers,
 ): boolean {
+  if (isCodeQuestion(question)) {
+    return isCodeAnswered(question, texts[question.id]);
+  }
   return isTextQuestion(question)
     ? hasText(texts[question.id])
     : (picked[question.id] ?? []).length > 0;

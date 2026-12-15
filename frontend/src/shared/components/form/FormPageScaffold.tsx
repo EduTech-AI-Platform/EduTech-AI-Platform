@@ -8,10 +8,11 @@ interface FormPageScaffoldProps extends Omit<ComponentProps<typeof PageScaffold>
   onSubmit: FormEventHandler<HTMLFormElement>;
   children: ReactNode;
   actions: ReactNode;
+  headerActions?: ReactNode;
 }
 
-export function FormPageScaffold({ formId, onSubmit, children, actions, className, ...page }: FormPageScaffoldProps) {
-  return <PageScaffold {...page} fill className={cn("app-form-page um-form", className)}>
+export function FormPageScaffold({ formId, onSubmit, children, actions, headerActions, className, ...page }: FormPageScaffoldProps) {
+  return <PageScaffold {...page} actions={headerActions} fill className={cn("app-form-page um-form", className)}>
     <FormFrame id={formId} onSubmit={onSubmit}>
       <FormBody>{children}</FormBody>
       <FormActions>{actions}</FormActions>

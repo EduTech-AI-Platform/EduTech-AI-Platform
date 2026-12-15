@@ -5,6 +5,8 @@ import {
   Search,
   UserRoundX,
 } from "lucide-react";
+import { reviewDisplayLabel } from "../../utils/review_display.utils";
+import { Button } from "@/shared/components/ui/button";
 import { Progress } from "@/shared/components/ui/progress";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/card";
@@ -24,17 +26,18 @@ import type {
 } from "@/features/testmanagement/types/peer_review";
 
 function Learner({ learner }: { learner: ReviewLearnerPreview }) {
+  const name = reviewDisplayLabel(learner.name, "Name unavailable");
   return (
     <div className="flex items-center gap-2.5">
       <span
         aria-hidden="true"
         className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 font-semibold text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200"
       >
-        {learner.name[0]}
+        {name[0]}
       </span>
       <div>
-        <p className="font-medium">{learner.name}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{learner.email}</p>
+        <p className="font-medium">{name}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{learner.email || "Email unavailable"}</p>
       </div>
     </div>
   );
@@ -72,7 +75,8 @@ export function AllocationNotice({
     </div>
   );
 }
-export function AssignmentResults({ assignments, excludedLearners, search = "", onSearchChange }: {
+export function AssignmentResults({ assignments, excludedLearners, search = "", onSearchChange, showCheckReview = false }: {
+  showCheckReview?: boolean;
   search?: string;
   onSearchChange?: (value: string) => void;
   assignments: ReviewAllocationPreview[];
@@ -86,26 +90,38 @@ export function AssignmentResults({ assignments, excludedLearners, search = "", 
     <CardContent className="space-y-4">
       {!assignments.length ? <div className="rounded-lg border border-dashed px-6 py-10 text-center"><p className="font-medium">No matching assignments</p><p className="mt-2 text-sm text-muted-foreground">Check the search term or create a review request for the selected type.</p></div> : <Table className="min-w-[1100px] text-sm">
         <TableHeader className="bg-[#eff4ff] dark:bg-blue-950/30"><TableRow className="hover:bg-transparent">
-          {["Assignment ID", "Reviewer", "Author", "Questions to review", "Rubric / Version", "Deadline", "Progress", "Status"].map(title => <TableHead key={title} className="h-16 text-xs uppercase tracking-wide">{title}</TableHead>)}
+          {["Reviewer", "Author", "Questions to review", "Rubric / Version", "Deadline", "Progress", "Status", ...(showCheckReview ? ["Actions"] : [])].map(title => <TableHead key={title} className="h-16 text-xs uppercase tracking-wide">{title}</TableHead>)}
         </TableRow></TableHeader>
-        <TableBody>{assignments.map((item, index) => {
+        <TableBody>{assignments.map(item => {
           const cancelled = item.status === "CANCELLED";
           const completed = item.status === "SUBMITTED";
           const percent = item.answerCount ? Math.round(item.reviewedAnswers / item.answerCount * 100) : 0;
           return <TableRow key={item.assignmentId} className={cancelled ? "bg-red-50/50 dark:bg-red-950/10" : ""}>
-            <TableCell title={item.assignmentId} className="py-6 font-mono text-xs font-semibold text-[#00288e] dark:text-blue-200">REV-{String(index + 1).padStart(3, "0")}</TableCell>
             <TableCell><Learner learner={item.reviewer} /></TableCell>
             <TableCell><Learner learner={item.author} /></TableCell>
             <TableCell><p className="text-xs">{item.answerCount} answers</p><p className="mt-1 text-xs text-muted-foreground">Essay / Coding</p></TableCell>
-            <TableCell className="max-w-40"><p className="text-xs leading-5">{item.rubricName}</p><p className="mt-1 font-mono text-xs text-muted-foreground">Version {item.versionNumber}</p></TableCell>
+            <TableCell className="max-w-40"><p className="text-xs leading-5">{reviewDisplayLabel(item.rubricName, "Assessment rubric")}</p><p className="mt-1 font-mono text-xs text-muted-foreground">Version {item.versionNumber}</p></TableCell>
             <TableCell className="whitespace-nowrap text-xs tabular-nums">{item.dueAt ? formatAssessmentDate(item.dueAt) : "No deadline"}</TableCell>
-            <TableCell><div className="flex items-center gap-2"><Progress className="h-1.5 w-16" aria-label={`Progress ${item.assignmentId}`} value={percent} /><span className="text-xs tabular-nums">{item.reviewedAnswers}/{item.answerCount}</span></div></TableCell>
+            <TableCell><div className="flex items-center gap-2"><Progress className="h-1.5 w-16" aria-label="Review progress" value={percent} /><span className="text-xs tabular-nums">{item.reviewedAnswers}/{item.answerCount}</span></div></TableCell>
             <TableCell><Badge className={cancelled ? "bg-red-100 text-red-800" : completed ? "bg-emerald-100 text-emerald-800" : item.status === "OVERDUE" ? "bg-amber-100 text-amber-900" : "bg-blue-100 text-blue-900"}>{cancelled ? "Cancelled" : completed ? "Completed" : item.status === "OVERDUE" ? "Overdue" : item.reviewedAnswers > 0 ? "Reviewing" : "Not reviewed"}</Badge>{cancelled && <p className="mt-2 text-xs italic text-muted-foreground">Saved results retained</p>}</TableCell>
-
+            {showCheckReview && <TableCell className="whitespace-nowrap">
+              {item.type === "INSTRUCTOR" ? (
+                !cancelled ? (
+                  <Button asChild variant={completed ? "outline" : "default"} size="sm" className={completed ? undefined : "bg-[#1e40af] text-white hover:bg-blue-900"}>
+                    <a href={`/peer-reviews/instructor/${encodeURIComponent(item.assignmentId)}?${new URLSearchParams({ returnTo: `/peer-reviews/assignments?${new URLSearchParams({ assessmentId: item.assessmentId, type: item.type, round: String(item.roundNumber ?? 1) })}` })}`}>
+                      {completed ? "Check review" : "Grade submission"}
+                    </a>
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" disabled title="This review request is cancelled">Grade submission</Button>
+                )
+              ) : completed && !cancelled ? <Button asChild variant="outline" size="sm"><a href={`/peer-reviews/instructor/${encodeURIComponent(item.assignmentId)}?${new URLSearchParams({ returnTo: `/peer-reviews/assignments?${new URLSearchParams({ assessmentId: item.assessmentId, type: item.type, round: String(item.roundNumber ?? 1) })}` })}`}>Check review</a></Button>
+                : <Button variant="outline" size="sm" disabled title={cancelled ? "This review request is cancelled" : "Available after the student submits their review"}>Check review</Button>}
+            </TableCell>}
           </TableRow>;
         })}</TableBody>
       </Table>}
-      <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><LockKeyhole className="mt-0.5 size-4 shrink-0" />Authorized managers can view identities for administration. Rubric snapshots and submitted results are retained.</p>
+      <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><LockKeyhole className="mt-0.5 size-4 shrink-0" />Student labels are used when names are unavailable. Rubric snapshots and submitted results are retained.</p>
       {excludedLearners.length > 0 && <p className="rounded-lg bg-[#eff4ff] p-3 text-xs text-muted-foreground dark:bg-blue-950/30"><UserRoundX className="mr-2 inline size-4" />Excluded from allocation: {excludedLearners.map(item => item.name).join(", ")} — no eligible submission.</p>}
     </CardContent>
   </Card>;

@@ -23,9 +23,18 @@ export const userImportApi = {
     const response = await axiosInstance.get<UserImportBatch[]>("/users/import/batches");
     return response.data;
   },
+  getOptions: async () => {
+    const response = await axiosInstance.get<{
+      global: boolean;
+      departments: { id: number; code: string; name: string }[];
+      maxRows?: number;
+      maxFileBytes?: number;
+    }>("/users/import/options");
+    return response.data;
+  },
+
   downloadTemplate: async (): Promise<Blob> => {
-    const response = await axiosInstance.get("/import/template", {
-      params: { entity: "user" },
+    const response = await axiosInstance.get("/users/import/template", {
       responseType: "blob",
     });
     return response.data;

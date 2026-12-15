@@ -1,9 +1,11 @@
+import { attemptGradingApi } from "@/features/testmanagement/api/attemptGrading.api";
 import { inviteLinkApi } from "@/features/testmanagement/api/inviteLink.api";
 import type {
   CandidateMemberDTO,
   ScoreStatus,
 } from "@/features/testmanagement/types/candidateGroup";
 import { getAssessmentErrorMessage } from "@/features/testmanagement/utils/assessment.utils";
+import { releaseAllMessage } from "@/features/testmanagement/utils/attemptGrading.utils";
 import {
   ATTEMPT_LABEL,
   attemptState,
@@ -21,6 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
+import { ScoreText } from "@/features/testmanagement/components/ScoreText";
 import {
   Table,
   TableBody,
@@ -29,10 +32,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/components/ui/table";
+import { usePermissions } from "@/shared/hooks/usePermissions";
 import { cn } from "@/shared/lib/utils";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCw, Users } from "lucide-react";
 import { Link } from "react-router-dom";
+import { toast } from "sonner";
 
 const ATTEMPT_VARIANT = {
   NOT_STARTED: "outline",
@@ -66,18 +71,6 @@ function AttemptCell({ member }: { member: CandidateMemberDTO }) {
         </span>
       )}
     </div>
-  );
-}
-
-function ScoreCell({ member }: { member: CandidateMemberDTO }) {
-  const view = scoreView(member);
-  return (
-    <span
-      title={view.scoreTitle}
-      className={view.score === "—" ? "text-muted-foreground" : "font-medium"}
-    >
-      {view.score}
-    </span>
   );
 }
 
@@ -131,6 +124,7 @@ export function InviteLinkParticipantsCard({
   linkId: string;
 }) {
   const queryClient = useQueryClient();
+  const { hasPermission } = usePermissions();
   const participantsQuery = useQuery({
     queryKey: ["invite-links", assessmentId, linkId, "participants"],
     queryFn: () => inviteLinkApi.participants(assessmentId, linkId),
@@ -143,6 +137,17 @@ export function InviteLinkParticipantsCard({
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["invite-links", assessmentId] });
+
+  const releaseAll = useMutation({
+    mutationFn: () => attemptGradingApi.releaseAll(assessmentId),
+    onSuccess: async (result) => {
+      await refresh();
+      toast.success(releaseAllMessage(result));
+    },
+    onError: (error) =>
+      toast.error(getAssessmentErrorMessage(error, "Could not release the results.")),
+  });
+  const canRelease = hasPermission("ASSESSMENT_UPDATE") && people.some((member) => member.scoreStatus === "DRAFT" || member.scoreStatus === "REVIEWED");
 
   return (
     <Card>
@@ -157,20 +162,31 @@ export function InviteLinkParticipantsCard({
               : "People who open this link, with their attempt and result."}
           </CardDescription>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={participantsQuery.isFetching}
-          onClick={() => void refresh()}
-        >
-          <RotateCw
-            className={cn(
-              "h-4 w-4",
-              participantsQuery.isFetching && "animate-spin",
-            )}
-          />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {canRelease && (
+            <Button
+              size="sm"
+              disabled={releaseAll.isPending}
+              onClick={() => releaseAll.mutate()}
+            >
+              Release all reviewed
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={participantsQuery.isFetching}
+            onClick={() => void refresh()}
+          >
+            <RotateCw
+              className={cn(
+                "h-4 w-4",
+                participantsQuery.isFetching && "animate-spin",
+              )}
+            />
+            Refresh
+          </Button>
+        </div>
       </CardHeader>
 
       <CardContent className="p-0">
@@ -234,7 +250,7 @@ export function InviteLinkParticipantsCard({
                     <AttemptCell member={member} />
                   </TableCell>
                   <TableCell>
-                    <ScoreCell member={member} />
+                    <ScoreText member={member} />
                   </TableCell>
                   <TableCell>
                     <GradingCell member={member} />

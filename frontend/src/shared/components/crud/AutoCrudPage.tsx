@@ -64,7 +64,7 @@ export const AutoCrudPage = ({ entity }: AutoCrudPageProps) => {
                 />
             </PermissionGate>
         );
-    }, [createPage, entity.createButtonTitle, entity.name, entity.path, navigate, location, table.permission?.keys?.create, table]);
+    }, [createPage, entity.createButtonTitle, entity.name, entity.path, navigate, location, table]);
 
     const combinedHeaderActions = useMemo(() => {
         return (
@@ -80,7 +80,7 @@ export const AutoCrudPage = ({ entity }: AutoCrudPageProps) => {
             return undefined;
         }
 
-        return (row: any) => {
+        return (row: Record<string, unknown>) => {
             const pathTemplate = normalizeEntityActionPath(entity.path, editPage.path);
             const path = resolveEntityActionPath(pathTemplate, row, entity.schema.idField);
 
@@ -100,7 +100,7 @@ export const AutoCrudPage = ({ entity }: AutoCrudPageProps) => {
             return undefined;
         }
 
-        return (row: any) => {
+        return (row: Record<string, unknown>) => {
             const pathTemplate = normalizeEntityActionPath(entity.path, detailPage.path);
             const path = resolveEntityActionPath(pathTemplate, row, entity.schema.idField);
 
@@ -115,10 +115,8 @@ export const AutoCrudPage = ({ entity }: AutoCrudPageProps) => {
         };
     }, [detailPage, entity.path, entity.schema.idField, navigate, location]);
 
-    const isAdminRole = normalizeRole(activeRole) === ADMIN_ROLE;
     const isStudentRole = normalizeRole(activeRole) === TRAINEE_ROLE || normalizeRole(activeRole) === STUDENT_ROLE;
     const isReadOnlyLikeRole =
-        !isAdminRole &&
         !!table.permission?.canRead &&
         !table.permission?.canCreate &&
         !table.permission?.canUpdate &&
@@ -127,9 +125,8 @@ export const AutoCrudPage = ({ entity }: AutoCrudPageProps) => {
         !table.permission?.canExport &&
         !entity.extraHeaderActions;
 
-    const browseMode = !isAdminRole && (isStudentRole || isReadOnlyLikeRole);
-
-    const usePageHeader = isAdminRole && Boolean(entity.page);
+    const browseMode = isStudentRole || isReadOnlyLikeRole;
+    const usePageHeader = normalizeRole(activeRole) === ADMIN_ROLE && Boolean(entity.page);
     const toolbarActions = entity.page?.actionsPlacement === "toolbar";
     const pageTable = (
             <ProTable
@@ -137,6 +134,7 @@ export const AutoCrudPage = ({ entity }: AutoCrudPageProps) => {
                 rowActionsLayout={entity.rowActionsLayout}
                 table={table}
                 mode={browseMode ? "browse" : "default"}
+                voiceSearch={entity.voiceSearch}
                 headerActions={browseMode ? undefined : toolbarActions ? createAction : usePageHeader ? <></> : combinedHeaderActions}
                 leadingActions={browseMode || !toolbarActions ? undefined : entity.extraHeaderActions}
                 toolbarLayout={toolbarActions ? "management" : "default"}
@@ -149,7 +147,7 @@ export const AutoCrudPage = ({ entity }: AutoCrudPageProps) => {
             />
     );
     if (usePageHeader && entity.page) {
-        return <PageScaffold pathName={{ [breadcrumbKey]: entity.name }} title={entity.page.title} description={entity.page.description}
+        return <PageScaffold fill className="pb-0 overflow-hidden" pathName={{ [breadcrumbKey]: entity.name }} title={entity.page.title} description={entity.page.description}
             primaryAction={browseMode || toolbarActions ? undefined : createAction} actions={browseMode || toolbarActions ? undefined : entity.extraHeaderActions}>
             {pageTable}
         </PageScaffold>;

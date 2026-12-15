@@ -16,15 +16,18 @@ export function useIdleDetector({
   const [isIdle, setIsIdle] = useState(false);
   const isIdleRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastActivityRef = useRef<number>(Date.now());
+  const lastActivityRef = useRef<number>(0);
 
   const onIdleRef = useRef(onIdle);
-  onIdleRef.current = onIdle;
-
   const onActiveRef = useRef(onActive);
-  onActiveRef.current = onActive;
 
   useEffect(() => {
+    onIdleRef.current = onIdle;
+    onActiveRef.current = onActive;
+  }, [onIdle, onActive]);
+
+  useEffect(() => {
+    lastActivityRef.current = Date.now();
     if (!enabled) {
       if (timerRef.current) {
         clearTimeout(timerRef.current);

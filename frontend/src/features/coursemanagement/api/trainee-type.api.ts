@@ -11,7 +11,7 @@ const baseTraineeTypeService = createBaseApiService<
   TraineeTypeSummaryDTO,
   TraineeTypeFilterDTO
 >({
-  path: "/trainee-types",
+  path: "/v1/trainee-types",
 });
 
 export const traineeTypeApi = {
@@ -19,7 +19,7 @@ export const traineeTypeApi = {
 
   getById: async (id: number | string): Promise<TraineeTypeDetailDTO> => {
     const response = await axiosInstance.get<TraineeTypeDetailDTO>(
-      `/trainee-types/${id}`,
+      `/v1/trainee-types/${id}`,
     );
     return response.data;
   },
@@ -28,7 +28,7 @@ export const traineeTypeApi = {
     payload: TraineeTypeRequestDTO,
   ): Promise<TraineeTypeDetailDTO> => {
     const response = await axiosInstance.post<TraineeTypeDetailDTO>(
-      "/trainee-types",
+      "/v1/trainee-types",
       payload,
     );
     return response.data;
@@ -39,7 +39,7 @@ export const traineeTypeApi = {
     payload: TraineeTypeRequestDTO,
   ): Promise<TraineeTypeDetailDTO> => {
     const response = await axiosInstance.put<TraineeTypeDetailDTO>(
-      `/trainee-types/${id}`,
+      `/v1/trainee-types/${id}`,
       payload,
     );
     return response.data;

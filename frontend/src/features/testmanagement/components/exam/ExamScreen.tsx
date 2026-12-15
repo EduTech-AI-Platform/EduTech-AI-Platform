@@ -1,8 +1,24 @@
 import { CheckCircle2, Clock3, Keyboard } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CodingWorkspace } from "@/features/testmanagement/components/exam/CodingWorkspace";
 import { ExamHeader } from "@/features/testmanagement/components/exam/ExamHeader";
 import { ExamQuestionCard } from "@/features/testmanagement/components/exam/ExamQuestionCard";
+import { ExamSectionBar } from "@/features/testmanagement/components/exam/ExamSectionBar";
 import { ExamSidebar } from "@/features/testmanagement/components/exam/ExamSidebar";
+import {
+  FaceFocusMonitor,
+  type FaceFocusViolationEvent,
+} from "@/features/testmanagement/components/exam/FaceFocusMonitor";
+import {
+  FaceVerificationMonitor,
+  type FaceMismatchViolationEvent,
+} from "@/features/testmanagement/components/exam/FaceVerification";
+import { ScreenExitWarning } from "@/features/testmanagement/components/exam/ScreenExitWarning";
+import type { ScreenExitEvent } from "@/features/testmanagement/components/exam/ScreenExitWarning";
+import {
+  CopyPasteViolationGuard,
+  type CopyPasteViolation,
+} from "@/features/testmanagement/components/exam/CopyPasteViolationGuard";
 import {
   SubmitNoticeText,
   SubmitReviewDialog,
@@ -15,7 +31,11 @@ import {
 } from "@/features/testmanagement/utils/attempt.utils";
 import type { DraftStatus } from "@/features/testmanagement/utils/attemptDraft";
 import type { TextAnswers } from "@/features/testmanagement/utils/attemptText";
+import type { FaceReferenceDTO } from "@/features/testmanagement/types/attempt";
+import type { FaceFocusAnomalyType } from "@/features/testmanagement/types/monitoring_config";
+import { cn } from "@/shared/lib/utils";
 import {
+  CODING_SECTION_TYPE,
   essayShortfalls,
   examProgress,
   groupIntoSections,
@@ -23,6 +43,7 @@ import {
 
 interface ExamScreenProps {
   title: string;
+  requireFullscreen?: boolean;
   candidateName?: string;
   questions: AttemptQuestionDTO[];
   picked: PickedAnswers;
@@ -32,12 +53,26 @@ interface ExamScreenProps {
   draftStatus: DraftStatus;
   submitting: boolean;
   locked: boolean;
+  monitoringPaused?: boolean;
+  onPauseNoticeDismissed: () => void;
   submitPaused: boolean;
   submitNotice: SubmitNotice | null;
   onPick: (question: AttemptQuestionDTO, optionId: string) => void;
   onText: (question: AttemptQuestionDTO, value: string) => void;
   onToggleFlag: (questionId: string) => void;
   onSubmit: () => void;
+  onScreenExit?: (
+    event: ScreenExitEvent,
+  ) => Promise<boolean | void>;
+  copyPasteProtectionEnabled?: boolean;
+  onCopyPasteViolation?: (event: CopyPasteViolation) => Promise<void>;
+  faceFocusAnomalies?: FaceFocusAnomalyType[];
+  onFaceFocusViolation?: (event: FaceFocusViolationEvent) => Promise<void>;
+  cameraStream?: MediaStream | null;
+  faceVerificationReference?: FaceReferenceDTO | null;
+  faceVerificationIntervalSeconds?: number;
+  faceMissingAnomalyEnabled?: boolean;
+  onFaceMismatch?: (event: FaceMismatchViolationEvent) => Promise<void>;
 }
 
 const TEXT_INPUT_TYPES = new Set(["radio", "checkbox"]);
@@ -50,6 +85,7 @@ function scrollBehavior(): ScrollBehavior {
 
 export function ExamScreen({
   title,
+  requireFullscreen = false,
   candidateName,
   questions,
   picked,
@@ -59,12 +95,24 @@ export function ExamScreen({
   draftStatus,
   submitting,
   locked,
+  monitoringPaused = false,
+  onPauseNoticeDismissed,
   submitPaused,
   submitNotice,
   onPick,
   onText,
   onToggleFlag,
   onSubmit,
+  onScreenExit,
+  copyPasteProtectionEnabled = false,
+  onCopyPasteViolation,
+  faceFocusAnomalies = [],
+  onFaceFocusViolation,
+  cameraStream = null,
+  faceVerificationReference = null,
+  faceVerificationIntervalSeconds = 5,
+  faceMissingAnomalyEnabled = false,
+  onFaceMismatch,
 }: ExamScreenProps) {
   const sections = useMemo(() => groupIntoSections(questions), [questions]);
   const ordered = useMemo(
@@ -77,12 +125,12 @@ export function ExamScreen({
   );
   const [reviewOpen, setReviewOpen] = useState(false);
   const questionElements = useRef(new Map<string, HTMLElement>());
-  const sectionElements = useRef(new Map<string, HTMLElement>());
 
   const progress = examProgress(ordered, picked, texts);
   const shortfalls = essayShortfalls(ordered, texts);
   const current = ordered[currentIndex];
   const timeUp = secondsLeft <= 0;
+  const codingActive = activeSection === CODING_SECTION_TYPE;
 
   const goToQuestion = useCallback(
     (index: number) => {
@@ -90,22 +138,24 @@ export function ExamScreen({
       if (!target) return;
       setActiveSection(target.type);
       setCurrentIndex(index);
-      questionElements.current.get(target.id)?.scrollIntoView?.({
-        behavior: scrollBehavior(),
-        block: "start",
-      });
+      if (target.type === CODING_SECTION_TYPE) return;
+      window.setTimeout(() => {
+        questionElements.current.get(target.id)?.scrollIntoView?.({
+          behavior: scrollBehavior(),
+          block: "start",
+        });
+      }, 0);
     },
     [ordered],
   );
 
   const goToSection = (type: string) => {
     setActiveSection(type);
-    const first = ordered.findIndex((question) => question.type === type);
-    if (first >= 0) setCurrentIndex(first);
-    sectionElements.current.get(type)?.scrollIntoView?.({
-      behavior: scrollBehavior(),
-      block: "start",
-    });
+    if (current?.type !== type) {
+      const first = ordered.findIndex((question) => question.type === type);
+      if (first >= 0) setCurrentIndex(first);
+    }
+    window.scrollTo?.({ top: 0 });
   };
 
   useEffect(() => {
@@ -200,6 +250,31 @@ export function ExamScreen({
     }
   };
 
+  const monitoring =
+    faceFocusAnomalies.length > 0 || faceVerificationReference ? (
+      <div className="w-full">
+        <FaceFocusMonitor
+          enabledAnomalies={faceFocusAnomalies}
+          onAnomalyDetected={onFaceFocusViolation}
+          compact
+          cameraStream={cameraStream}
+          sharedCamera={
+            faceFocusAnomalies.length > 0 || Boolean(faceVerificationReference)
+          }
+          showPreview={Boolean(faceVerificationReference)}
+        />
+        {faceVerificationReference && onFaceMismatch && (
+          <FaceVerificationMonitor
+            stream={cameraStream}
+            reference={faceVerificationReference}
+            intervalSeconds={faceVerificationIntervalSeconds}
+            faceMissingAnomalyEnabled={faceMissingAnomalyEnabled}
+            onMismatch={onFaceMismatch}
+          />
+        )}
+      </div>
+    ) : null;
+
   const banner = submitNotice
     ? submitNotice
     : timeUp
@@ -207,7 +282,12 @@ export function ExamScreen({
       : null;
 
   return (
-    <main className="flex min-h-screen flex-col bg-[#F5F7FB] text-[#14243B]">
+    <main
+      className={cn(
+        "flex min-h-screen flex-col bg-[#F5F7FB] text-[#14243B]",
+        codingActive && "lg:h-screen lg:overflow-hidden",
+      )}
+    >
       <ExamHeader
         title={title}
         answered={progress.answered}
@@ -215,8 +295,22 @@ export function ExamScreen({
         percent={progress.percent}
         secondsLeft={secondsLeft}
         candidateName={candidateName}
+        wide={codingActive}
         onSubmit={() => setReviewOpen(true)}
-      />
+      >
+        <ExamSectionBar
+          sections={sections}
+          questions={ordered}
+          picked={picked}
+          texts={texts}
+          flagged={flagged}
+          currentIndex={currentIndex}
+          activeSection={activeSection}
+          wide={codingActive}
+          onSection={goToSection}
+          onGoTo={goToQuestion}
+        />
+      </ExamHeader>
 
       {banner && !reviewOpen && (
         <div className="mx-auto w-full max-w-[1480px] px-5 pt-4 lg:px-7">
@@ -230,21 +324,32 @@ export function ExamScreen({
         </div>
       )}
 
-      <div className="mx-auto grid w-full max-w-[1480px] flex-1 grid-cols-1 items-start gap-4 px-5 py-5 lg:grid-cols-[minmax(0,1fr)_350px] lg:px-7 lg:py-6">
-        <section className="min-w-0">
-          <div className="space-y-8">
+      <div
+        className={cn(
+          "mx-auto grid w-full flex-1 grid-cols-1 gap-4 px-5 py-5 lg:px-7",
+          codingActive
+            ? "lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:py-4"
+            : "max-w-[1480px] items-start lg:grid-cols-[minmax(0,1fr)_350px] lg:py-6",
+        )}
+      >
+        <section className={cn("min-w-0", codingActive && "lg:min-h-0")}>
+          <div className={cn(codingActive && "lg:h-full")}>
             {sections.map((section) => (
               <section
                 key={section.type}
-                ref={(element) => {
-                  if (element)
-                    sectionElements.current.set(section.type, element);
-                  else sectionElements.current.delete(section.type);
-                }}
-                className="scroll-mt-24 space-y-4"
+                className={cn(
+                  "scroll-mt-24 space-y-4",
+                  section.type !== activeSection && "hidden",
+                  section.type === CODING_SECTION_TYPE && "lg:h-full",
+                )}
                 aria-labelledby={"section-" + section.type}
               >
-                <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#DDE5EE] pb-3">
+                <div
+                  className={cn(
+                    "flex flex-wrap items-end justify-between gap-2 border-b border-[#DDE5EE] pb-3",
+                    section.type === CODING_SECTION_TYPE && "hidden",
+                  )}
+                >
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#71808C]">
                       Assessment section
@@ -264,6 +369,7 @@ export function ExamScreen({
                   const index = ordered.findIndex(
                     (item) => item.id === question.id,
                   );
+                  const isCoding = question.type === CODING_SECTION_TYPE;
                   return (
                     <div
                       key={question.id}
@@ -272,21 +378,38 @@ export function ExamScreen({
                           questionElements.current.set(question.id, element);
                         else questionElements.current.delete(question.id);
                       }}
-                      className="scroll-mt-24"
+                      className={cn(
+                        "scroll-mt-24",
+                        isCoding && "lg:h-full",
+                        isCoding && index !== currentIndex && "hidden",
+                      )}
                     >
-                      <ExamQuestionCard
-                        number={index + 1}
-                        total={ordered.length}
-                        question={question}
-                        picked={picked[question.id] ?? []}
-                        text={texts[question.id] ?? ""}
-                        flagged={flagged.has(question.id)}
-                        current={index === currentIndex}
-                        locked={locked}
-                        onPick={(optionId) => onPick(question, optionId)}
-                        onTextChange={(value) => onText(question, value)}
-                        onToggleFlag={() => onToggleFlag(question.id)}
-                      />
+                      {isCoding ? (
+                        <CodingWorkspace
+                          number={index + 1}
+                          total={ordered.length}
+                          question={question}
+                          code={texts[question.id] ?? ""}
+                          flagged={flagged.has(question.id)}
+                          locked={locked}
+                          onChange={(value) => onText(question, value)}
+                          onToggleFlag={() => onToggleFlag(question.id)}
+                        />
+                      ) : (
+                        <ExamQuestionCard
+                          number={index + 1}
+                          total={ordered.length}
+                          question={question}
+                          picked={picked[question.id] ?? []}
+                          text={texts[question.id] ?? ""}
+                          flagged={flagged.has(question.id)}
+                          current={index === currentIndex}
+                          locked={locked}
+                          onPick={(optionId) => onPick(question, optionId)}
+                          onTextChange={(value) => onText(question, value)}
+                          onToggleFlag={() => onToggleFlag(question.id)}
+                        />
+                      )}
                     </div>
                   );
                 })}
@@ -295,29 +418,32 @@ export function ExamScreen({
           </div>
         </section>
 
-        <ExamSidebar
-          sections={sections}
-          questions={ordered}
-          picked={picked}
-          texts={texts}
-          flagged={flagged}
-          currentIndex={currentIndex}
-          activeSection={activeSection}
-          answered={progress.answered}
-          total={progress.total}
-          percent={progress.percent}
-          draftStatus={draftStatus}
-          onGoTo={goToQuestion}
-          onSection={goToSection}
-          onReview={() => setReviewOpen(true)}
-        />
+        {!codingActive && (
+          <ExamSidebar
+            questions={ordered}
+            picked={picked}
+            texts={texts}
+            flagged={flagged}
+            currentIndex={currentIndex}
+            answered={progress.answered}
+            total={progress.total}
+            percent={progress.percent}
+            draftStatus={draftStatus}
+            onGoTo={goToQuestion}
+            onReview={() => setReviewOpen(true)}
+          />
+        )}
       </div>
+
+      {monitoring && (
+        <div className="fixed right-4 bottom-4 z-30 w-56">{monitoring}</div>
+      )}
 
       <footer className="mt-auto border-t border-[#E2E8F0] bg-white px-5 py-2.5 text-[10px] text-[#68798E]">
         <div className="mx-auto flex w-full max-w-[1480px] flex-wrap items-center justify-between gap-3 px-2 lg:px-5">
           <span className="inline-flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-[#0E817B]" /> Status: In
-            progress
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#0E817B]" /> Status:{" "}
+            {monitoringPaused ? "Paused" : "In progress"}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Keyboard className="h-3.5 w-3.5" />
@@ -349,6 +475,20 @@ export function ExamScreen({
         onGoToUnanswered={goToFirstUnanswered}
         onSubmit={onSubmit}
       />
+
+      <ScreenExitWarning
+        requireFullscreen={requireFullscreen}
+        pauseNoticeVisible={monitoringPaused}
+        onPauseNoticeDismissed={onPauseNoticeDismissed}
+        onScreenExit={onScreenExit}
+      />
+
+      {onCopyPasteViolation && (
+        <CopyPasteViolationGuard
+          enabled={copyPasteProtectionEnabled}
+          onViolation={onCopyPasteViolation}
+        />
+      )}
     </main>
   );
 }

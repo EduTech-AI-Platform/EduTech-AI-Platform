@@ -171,6 +171,8 @@ export function FormModal({
   );
 
   useEffect(() => {
+    if (!open) return;
+
     if (initial) {
       const next: Record<string, any> = {};
 
@@ -191,7 +193,8 @@ export function FormModal({
     } else {
       const defaults: Record<string, any> = {};
       editableFields.forEach((f) => {
-        if (f.type === "boolean") defaults[f.name] = false;
+        if (f.defaultValue !== undefined) defaults[f.name] = f.defaultValue;
+        else if (f.type === "boolean") defaults[f.name] = false;
         else if (f.type === "relation" && f.relation?.multiple)
           defaults[f.name] = [];
         else if (f.type === "number") defaults[f.name] = "";
@@ -199,10 +202,16 @@ export function FormModal({
       });
       setForm(defaults);
     }
-  }, [initial, schema]);
+  }, [open, initial, schema]);
 
   const updateField = (name: string, value: any) => {
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [name]: value };
+      editableFields.forEach((field) => {
+        if (field.optionsDependsOn === name && field.name !== name) next[field.name] = "";
+      });
+      return next;
+    });
     setEdited((prev) => new Set([...prev, name]));
     if (clientErrors[name]) {
       setClientErrors((prev) => {
@@ -252,6 +261,7 @@ export function FormModal({
       }
       fieldErrors={hideFieldErrorText ? undefined : visibleErrors[field.name]}
       relationOptions={relationOptions}
+      formValues={form}
       currentEntityId={initial?.id}
       onChange={updateField}
     />

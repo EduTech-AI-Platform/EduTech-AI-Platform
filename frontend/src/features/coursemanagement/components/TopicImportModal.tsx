@@ -90,7 +90,7 @@ export function TopicImportModal({
     const validExtensions = [".xlsx", ".xls"];
     const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
     if (!validExtensions.includes(ext)) {
-      toast.error("Định dạng file không hợp lệ. Vui lòng chọn file Excel (.xlsx).");
+      toast.error("Invalid file format. Please select an Excel file (.xlsx).");
       return;
     }
     setSelectedFile(file);
@@ -99,7 +99,7 @@ export function TopicImportModal({
 
   const handleUpload = async () => {
     if (!selectedFile) {
-      toast.error("Vui lòng chọn file Excel để import.");
+      toast.error("Please select an Excel file to import.");
       return;
     }
 
@@ -108,11 +108,11 @@ export function TopicImportModal({
       const result = await topicApi.importSyllabus(selectedFile, overwrite);
       setImportResult(result);
       toast.success(
-        `Import thành công giáo trình môn ${result.code} (v${result.version})!`
+        `Syllabus ${result.code} (v${result.version}) imported successfully!`
       );
       onImportSuccess?.(result);
     } catch (error: any) {
-      const msg = error?.response?.data?.message || "Import thất bại. Vui lòng kiểm tra lại cấu trúc file Excel.";
+      const msg = error?.response?.data?.message || "Import failed. Please check the Excel file structure.";
       toast.error(msg);
     } finally {
       setIsLoading(false);
@@ -136,7 +136,7 @@ export function TopicImportModal({
             Import Topic Syllabus (Excel)
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            Tải lên file Excel giáo trình chuẩn FAMS (gồm sheet Syllabus, Training Schedule, Version Management).
+            Upload a FAMS syllabus Excel file (with Syllabus, Training Schedule, and Version Management sheets).
           </DialogDescription>
         </DialogHeader>
 
@@ -146,7 +146,7 @@ export function TopicImportModal({
               <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <div className="font-semibold text-base">
-                  Import thành công môn học!
+                  Topic imported successfully!
                 </div>
                 <div className="text-sm text-emerald-700 dark:text-emerald-300 mt-0.5">
                   <span className="font-bold">{importResult.code}</span> - {importResult.name} (v{importResult.version})
@@ -159,29 +159,29 @@ export function TopicImportModal({
               <div className="p-3 bg-muted/60 rounded-lg border flex items-center gap-2.5">
                 <Layers className="h-4 w-4 text-indigo-600" />
                 <div>
-                  <div className="text-xs text-muted-foreground">Số chương</div>
-                  <div className="font-bold text-foreground">{importResult.chapterCount} chương</div>
+                  <div className="text-xs text-muted-foreground">Chapters</div>
+                  <div className="font-bold text-foreground">{importResult.chapterCount} chapters</div>
                 </div>
               </div>
               <div className="p-3 bg-muted/60 rounded-lg border flex items-center gap-2.5">
                 <Calendar className="h-4 w-4 text-violet-600" />
                 <div>
-                  <div className="text-xs text-muted-foreground">Số buổi học</div>
-                  <div className="font-bold text-foreground">{importResult.sessionCount} buổi</div>
+                  <div className="text-xs text-muted-foreground">Sessions</div>
+                  <div className="font-bold text-foreground">{importResult.sessionCount} sessions</div>
                 </div>
               </div>
               <div className="p-3 bg-muted/60 rounded-lg border flex items-center gap-2.5">
                 <BookOpen className="h-4 w-4 text-blue-600" />
                 <div>
-                  <div className="text-xs text-muted-foreground">Số hoạt động</div>
-                  <div className="font-bold text-foreground">{importResult.activityCount} hoạt động</div>
+                  <div className="text-xs text-muted-foreground">Activities</div>
+                  <div className="font-bold text-foreground">{importResult.activityCount} activities</div>
                 </div>
               </div>
               <div className="p-3 bg-muted/60 rounded-lg border flex items-center gap-2.5">
                 <ClipboardCheck className="h-4 w-4 text-emerald-600" />
                 <div>
-                  <div className="text-xs text-muted-foreground">Số bài đánh giá</div>
-                  <div className="font-bold text-foreground">{importResult.assessmentCount} mục</div>
+                  <div className="text-xs text-muted-foreground">Assessments</div>
+                  <div className="font-bold text-foreground">{importResult.assessmentCount} items</div>
                 </div>
               </div>
             </div>
@@ -189,7 +189,7 @@ export function TopicImportModal({
             {importResult.warnings && importResult.warnings.length > 0 && (
               <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 rounded-lg text-xs space-y-1">
                 <div className="font-semibold flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
-                  <AlertTriangle className="h-3.5 w-3.5" /> Lưu ý:
+                  <AlertTriangle className="h-3.5 w-3.5" /> Note:
                 </div>
                 {importResult.warnings.map((w, idx) => (
                   <div key={idx} className="text-amber-700 dark:text-amber-400 pl-5">
@@ -220,10 +220,10 @@ export function TopicImportModal({
               />
               <UploadCloud className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
               <p className="text-sm font-medium text-foreground">
-                Nhấp để chọn file hoặc kéo thả file Excel vào đây
+                Click to select an Excel file or drag and drop it here
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                Định dạng hỗ trợ: .XLSX, .XLS (file xuất từ Export Syllabus)
+                Supported formats: .XLSX, .XLS (exported syllabus files)
               </p>
             </div>
 
@@ -264,7 +264,7 @@ export function TopicImportModal({
                 htmlFor="overwrite-draft"
                 className="text-xs text-muted-foreground cursor-pointer font-normal leading-relaxed"
               >
-                Cho phép ghi đè nếu phiên bản môn học đã tồn tại ở trạng thái <span className="font-semibold text-foreground">Nháp (Draft)</span>.
+                Allow overwriting an existing topic version in <span className="font-semibold text-foreground">Draft</span>.
               </Label>
             </div>
           </div>
@@ -277,7 +277,7 @@ export function TopicImportModal({
             onClick={() => handleClose(false)}
             disabled={isLoading}
           >
-            {importResult ? "Đóng" : "Hủy"}
+            {importResult ? "Close" : "Cancel"}
           </Button>
 
           {importResult ? (
@@ -286,7 +286,7 @@ export function TopicImportModal({
               className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2 font-medium"
               onClick={handleViewDetail}
             >
-              <span>Xem chi tiết môn học</span>
+              <span>View topic details</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (
@@ -299,10 +299,10 @@ export function TopicImportModal({
               {isLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Đang import...
+                  Importing...
                 </>
               ) : (
-                "Import Giáo trình"
+                "Import syllabus"
               )}
             </Button>
           )}

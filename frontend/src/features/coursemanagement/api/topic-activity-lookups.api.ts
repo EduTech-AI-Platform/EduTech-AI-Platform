@@ -24,7 +24,7 @@ export const topicActivityQueryKeys = {
 const sessionLookupApi = createBaseApiService<
   TopicSessionTreeDTO,
   TopicSessionFilterDTO
->({ path: "/topic-session" });
+>({ path: "/v1/topic-session" });
 
 async function getAllPages<T>(
   loadPage: (pagination: Pagination) => Promise<PageResponse<T>>,
@@ -47,7 +47,7 @@ export function getActivityTopics(): Promise<TopicSummaryDTO[]> {
   // Call the real endpoint; Activity writes must never use Topic preview fallback.
   return getAllPages(async (pagination) => {
     const response = await axiosInstance.get<PageResponse<TopicSummaryDTO>>(
-      "/topics",
+      "/v1/topics",
       { params: pagination },
     );
     return response.data;
@@ -70,7 +70,7 @@ export async function getSessionById(
   id: number | string,
 ): Promise<TopicSessionDetailDTO> {
   const response = await axiosInstance.get<TopicSessionDetailDTO>(
-    `/topic-session/${id}`,
+    `/v1/topic-session/${id}`,
   );
   return response.data;
 }

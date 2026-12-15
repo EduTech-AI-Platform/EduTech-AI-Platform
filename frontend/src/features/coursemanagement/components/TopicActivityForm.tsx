@@ -51,7 +51,7 @@ export function TopicActivityForm({
   const trainingFormats = useQuery({ queryKey: topicActivityQueryKeys.trainingFormats, queryFn: getActiveTrainingFormats });
   const selectedTopic = useQuery({
     queryKey: ["topic-activity-topic", Number(topicId)],
-    queryFn: async () => (await axiosInstance.get<TopicDetailDTO>(`/topics/${topicId}`)).data,
+    queryFn: async () => (await axiosInstance.get<TopicDetailDTO>(`/v1/topics/${topicId}`)).data,
     enabled: !!topicId,
   });
   const tree = useQuery({

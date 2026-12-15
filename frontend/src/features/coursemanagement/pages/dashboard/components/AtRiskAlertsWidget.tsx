@@ -64,14 +64,14 @@ export const AtRiskAlertsWidget: React.FC<AtRiskAlertsWidgetProps> = ({
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto space-y-2.5 pt-3 pr-1">
-          {safeData.map((item) => {
+          {safeData.map((item, idx) => {
             const isDropoutRisk = item?.riskType === "HIGH_DROPOUT";
             const attRate = item?.attendanceRate != null ? item.attendanceRate.toFixed(1) : null;
             const dropRate = item?.dropoutRate != null ? item.dropoutRate.toFixed(1) : null;
 
             return (
               <Link
-                key={item?.id || Math.random()}
+                key={item?.id ?? `risk-${idx}`}
                 to={`/classes/${item?.id}/detail`}
                 className={`group flex items-start justify-between p-3 rounded-lg border transition-all text-xs ${
                   isDropoutRisk

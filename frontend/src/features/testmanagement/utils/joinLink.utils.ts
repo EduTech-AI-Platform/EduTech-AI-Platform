@@ -8,9 +8,12 @@ export interface JoinForm {
   email: string;
 }
 
-export function checkJoinForm(form: JoinForm): string | null {
+export function checkJoinForm(
+  form: JoinForm,
+  requireName: boolean = true,
+): string | null {
   const name = form.fullName.trim().replace(/\s+/g, " ");
-  if (!name) return "Enter your full name.";
+  if (requireName && !name) return "Enter your full name.";
   if (name.length > MAX_NAME_LENGTH) {
     return "Your name can be at most " + MAX_NAME_LENGTH + " characters.";
   }
@@ -20,6 +23,10 @@ export function checkJoinForm(form: JoinForm): string | null {
     return "Enter a valid email address.";
   }
   return null;
+}
+
+export function checkEntryCode(value: string): string | null {
+  return /^[0-9]{6}$/.test(value.trim()) ? null : "Enter the 6-digit code.";
 }
 
 export function formatMoment(iso: string): string {
@@ -36,6 +43,7 @@ export function formatMoment(iso: string): string {
   );
 }
 
-export function describeAttempts(maxAttempts: number): string {
+export function describeAttempts(maxAttempts: number | null): string {
+  if (maxAttempts == null) return "Unlimited attempts";
   return maxAttempts === 1 ? "1 attempt" : maxAttempts + " attempts";
 }

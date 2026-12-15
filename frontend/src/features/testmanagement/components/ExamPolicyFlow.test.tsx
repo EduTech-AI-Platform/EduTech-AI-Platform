@@ -16,9 +16,27 @@ import { validatePolicyRules } from "../utils/exam-policy.utils";
 import { PolicyConfigurationSummary } from "./PolicyConfigurationSummary";
 import { PolicyCreationDialog } from "./PolicyCreationDialog";
 import { toast } from "sonner";
+import { departmentApi } from "@/features/usermanagement/api/department.api";
+import { currentAccessApi } from "@/shared/auth/api/access.api";
+
+const departmentAccess = vi.hoisted(() => ({ role: "TEACHER", loading: false,
+  assignments: [{ roleCode: "TEACHER", scopeType: "DEPARTMENT", departmentId: 1, departmentName: "IT" }],
+}));
 
 vi.mock("@/shared/components/layout/MainLayout", () => ({ MainLayout: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => <div>{children}{footer && <footer>{footer}</footer>}</div> }));
-vi.mock("@/shared/hooks/usePermissions", () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
+vi.mock("@/shared/hooks/usePermissions", () => ({ usePermissions: () => ({
+  user: { email: "teacher@example.com" },
+  hasPermission: () => true,
+  canAccessDepartment: (_permission: string, departmentId: number) =>
+    departmentAccess.role === "ADMIN" || departmentAccess.assignments.some((a) => a.departmentId === departmentId),
+  activeRole: departmentAccess.role,
+  isAccessLoading: departmentAccess.loading,
+  isAccessError: false,
+  refetchAccess: vi.fn(),
+  access: { roleAssignments: departmentAccess.assignments, permissionScopes: {}, globalPermissionCodes: [] },
+}) }));
+vi.mock("@/shared/auth/api/access.api", () => ({ currentAccessApi: { getDepartments: vi.fn() } }));
+vi.mock("@/features/usermanagement/api/department.api", () => ({ departmentApi: { getPage: vi.fn(), getTree: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("../api/assessment.api", () => ({ assessmentApi: { create: vi.fn(), getBankOptions: vi.fn() } }));
 vi.mock("../api/assessment_category.api", () => ({ assessmentCategoryApi: { getPage: vi.fn() } }));
@@ -30,27 +48,208 @@ vi.mock("../api/exam-policy.api", () => ({ examPolicyApi: {
 } }));
 
 const version: PolicyVersion = { id: "version-1", policyId: "policy-1", revisionNumber: 1, version: 4, state: "SEALED", rules: [{ type: "ATTEMPT_LIMIT", config: { maxAttempts: 1 } }] };
-const policy: ExamPolicy = { id: "policy-1", tenantId: 1, name: "Policy Java", description: "Kiểm tra", ownerScope: "ORGANIZATION", status: "ACTIVE", isActive: true, version: 7, configuration: version };
-const assessment: AssessmentDTO = { id: "assessment-1", tenantId: 1, title: "Java", type: "QUIZ", status: "PUBLISHED", durationMinutes: 30, maxAttempts: 1, questionCount: 1, banks: [], isActive: true };
+const policy: ExamPolicy = { id: "policy-1", departmentId: 1, name: "Policy Java", description: "Kiểm tra", ownerScope: "ORGANIZATION", status: "ACTIVE", isActive: true, version: 7, configuration: version };
+const assessment: AssessmentDTO = { id: "assessment-1", departmentId: 1, title: "Java", type: "QUIZ", status: "PUBLISHED", durationMinutes: 30, questionCount: 1, banks: [], isActive: true };
 function show(element: ReactNode, path = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  if (departmentAccess.role !== "ADMIN" && !departmentAccess.loading) {
+    for (const permission of ["ASSESSMENT_CREATE", "ASSESSMENT_UPDATE"]) {
+      client.setQueryData(["assessment-departments", "options", "policy-test@example.invalid", permission, undefined, undefined],
+        departmentAccess.assignments.map((assignment) => ({ id: assignment.departmentId, name: assignment.departmentName })));
+    }
+  }
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>{element}</MemoryRouter></QueryClientProvider>);
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  departmentAccess.role = "TEACHER";
+  departmentAccess.loading = false;
+  departmentAccess.assignments = [{ roleCode: "TEACHER", scopeType: "DEPARTMENT", departmentId: 1, departmentName: "IT" }];
+  vi.mocked(currentAccessApi.getDepartments).mockImplementation(async () =>
+    departmentAccess.assignments.map((assignment) => ({ id: assignment.departmentId, name: assignment.departmentName })));
   vi.stubGlobal("ResizeObserver", class {
     observe() {}
     unobserve() {}
     disconnect() {}
   });
   vi.mocked(examPolicyApi.getById).mockResolvedValue(policy);
+  vi.mocked(currentAccessApi.getDepartments).mockResolvedValue([{ id: 1, name: "IT" }]);
+  vi.mocked(departmentApi.getTree).mockResolvedValue([
+    { id: 1, code: "IT", name: "Information Technology", children: [
+      { id: 5, code: "JAVA", name: "Java Training", parentId: 1, children: [] },
+    ] },
+  ]);
   vi.mocked(examPolicyApi.findMatches).mockResolvedValue([]);
-  vi.mocked(examPolicyApi.getAll).mockResolvedValue({ content: [policy, { ...policy, id: "other-tenant", tenantId: 2, name: "Other tenant" }], size: 10, totalElements: 2, totalPages: 1 });
+  vi.mocked(examPolicyApi.getAll).mockResolvedValue({ content: [policy, { ...policy, id: "other-tenant", departmentId: 2, name: "Other tenant" }], size: 10, totalElements: 2, totalPages: 1 });
   vi.mocked(examPolicyApi.getAssessmentPolicy).mockResolvedValue({ assessmentId: assessment.id, assessmentStatus: "PUBLISHED", assessmentVersionNumber: 1, policyVersion: null });
 });
 afterAll(() => vi.unstubAllGlobals());
 
 describe("Exam Policy UI flow", () => {
+  it("creates both access rules and displays the saved configuration-only summary", async () => {
+    const rules = [{ type: "IP_RESTRICTION" as const, config: { allowedNetworks: ["192.0.2.0/24"] } },
+      { type: "CANDIDATE_AGREEMENT" as const, config: { text: "I agree to the rules." } }];
+    const saved = { ...policy, name: "Office policy", configuration: { ...version, rules } };
+    vi.mocked(examPolicyApi.create).mockResolvedValue(saved);
+    vi.mocked(examPolicyApi.getById).mockResolvedValue(saved);
+    show(<Routes><Route path="/exam-policies/create" element={<ExamPolicyEditorPage />} />
+      <Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/create");
+    fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "Office policy" } });
+    await screen.findByRole("option", { name: "IT" });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("switch", { name: "IP restriction" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Candidate agreement" }));
+    expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Allowed IP addresses and networks"), { target: { value: "192.0.2.0/24" } });
+    fireEvent.change(screen.getByLabelText("Agreement text"), { target: { value: "I agree to the rules." } });
+    fireEvent.click(screen.getByRole("button", { name: "Create policy and configuration" }));
+    await screen.findByText(/Configuration only; IP checks are not enforced. Networks: 192.0.2.0\/24/);
+    expect(screen.getByText(/Configuration only; acceptance is not collected/)).toHaveTextContent("I agree to the rules.");
+    expect(examPolicyApi.findMatches).toHaveBeenCalledWith(expect.objectContaining({ rules }));
+    expect(examPolicyApi.create).toHaveBeenCalledWith(expect.objectContaining({ rules }));
+  });
+
+  it("edits access rules in a draft and restores them on a fresh load", async () => {
+    const rules = [{ type: "IP_RESTRICTION", config: { allowedNetworks: ["192.0.2.0/24"] } },
+      { type: "CANDIDATE_AGREEMENT", config: { text: "Original agreement" } }];
+    const loaded = { ...policy, configuration: { ...version, state: "DRAFT" as const, rules } };
+    const updatedRules = [rules[0], { type: "CANDIDATE_AGREEMENT", config: { text: "Updated agreement\n<b>Text</b>" } }];
+    const saved = { ...loaded, configuration: { ...loaded.configuration, version: 5, rules: updatedRules } };
+    vi.mocked(examPolicyApi.getById).mockResolvedValue(loaded);
+    vi.mocked(examPolicyApi.updateRules).mockResolvedValue(saved);
+    const page = <Routes><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>;
+    const view = show(page, "/exam-policies/policy-1");
+    await screen.findByDisplayValue("Original agreement");
+    fireEvent.change(screen.getByLabelText("Agreement text"), { target: { value: "Updated agreement\n<b>Text</b>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
+    await waitFor(() => expect(examPolicyApi.updateRules).toHaveBeenCalledWith("version-1", 4,
+      updatedRules, expect.objectContaining({ name: policy.name })));
+    view.unmount();
+    vi.mocked(examPolicyApi.getById).mockResolvedValue(saved);
+    show(page, "/exam-policies/policy-1");
+    expect(await screen.findByLabelText("Agreement text")).toHaveValue("Updated agreement\n<b>Text</b>");
+    expect(screen.getByRole("switch", { name: "IP restriction" })).toBeChecked();
+    expect(screen.getByLabelText("Allowed IP addresses and networks")).toHaveValue("192.0.2.0/24");
+  });
+
+  it("creates recording settings through the existing policy flow and shows the saved summary", async () => {
+    const recording = { type: "INTERVIEW_RECORDING" as const, config: {
+      saveVideoRecording: false, saveAudioRecording: true, compressAfterDays: 14,
+    } };
+    const saved = { ...policy, name: "Interview policy", configuration: { ...version, rules: [recording] } };
+    vi.mocked(examPolicyApi.create).mockResolvedValue(saved);
+    vi.mocked(examPolicyApi.getById).mockResolvedValue(saved);
+    show(<Routes><Route path="/exam-policies/create" element={<ExamPolicyEditorPage />} />
+      <Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/create");
+    fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "Interview policy" } });
+    await screen.findByRole("option", { name: "IT" });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Save Audio Recording" }));
+    expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Compress After Days"), { target: { value: "14" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create policy and configuration" }));
+    await screen.findByText("Video: off; audio: on; compress after 14 day(s)");
+    expect(examPolicyApi.findMatches).toHaveBeenCalledWith(expect.objectContaining({ rules: [recording] }));
+    expect(examPolicyApi.create).toHaveBeenCalledWith(expect.objectContaining({ rules: [recording] }));
+  });
+
+  it("updates draft recording settings and retrieves them on a fresh policy load", async () => {
+    const recording = { type: "INTERVIEW_RECORDING", config: {
+      saveVideoRecording: false, saveAudioRecording: true, compressAfterDays: 14,
+    } };
+    const loaded = { ...policy, configuration: { ...version, state: "DRAFT" as const, rules: [...version.rules, recording] } };
+    const updatedRule = { ...recording, config: { saveVideoRecording: true, saveAudioRecording: true, compressAfterDays: 21 } };
+    const saved = { ...loaded, configuration: { ...loaded.configuration, version: 5, rules: [...version.rules, updatedRule] } };
+    vi.mocked(examPolicyApi.getById).mockResolvedValue(loaded);
+    vi.mocked(examPolicyApi.updateRules).mockResolvedValue(saved);
+    const page = <Routes><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>;
+    const view = show(page, "/exam-policies/policy-1");
+    expect(await screen.findByRole("switch", { name: "Save Audio Recording" })).toBeChecked();
+    expect(screen.getByLabelText("Compress After Days")).toHaveValue(14);
+    fireEvent.click(screen.getByRole("switch", { name: "Save Video Recording" }));
+    fireEvent.change(screen.getByLabelText("Compress After Days"), { target: { value: "21" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
+    await waitFor(() => expect(examPolicyApi.updateRules).toHaveBeenCalledWith("version-1", 4,
+      [...version.rules, updatedRule], expect.objectContaining({ name: policy.name })));
+    view.unmount();
+    vi.mocked(examPolicyApi.getById).mockResolvedValue(saved);
+    show(page, "/exam-policies/policy-1");
+    expect(await screen.findByRole("switch", { name: "Save Video Recording" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Save Audio Recording" })).toBeChecked();
+    expect(screen.getByLabelText("Compress After Days")).toHaveValue(21);
+  });
+
+  it.each(["active", "archived"])("shows department names instead of tenant IDs in the %s policy list", async (view) => {
+    const page = { content: [policy, { ...policy, id: "nested-policy", departmentId: 5, name: "Nested policy" }],
+      size: 10, totalElements: 2, totalPages: 1 };
+    vi.mocked(examPolicyApi.getAll).mockResolvedValue(page);
+    vi.mocked(examPolicyApi.getArchived).mockResolvedValue(page);
+    show(<ExamPolicyListPage />);
+    if (view === "archived") fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+    expect(await screen.findByText("Java Training")).toBeInTheDocument();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByRole("columnheader", { name: "Department" })).toBeInTheDocument();
+    expect(table.getByText("Information Technology")).toBeInTheDocument();
+    expect(table.queryByRole("columnheader", { name: "Tenant" })).not.toBeInTheDocument();
+    expect(table.queryByText("1", { exact: true })).not.toBeInTheDocument();
+    expect(table.queryByText("5", { exact: true })).not.toBeInTheDocument();
+    expect(departmentApi.getTree).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the department name in saved policy details", async () => {
+    show(<Routes><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/policy-1?view=summary");
+    expect(await screen.findByText("Information Technology")).toBeInTheDocument();
+    expect(screen.getByText("Department", { selector: "dt" })).toBeInTheDocument();
+    expect(screen.queryByText("Tenant ID")).not.toBeInTheDocument();
+  });
+
+  it("uses assigned departments for a teacher instead of a numeric tenant input", async () => {
+    show(<ExamPolicyEditorPage />);
+    const picker = screen.getByRole("combobox", { name: "Department" });
+    await screen.findByRole("option", { name: "IT" });
+    expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual(["Select a department", "IT"]);
+    expect(screen.queryByLabelText("Tenant ID")).not.toBeInTheDocument();
+    expect(departmentApi.getPage).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "Department policy" } });
+    expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeDisabled();
+    fireEvent.change(picker, { target: { value: "1" } });
+    expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeEnabled();
+  });
+
+  it("loads active departments for admin and sends the selected numeric department ID", async () => {
+    departmentAccess.role = "ADMIN";
+    vi.mocked(currentAccessApi.getDepartments).mockResolvedValue([
+      { id: 42, name: "Engineering" },
+    ]);
+    vi.mocked(examPolicyApi.create).mockResolvedValue({ ...policy, departmentId: 42 });
+    show(<ExamPolicyEditorPage />);
+    await screen.findByRole("option", { name: "Engineering" });
+    fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "Admin policy" } });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "42" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create policy and configuration" }));
+    await waitFor(() => expect(examPolicyApi.create).toHaveBeenCalledWith(expect.objectContaining({ departmentId: 42 })));
+    expect(currentAccessApi.getDepartments).toHaveBeenCalledWith("ASSESSMENT_CREATE");
+  });
+
+  it.each([true, false])("blocks creation without assigned departments (access loading: %s)", async (loading) => {
+    departmentAccess.assignments = [];
+    departmentAccess.loading = loading;
+    show(<ExamPolicyEditorPage />);
+    if (loading) expect(screen.getByLabelText("Department")).toBeDisabled();
+    else await screen.findByText("No active department is available for ASSESSMENT_CREATE.");
+    expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeDisabled();
+    expect(examPolicyApi.findMatches).not.toHaveBeenCalled();
+  });
+
+  it("keeps saving blocked when the department API fails and offers retry", async () => {
+    departmentAccess.role = "ADMIN";
+    vi.mocked(currentAccessApi.getDepartments).mockRejectedValue(new Error("Unavailable"));
+    show(<ExamPolicyEditorPage />);
+    await screen.findByText("Unable to load departments.");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeDisabled();
+    expect(examPolicyApi.create).not.toHaveBeenCalled();
+  });
   it("blocks saving unchanged policy details and rules", async () => {
     show(<Routes><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/policy-1");
     fireEvent.click(await screen.findByRole("button", { name: "Save details" }));
@@ -69,7 +268,8 @@ describe("Exam Policy UI flow", () => {
     vi.mocked(examPolicyApi.create).mockResolvedValue(policy);
     show(<Routes><Route path="/exam-policies/create" element={<ExamPolicyEditorPage />} /><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/create");
     fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "New policy" } });
-    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "1" } });
+    await screen.findByRole("option", { name: "IT" });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create policy and configuration" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Checking..." })).toBeDisabled());
     expect(examPolicyApi.create).not.toHaveBeenCalled();
@@ -127,6 +327,7 @@ describe("Exam Policy UI flow", () => {
     show(<Routes><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/policy-1");
     await screen.findByRole("button", { name: "Save rules" });
     fireEvent.change(screen.getByLabelText("Maximum attempts"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Score across attempts"), { target: { value: "HIGHEST" } });
     fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
     fireEvent.click(await screen.findByRole("button", { name: "Use this policy" }));
     await screen.findByText("Selected policy details");
@@ -139,7 +340,8 @@ describe("Exam Policy UI flow", () => {
     vi.mocked(examPolicyApi.findMatches).mockResolvedValue([policy]);
     show(<Routes><Route path="/exam-policies/create" element={<ExamPolicyEditorPage />} /><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/create");
     fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "My copy" } });
-    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "1" } });
+    await screen.findByRole("option", { name: "IT" });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create policy and configuration" }));
     await screen.findByRole("dialog", { name: "Matching policies found" });
     expect(screen.getByRole("dialog")).toHaveTextContent("Policy Java");
@@ -158,7 +360,8 @@ describe("Exam Policy UI flow", () => {
     vi.mocked(examPolicyApi.create).mockResolvedValue(policy);
     show(<Routes><Route path="/exam-policies/create" element={<ExamPolicyEditorPage />} /><Route path="/exam-policies/:id" element={<p>Created duplicate</p>} /></Routes>, "/exam-policies/create");
     fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "My separate Policy" } });
-    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "1" } });
+    await screen.findByRole("option", { name: "IT" });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create policy and configuration" }));
     fireEvent.click(await screen.findByRole("button", { name: "Create a separate policy" }));
     await screen.findByRole("dialog", { name: "New policy details" });
@@ -181,6 +384,7 @@ describe("Exam Policy UI flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit configuration" }));
     expect(screen.queryByLabelText("New policy name")).not.toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText("Maximum attempts"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Score across attempts"), { target: { value: "HIGHEST" } });
     fireEvent.click(screen.getByRole("button", { name: "Save and assign policy" }));
     fireEvent.click(await screen.findByRole("button", { name: "Use this policy" }));
     await waitFor(() => expect(examPolicyApi.assign).toHaveBeenCalledWith(assessment.id, matching.configuration));
@@ -205,7 +409,7 @@ describe("Exam Policy UI flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create and assign policy" }));
     await screen.findByText("New Assessment with Policy");
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Created and assigned policy"), expect.objectContaining({ duration: 8000 }));
-    expect(examPolicyApi.createAndAssign).toHaveBeenCalledWith(assessment.id, expect.objectContaining({ tenantId: 1, name: "Assessment Java policy", description: "", ownerScope: "ORGANIZATION", rules: version.rules }));
+    expect(examPolicyApi.createAndAssign).toHaveBeenCalledWith(assessment.id, expect.objectContaining({ departmentId: 1, name: "Assessment Java policy", description: "", ownerScope: "ORGANIZATION", rules: version.rules }));
     expect(examPolicyApi.create).not.toHaveBeenCalled();
     expect(examPolicyApi.assign).not.toHaveBeenCalled();
   });
@@ -250,16 +454,17 @@ describe("Exam Policy UI flow", () => {
     vi.mocked(assessmentApi.getBankOptions).mockResolvedValue([]);
     vi.mocked(assessmentCategoryApi.getPage).mockResolvedValue({ content: [{ id: 1, name: "Japanese" }], items: [], page: 0, size: 100, totalElements: 1, totalPages: 1, hasNext: false, hasPrevious: false });
     show(<AssessmentCreatePage />);
-    await screen.findByRole("option", { name: "Japanese" });
-    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Category" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Japanese" }));
+    await screen.findByRole("option", { name: "IT" });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Japanese assessment" } });
-    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "File upload" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Quiz" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next: Policy" }));
     await screen.findByRole("button", { name: "Finish and view assessment" });
     expect(assessmentApi.create).toHaveBeenCalledTimes(1);
-    expect(assessmentApi.create).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 1, title: "Japanese assessment" }));
+    expect(assessmentApi.create).toHaveBeenCalledWith(expect.objectContaining({ departmentId: 1, title: "Japanese assessment" }));
     expect(screen.getByRole("tab", { name: "2. Policy" })).toHaveAttribute("aria-selected", "true");
     expect(examPolicyApi.assign).not.toHaveBeenCalled();
   });
@@ -268,11 +473,12 @@ describe("Exam Policy UI flow", () => {
     vi.mocked(examPolicyApi.create).mockResolvedValue(policy);
     show(<Routes><Route path="/exam-policies/create" element={<ExamPolicyEditorPage />} /><Route path="/exam-policies/:id" element={<p>Created detail</p>} /></Routes>, "/exam-policies/create");
     fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "New policy" } });
-    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "1" } });
+    await screen.findByRole("option", { name: "IT" });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("switch", { name: "Attempt limit" }));
     fireEvent.click(screen.getByRole("button", { name: "Create policy and configuration" }));
     await screen.findByText("Created detail");
-    expect(examPolicyApi.create).toHaveBeenCalledWith({ tenantId: 1, name: "New policy", description: "", ownerScope: "ORGANIZATION", rules: [{ type: "ATTEMPT_LIMIT", config: { maxAttempts: 1 } }] });
+    expect(examPolicyApi.create).toHaveBeenCalledWith({ departmentId: 1, name: "New policy", description: "", ownerScope: "ORGANIZATION", rules: [{ type: "ATTEMPT_LIMIT", config: { maxAttempts: 1 } }] });
   });
 
   it("uses the configuration token and a new name to copy sealed rules to a separate Policy", async () => {
@@ -280,11 +486,12 @@ describe("Exam Policy UI flow", () => {
     show(<Routes><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/policy-1");
     await screen.findByText("Configuration revision 1");
     fireEvent.change(screen.getByLabelText("Maximum attempts"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Score across attempts"), { target: { value: "HIGHEST" } });
     fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
     fireEvent.change(await screen.findByLabelText("New policy name"), { target: { value: "New Policy" } });
     fireEvent.click(screen.getByRole("button", { name: "Create policy" }));
     await screen.findByRole("heading", { name: "New Policy" });
-    expect(examPolicyApi.updateRules).toHaveBeenCalledWith("version-1", 4, [{ type: "ATTEMPT_LIMIT", config: { maxAttempts: 2 } }], { name: "New Policy", description: "Kiểm tra", ownerScope: "ORGANIZATION", allowDuplicate: undefined });
+    expect(examPolicyApi.updateRules).toHaveBeenCalledWith("version-1", 4, [{ type: "ATTEMPT_LIMIT", config: { maxAttempts: 2 } }, { type: "SCORE_AGGREGATION", config: { mode: "HIGHEST" } }], { name: "New Policy", description: "Kiểm tra", ownerScope: "ORGANIZATION", allowDuplicate: undefined });
     expect(examPolicyApi.update).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Xóa Policy" })).not.toBeInTheDocument();
   });
@@ -295,18 +502,21 @@ describe("Exam Policy UI flow", () => {
     vi.mocked(examPolicyApi.update).mockResolvedValue({ ...policy, name: "Updated metadata", configuration: historical });
     vi.mocked(examPolicyApi.updateRules).mockResolvedValue({ ...policy, configuration: { ...version, id: "version-2", state: "DRAFT", version: 0 } });
     show(<Routes><Route path="/exam-policies/:id" element={<ExamPolicyEditorPage />} /></Routes>, "/exam-policies/policy-1");
-    await screen.findByText(/This configuration includes legacy tab monitoring/);
+    await screen.findByRole("switch", { name: "Attempt limit" });
     expect(screen.queryByRole("switch", { name: "Monitor tab switches" })).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Attempt limit" })).toBeChecked();
     fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "Updated metadata" } });
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
-    await waitFor(() => expect(examPolicyApi.update).toHaveBeenCalledTimes(1));
+    await screen.findByRole("heading", { name: "Updated metadata" });
+    expect(examPolicyApi.update).toHaveBeenCalledTimes(1);
     expect(examPolicyApi.updateRules).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Maximum attempts"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Score across attempts"), { target: { value: "HIGHEST" } });
     fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
     fireEvent.change(await screen.findByLabelText("New policy name"), { target: { value: "Without tab monitoring" } });
     fireEvent.click(screen.getByRole("button", { name: "Create policy" }));
     await waitFor(() => expect(examPolicyApi.updateRules).toHaveBeenCalledTimes(1));
-    expect(examPolicyApi.updateRules).toHaveBeenCalledWith(version.id, version.version, version.rules, { name: "Without tab monitoring", description: "Kiểm tra", ownerScope: "ORGANIZATION", allowDuplicate: undefined });
+    expect(examPolicyApi.updateRules).toHaveBeenCalledWith(version.id, version.version, [{ type: "ATTEMPT_LIMIT", config: { maxAttempts: 2 } }, { type: "SCORE_AGGREGATION", config: { mode: "HIGHEST" } }], { name: "Without tab monitoring", description: "Kiểm tra", ownerScope: "ORGANIZATION", allowDuplicate: undefined });
   });
 
   it("still displays tab monitoring on a historical assessment link", async () => {
@@ -314,7 +524,7 @@ describe("Exam Policy UI flow", () => {
       assessmentStatus: "PUBLISHED", assessmentVersionNumber: 1,
       policyVersion: { ...version, rules: [{ type: "MONITOR_TAB_SWITCH", config: null }] } });
     show(<AssessmentPolicyPanel assessment={assessment} />);
-    expect(await screen.findByText("Monitor tab switches")).toBeInTheDocument();
+    expect(await screen.findByText("MONITOR_TAB_SWITCH")).toBeInTheDocument();
   });
 
   it("archives a policy and leaves the editor without modifying rules", async () => {
@@ -345,25 +555,17 @@ describe("Exam Policy UI flow", () => {
     expect(examPolicyApi.assign).not.toHaveBeenCalled();
   });
 
-  it("creates a policy pinned to a selected rubric version", async () => {
-    const id = "11111111-1111-4111-8111-111111111111";
-    const rubric = { id: "rubric-version-1", rubricId: id, versionNumber: 2, title: "Java rubric", tenantId: 1, criteria: [{ name: "Correctness", maxScore: 10 }] };
-    vi.mocked(examPolicyApi.getRubrics).mockResolvedValue({ content: [{ id, title: rubric.title, tenantId: 1, isActive: true }], totalPages: 1 });
-    vi.mocked(examPolicyApi.getRubricVersions).mockResolvedValue({ content: [rubric], totalPages: 1 });
-    vi.mocked(examPolicyApi.getRubricVersion).mockResolvedValue(rubric);
+  it("does not offer retired SCORING rules when creating a policy", async () => {
     vi.mocked(examPolicyApi.create).mockResolvedValue(policy);
     show(<Routes><Route path="/exam-policies/create" element={<ExamPolicyEditorPage />} /><Route path="/exam-policies/:id" element={<p>Created detail</p>} /></Routes>, "/exam-policies/create");
     fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "Scored policy" } });
-    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("switch", { name: "Rubric scoring" }));
-    await screen.findByRole("option", { name: "Java rubric" });
-    fireEvent.change(screen.getByLabelText("Rubric"), { target: { value: id } });
-    await screen.findByRole("option", { name: "Version 2 · Java rubric" });
-    fireEvent.change(screen.getByLabelText("Rubric version"), { target: { value: "2" } });
-    await screen.findByText("Correctness: 10 points");
+    await screen.findByRole("option", { name: "IT" });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
+    expect(screen.queryByRole("switch", { name: "Rubric scoring" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Create policy and configuration" }));
     await screen.findByText("Created detail");
-    expect(examPolicyApi.create).toHaveBeenCalledWith(expect.objectContaining({ rules: [{ type: "SCORING", config: { rubricId: id, versionNumber: 2 } }] }));
+    expect(examPolicyApi.create).toHaveBeenCalledWith(expect.objectContaining({ rules: [] }));
+    expect(examPolicyApi.getRubrics).not.toHaveBeenCalled();
   });
 
   it("keeps unsaved rules visible when the server rejects a stale update", async () => {
@@ -393,15 +595,16 @@ describe("Exam Policy UI flow", () => {
   });
 
   it("rejects invalid attempt limits and missing scheduled release times", () => {
-    expect(validatePolicyRules([{ type: "MONITOR_TAB_SWITCH", config: null }])).toBeTruthy();
+    expect(validatePolicyRules([{ type: "MONITOR_TAB_SWITCH", config: null }])).toBeNull();
     expect(validatePolicyRules([{ type: "ATTEMPT_LIMIT", config: { maxAttempts: 0 } }])).toBeTruthy();
     expect(validatePolicyRules([{ type: "ATTEMPT_LIMIT", config: { maxAttempts: 1.5 } }])).toBeTruthy();
     expect(validatePolicyRules([{ type: "SCORE_VISIBILITY", config: { mode: "AT_TIME" } }])).toBeTruthy();
     expect(validatePolicyRules([])).toBeNull();
   });
 
-  it("caps text inputs, shows limit messages and blocks invalid tenant IDs before any request", () => {
+  it("caps text inputs and requires a department from the available options before any request", async () => {
     show(<ExamPolicyEditorPage />);
+    await screen.findByRole("option", { name: "IT" });
     fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "   " } });
     expect(screen.getByText("Policy name is required.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Policy name"), { target: { value: "a".repeat(256) } });
@@ -412,21 +615,21 @@ describe("Exam Policy UI flow", () => {
     expect(screen.getByLabelText("Description")).toHaveValue("a".repeat(500));
     expect(screen.getByLabelText("Description")).toHaveAttribute("maxlength", "500");
     expect(screen.getByText("Description must not exceed 500 characters.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "1.5" } });
-    expect(screen.getByText("Enter a valid integer tenant ID.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1.5" } });
+    expect(screen.getByText("Select a department available to your role.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeDisabled();
     for (const value of ["-3", "0"]) {
-      fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value } });
-      expect(screen.getByText("Tenant ID must be greater than 0.")).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Department"), { target: { value } });
+      expect(screen.getByText("Select a department available to your role.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeDisabled();
     }
-    fireEvent.change(screen.getByLabelText("Tenant ID"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "1" } });
     expect(screen.getByRole("button", { name: "Create policy and configuration" })).toBeEnabled();
     expect(examPolicyApi.create).not.toHaveBeenCalled();
     expect(examPolicyApi.findMatches).not.toHaveBeenCalled();
   });
 
-  it("validates rule numbers and scheduled release times immediately", () => {
+  it("validates rule numbers and enables visibility without release settings", () => {
     show(<ExamPolicyEditorPage />);
     fireEvent.click(screen.getByRole("switch", { name: "Attempt limit" }));
     fireEvent.change(screen.getByLabelText("Maximum attempts"), { target: { value: "1.5" } });
@@ -435,19 +638,22 @@ describe("Exam Policy UI flow", () => {
     fireEvent.change(screen.getByLabelText("Maximum attempts"), { target: { value: "2" } });
     expect(screen.queryByText("Enter a whole number between 1 and 2147483647.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Score visibility" }));
-    fireEvent.change(screen.getByLabelText("Release mode"), { target: { value: "AT_TIME" } });
-    expect(screen.getByText("Select a valid release date and time.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Answer visibility" }));
+    expect(screen.getByRole("switch", { name: "Score visibility" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: "Answer visibility" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByLabelText("Release mode")).not.toBeInTheDocument();
+    expect(screen.queryByText("Select a valid release date and time.")).not.toBeInTheDocument();
     expect(examPolicyApi.findMatches).not.toHaveBeenCalled();
   });
 
-  it("shows rubric names instead of IDs and keeps the ID in the saved configuration", async () => {
+  it("keeps historical SCORING configuration readable as raw data", async () => {
     const id = "6871151a-fcd7-499d-9e36-e36c525aa8ec";
     vi.mocked(examPolicyApi.getRubricVersion).mockResolvedValue({ id: "rubric-version", rubricId: id,
-      versionNumber: 2, title: "Java rubric", tenantId: 1, criteria: [] });
+      versionNumber: 2, title: "Java rubric", departmentId: 1, criteria: [] });
     const configuration: PolicyVersion = { ...version, rules: [{ type: "SCORING", config: { rubricId: id, versionNumber: 2 } }] };
     show(<PolicyConfigurationSummary version={configuration} />);
-    await screen.findByText("Java rubric · version 2");
-    expect(screen.queryByText(new RegExp(id))).not.toBeInTheDocument();
+    await screen.findByText("SCORING");
+    expect(screen.getByText(new RegExp(id))).toBeInTheDocument();
     expect(configuration.rules[0].config?.rubricId).toBe(id);
   });
 
@@ -469,7 +675,7 @@ describe("Exam Policy UI flow", () => {
 
   it("also caps the name and description in the separate-policy dialog without blocking valid boundary values", () => {
     const submit = vi.fn();
-    show(<PolicyCreationDialog request={{ tenantId: 1, name: "", description: "", ownerScope: "ORGANIZATION", rules: [] }}
+    show(<PolicyCreationDialog request={{ departmentId: 1, name: "", description: "", ownerScope: "ORGANIZATION", rules: [] }}
       pending={false} onSubmit={submit} onCancel={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("New policy name"), { target: { value: "n".repeat(260) } });
     fireEvent.change(screen.getByLabelText("New policy description"), { target: { value: "d".repeat(520) } });

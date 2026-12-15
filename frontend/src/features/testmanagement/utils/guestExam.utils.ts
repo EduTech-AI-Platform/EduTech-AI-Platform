@@ -20,6 +20,7 @@ export type LandingState =
   | "resume"
   | "upcoming"
   | "completed"
+  | "late"
   | "ready";
 
 function validationReasons(data: unknown): string[] {
@@ -76,7 +77,8 @@ export function landingState(
   if (phase === "ENDED") return "ended";
   if (session.attemptInProgress) return "resume";
   if (phase === "UPCOMING") return "upcoming";
-  if (session.attemptsUsed >= session.maxAttempts) return "completed";
+  if (session.maxAttempts != null && session.attemptsUsed >= session.maxAttempts) return "completed";
+  if (session.newAttemptClosesAt && nowMs >= Date.parse(session.newAttemptClosesAt)) return "late";
   return "ready";
 }
 

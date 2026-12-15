@@ -2,10 +2,12 @@ import { attemptGradingApi } from "@/features/testmanagement/api/attemptGrading.
 import { inviteLinkApi } from "@/features/testmanagement/api/inviteLink.api";
 import {
   AttemptGradingPanel,
+  type ReleaseResult,
   type SaveGrade,
 } from "@/features/testmanagement/components/AttemptGradingPanel";
 import { getAssessmentErrorMessage } from "@/features/testmanagement/utils/assessment.utils";
 import { GRADE_POLL_MS } from "@/features/testmanagement/utils/candidateGroup.utils";
+import { candidatePaths } from "@/features/testmanagement/utils/candidatePaths";
 import { MainLayout } from "@/shared/components/layout/MainLayout";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
@@ -16,12 +18,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 export default function AttemptGradingPage() {
-  const {
-    id: assessmentId,
-    linkId,
-    attemptId,
-  } = useParams<{
-    id: string;
+  const { assessmentId, linkId, attemptId } = useParams<{
+    assessmentId: string;
     linkId: string;
     attemptId: string;
   }>();
@@ -61,12 +59,38 @@ export default function AttemptGradingPage() {
       await queryClient.invalidateQueries({
         queryKey: ["invite-links", assessmentId],
       });
+      await queryClient.invalidateQueries({
+        queryKey: ["candidate-hub", assessmentId],
+      });
       toast.success("Grade saved");
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: gradingKey });
     },
   });
+
+  const release = useMutation({
+    mutationFn: () =>
+      attemptGradingApi.release(assessmentId as string, attemptId as string),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(gradingKey, updated);
+      await queryClient.invalidateQueries({
+        queryKey: ["invite-links", assessmentId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["candidate-hub", assessmentId],
+      });
+      toast.success("Result released");
+    },
+  });
+
+  const onRelease: ReleaseResult = async () => {
+    try {
+      await release.mutateAsync();
+    } catch (error) {
+      toast.error(getAssessmentErrorMessage(error, "Could not release the result."));
+    }
+  };
 
   const onSaveGrade: SaveGrade = async (item, input) => {
     try {
@@ -82,13 +106,12 @@ export default function AttemptGradingPage() {
   };
 
   const back = () =>
-    navigate("/assessments/" + assessmentId + "/links/" + linkId);
+    navigate(candidatePaths.link(assessmentId as string, linkId as string));
 
   return (
     <MainLayout
       pathName={{
-        assessments: "Assessments",
-        links: "Invite links",
+        candidates: "Candidates",
         attempts: "Attempt review",
         ...(link
           ? { [link.assessmentId]: link.assessmentTitle, [link.id]: link.name }
@@ -98,7 +121,7 @@ export default function AttemptGradingPage() {
     >
       <div className="space-y-5 pb-6">
         <Button variant="outline" size="sm" onClick={back}>
-          <ArrowLeft className="h-4 w-4" /> Back to participants
+          <ArrowLeft className="h-4 w-4" /> Back to candidates
         </Button>
 
         {gradingQuery.isLoading ? (
@@ -123,6 +146,7 @@ export default function AttemptGradingPage() {
             grading={grading}
             canGrade={hasPermission("ASSESSMENT_UPDATE")}
             onSaveGrade={onSaveGrade}
+            onRelease={onRelease}
           />
         )}
       </div>

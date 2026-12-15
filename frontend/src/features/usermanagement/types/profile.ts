@@ -17,8 +17,7 @@ export interface UserProfileDTO extends UserDTO {
   revokeOtherSessions?: boolean;
 
   // Trainee fields (inherited dynamically when user is a Trainee)
-  traineeCode?: string;
-  currentClass?: string;
+  classIds?: number[];
   major?: string;
   gpa?: number;
   academicStatus?: AcademicStatus;
@@ -26,7 +25,6 @@ export interface UserProfileDTO extends UserDTO {
   enrollmentDate?: string;
 
   // Instructor fields (inherited dynamically when user is an Instructor)
-  instructorCode?: string;
   specialization?: string;
   degree?: string;
   experienceYears?: number;

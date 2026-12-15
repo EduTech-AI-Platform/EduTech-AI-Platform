@@ -271,12 +271,7 @@ export function HierarchySidebar<T>({
                 )}
               </button>
             ) : (
-              <ChevronRight
-                className={cn(
-                  "h-3.5 w-3.5 shrink-0 transition-transform",
-                  isSelected ? "text-primary translate-x-0.5" : "text-muted-foreground/60"
-                )}
-              />
+              <span aria-hidden="true" className="h-5 w-5 shrink-0" />
             )}
 
             <div className="flex flex-col min-w-0 flex-1 leading-snug">

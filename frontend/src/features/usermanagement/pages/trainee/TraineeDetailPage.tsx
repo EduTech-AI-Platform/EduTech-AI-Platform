@@ -3,7 +3,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  Award,
   Building,
   Edit,
   History,
@@ -19,7 +18,6 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { traineeApi, traineeQueryKeys } from "@/features/coursemanagement/api/trainee.api";
 import { TraineeGeneralInfoTab } from "../../components/trainee/TraineeGeneralInfoTab";
-import { TraineeEntryInfoTab } from "../../components/trainee/TraineeEntryInfoTab";
 import { TraineeTrainingHistoryTab } from "../../components/trainee/TraineeTrainingHistoryTab";
 import { TraineeFormModal } from "./TraineeFormModal";
 import type { TraineeProfile } from "@/features/coursemanagement/types/trainee.types";
@@ -99,7 +97,7 @@ export function TraineeDetailPage() {
             <span>Trainee List</span>
           </Button>
           <div className="text-xs text-muted-foreground">
-            Trainees / <span className="font-medium text-foreground">{trainee.traineeCode}</span>
+            Trainees / <span className="font-medium text-foreground">{trainee.traineeCode || trainee.account || `#${trainee.id}`}</span>
           </div>
         </div>
 
@@ -117,12 +115,12 @@ export function TraineeDetailPage() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary text-xl font-bold uppercase tracking-wider border border-primary/20">
-              {trainee.fullName?.slice(0, 2) || trainee.traineeCode?.slice(0, 2) || "TR"}
+              {trainee.fullName?.slice(0, 2) || trainee.account?.slice(0, 2) || "TR"}
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                  {trainee.fullName || trainee.traineeCode}
+                  {trainee.fullName || trainee.account || `#${trainee.id}`}
                 </h1>
                 <Badge
                   variant="outline"
@@ -137,7 +135,7 @@ export function TraineeDetailPage() {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <IdCard className="h-3.5 w-3.5" />
-                  <strong className="text-foreground font-mono">{trainee.traineeCode}</strong>
+                  <strong className="text-foreground font-mono">{trainee.traineeCode || trainee.account || `#${trainee.id}`}</strong>
                 </span>
                 {trainee.email && (
                   <span className="flex items-center gap-1">
@@ -163,16 +161,12 @@ export function TraineeDetailPage() {
         </div>
       </div>
 
-      {/* 3 FAMS Tabs: General (S036), Entry Info (S037), Training History (S038) */}
+      {/* 2 FAMS Tabs: General (S036), Training History (S038) */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="bg-muted/60 p-1 border">
           <TabsTrigger value="general" className="gap-2 text-xs md:text-sm">
             <User className="h-4 w-4" />
             <span>General Profile (S036)</span>
-          </TabsTrigger>
-          <TabsTrigger value="entry" className="gap-2 text-xs md:text-sm">
-            <Award className="h-4 w-4" />
-            <span>Entry Info (S037)</span>
           </TabsTrigger>
           <TabsTrigger value="history" className="gap-2 text-xs md:text-sm">
             <History className="h-4 w-4" />
@@ -182,13 +176,6 @@ export function TraineeDetailPage() {
 
         <TabsContent value="general" className="mt-4">
           <TraineeGeneralInfoTab trainee={trainee} />
-        </TabsContent>
-
-        <TabsContent value="entry" className="mt-4">
-          <TraineeEntryInfoTab
-            trainee={trainee}
-            onEditClick={() => setIsEditModalOpen(true)}
-          />
         </TabsContent>
 
         <TabsContent value="history" className="mt-4">

@@ -2,7 +2,7 @@ export type NotificationSeverity = "INFO" | "SUCCESS" | "WARNING" | "ERROR" | "C
 
 export interface LiveNotification {
   id: string;
-    dbId?: number;
+  dbId?: number;
   type: string;
   title: string;
   message: string;

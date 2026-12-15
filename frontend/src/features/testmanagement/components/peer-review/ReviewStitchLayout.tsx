@@ -1,3 +1,4 @@
+import { MainLayout } from "@/shared/components/layout/MainLayout";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -8,15 +9,27 @@ import { useRoleSwitch } from "@/shared/auth/context/RoleSwitchContext";
 import { ReviewGuideDialog } from "./ReviewPreviewDialogs";
 import "./review-stitch.css";
 
-/** Stitch shell is scoped to the two learner screens; shared application layouts and Auth stay intact. */
+/** Live review pages share the application navigation; previews keep their standalone shell. */
 export function ReviewStitchLayout({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  if (pathname.startsWith("/preview/")) return <ReviewPreviewLayout>{children}</ReviewPreviewLayout>;
+  return <MainLayout pathName={{ "peer-reviews": "Reviews", "my-assignments": "Assigned reviews", instructor: "Instructor grading" }}>
+    <div className="review-stitch-shell review-app-shell min-w-0 flex-1 bg-[#f8f9ff] text-[#0b1c30]">{children}</div>
+  </MainLayout>;
+}
+
+function ReviewPreviewLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const preview = location.pathname.startsWith("/preview/");
   const list = preview ? "/preview/assigned-reviews" : "/peer-reviews/my-assignments";
   const admin = preview ? "/preview/peer-review-assignments" : "/peer-reviews/assignments";
+  const questionRubrics = preview ? "/preview/question-rubrics" : "/question-rubrics";
+  const isQuestionRubricsActive = location.pathname.startsWith("/preview/rubrics")
+    || location.pathname.startsWith("/preview/question-rubrics")
+    || location.pathname.startsWith("/question-rubrics");
   const { activeRole } = useRoleSwitch();
-  const isStudent = activeRole === "STUDENT";
-  const isTeacher = activeRole === "TEACHER";
+  const isStudent = activeRole === "STUDENT" || activeRole === "TRAINEE";
+  const isTeacher = activeRole === "TEACHER" || activeRole === "INSTRUCTOR";
   const auth = useSelector((state: RootState) => state.auth);
   const [menuOpen, setMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -32,7 +45,8 @@ export function ReviewStitchLayout({ children }: { children: ReactNode }) {
           <p className="px-2 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-[#444653]">Reviews</p>
           {isTeacher && <Link className={linkClass} to={admin}><ChartNoAxesCombined className="size-5 shrink-0" />Review management</Link>}
           <Link className={linkClass} to="/question-banks"><Archive className="size-5 shrink-0" />Question banks</Link>
-          <button className={`${linkClass} w-full text-left`} onClick={() => setGuideOpen(true)}><BookOpen className="size-5 shrink-0" />Rubric standards</button>
+          {!isStudent && <Link className={`${linkClass} ${isQuestionRubricsActive ? "bg-blue-800 text-white hover:bg-blue-900 hover:text-white" : ""}`} to={questionRubrics} onClick={() => setMenuOpen(false)} aria-current={isQuestionRubricsActive ? "page" : undefined}><BookOpen className="size-5 shrink-0" />Question rubrics</Link>}
+          {!isTeacher && activeRole !== "ADMIN" && <button className={`${linkClass} w-full text-left`} onClick={() => setGuideOpen(true)}><BookOpen className="size-5 shrink-0" />Rubric standards</button>}
           {isStudent && <>
           <p className="px-2 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-[#444653]">Student</p>
           <Link className={linkClass} to={list} onClick={() => setMenuOpen(false)} aria-current={!location.search ? "page" : undefined}><MessageSquareText className="size-5 shrink-0" />Assigned reviews</Link>

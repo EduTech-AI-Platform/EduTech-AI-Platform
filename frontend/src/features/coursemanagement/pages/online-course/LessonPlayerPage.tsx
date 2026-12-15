@@ -1,3 +1,5 @@
+import { CertificatePreviewDialog } from "@/features/coursemanagement/components/certificate/CertificatePreviewDialog";
+import { LessonCommentSection } from "@/features/coursemanagement/components/lesson-comment/LessonCommentSection";
 import { CourseSyllabusAccordion } from "@/features/coursemanagement/components/online-course/CourseSyllabusAccordion";
 import { LessonQuizCard } from "@/features/coursemanagement/components/online-course/LessonQuizCard";
 import { LessonReadingViewer } from "@/features/coursemanagement/components/online-course/LessonReadingViewer";
@@ -5,6 +7,7 @@ import { LessonSlideViewer } from "@/features/coursemanagement/components/online
 import { LessonVideoPlayer } from "@/features/coursemanagement/components/online-course/LessonVideoPlayer";
 import { LESSON_TYPE_META } from "@/features/coursemanagement/components/online-course/lesson-type-meta";
 import { flattenCourseLessons } from "@/features/coursemanagement/api/online-course.api";
+import { useClaimCertificateMutation } from "@/features/coursemanagement/hooks/useCertificates";
 import {
   useEnrollOnlineCourseMutation,
   useOnlineCourseDetailQuery,
@@ -12,12 +15,21 @@ import {
   useSubmitLessonQuizMutation,
   useToggleLessonCompleteMutation,
 } from "@/features/coursemanagement/hooks/useOnlineCourses";
+import type { CertificateResponse } from "@/features/coursemanagement/types/certificate.types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Progress } from "@/shared/components/ui/progress";
 import { ScrollArea } from "@/shared/components/ui/scroll-area";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/lib/utils";
+import { usePermissions } from "@/shared/hooks/usePermissions";
+import { NotificationBell } from "@/shared/notification";
+import {
+  INSTRUCTOR_DASHBOARD_PERMISSION,
+  normalizeRole,
+  STUDENT_ROLE,
+  TRAINEE_ROLE,
+} from "@/shared/utils/rbac.utils";
 import {
   ArrowLeft,
   ArrowRight,
@@ -38,14 +50,21 @@ export default function LessonPlayerPage() {
     lessonId?: string;
   }>();
   const navigate = useNavigate();
+  const { activeRole, hasPermission } = usePermissions();
+  const isMentorOrStaff =
+    ![TRAINEE_ROLE, STUDENT_ROLE].includes(normalizeRole(activeRole)) &&
+    (hasPermission(INSTRUCTOR_DASHBOARD_PERMISSION) || hasPermission("CERTIFICATE_READ"));
 
   const { data: course, isLoading, isError } = useOnlineCourseDetailQuery(courseId);
   const enrollMutation = useEnrollOnlineCourseMutation();
   const setActiveMutation = useSetActiveLessonMutation();
   const toggleCompleteMutation = useToggleLessonCompleteMutation();
   const submitQuizMutation = useSubmitLessonQuizMutation();
+  const claimCertificateMutation = useClaimCertificateMutation();
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [activeCertificate, setActiveCertificate] = useState<CertificateResponse | null>(null);
+  const [certDialogOpen, setCertDialogOpen] = useState(false);
 
   const orderedLessons = useMemo(
     () => (course ? flattenCourseLessons(course) : []),
@@ -113,16 +132,31 @@ export default function LessonPlayerPage() {
   const lessonMeta = LESSON_TYPE_META[activeLesson.type];
   const LessonTypeIcon = lessonMeta.icon;
 
+  const handleOpenCertificate = async () => {
+    try {
+      const cert = await claimCertificateMutation.mutateAsync(course.id);
+      setActiveCertificate(cert);
+      setCertDialogOpen(true);
+    } catch {
+      toast.error("Certificate is available once course progress reaches 100%.");
+    }
+  };
+
   const handleToggleComplete = async () => {
     try {
+      const wasCompletedCourse = course.isCompleted;
       const updated = await toggleCompleteMutation.mutateAsync({
         courseId: course.id,
         lessonId: activeLesson.id,
       });
       const nowCompleted = updated.completedLessonIds.includes(activeLesson.id);
-      toast.success(
-        nowCompleted ? "Lesson marked as complete!" : "Lesson marked as incomplete",
-      );
+      if (!wasCompletedCourse && updated.isCompleted) {
+        toast.success("Congratulations! 100% completed — your certificate has been issued!");
+      } else {
+        toast.success(
+          nowCompleted ? "Lesson marked as complete!" : "Lesson marked as incomplete",
+        );
+      }
     } catch {
       toast.error("Could not update lesson progress.");
     }
@@ -130,13 +164,20 @@ export default function LessonPlayerPage() {
 
   const handleQuizSubmit = async (scorePercent: number) => {
     try {
+      const wasCompletedCourse = course.isCompleted;
       const result = await submitQuizMutation.mutateAsync({
         courseId: course.id,
         lessonId: activeLesson.id,
         scorePercent,
       });
       if (result.passed) {
-        toast.success(`Quiz passed (${scorePercent}%)! Progress updated.`);
+        if (!wasCompletedCourse && result.course.isCompleted) {
+          toast.success(
+            `Quiz passed (${scorePercent}%)! Course 100% completed — certificate issued!`,
+          );
+        } else {
+          toast.success(`Quiz passed (${scorePercent}%)! Progress updated.`);
+        }
       } else {
         toast.error(`Scored ${scorePercent}%. Review and try again.`);
       }
@@ -200,8 +241,12 @@ export default function LessonPlayerPage() {
             </span>
           </div>
 
+          <NotificationBell />
+
           <Button asChild variant="outline" size="sm">
-            <Link to="/student">My Learning</Link>
+            <Link to={isMentorOrStaff ? `/manage-courses/${course.id}` : "/student"}>
+              {isMentorOrStaff ? "Course Studio" : "My Learning"}
+            </Link>
           </Button>
         </div>
       </header>
@@ -239,7 +284,7 @@ export default function LessonPlayerPage() {
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:px-12">
             <div className="mx-auto max-w-4xl space-y-6 pb-8">
-              {!course.isEnrolled ? (
+              {!course.isEnrolled && !isMentorOrStaff ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800">
                   <span>
                     Preview mode — enroll in this course to save your lesson completion progress.
@@ -283,7 +328,11 @@ export default function LessonPlayerPage() {
               </div>
 
               {activeLesson.type === "VIDEO" ? (
-                <LessonVideoPlayer key={activeLesson.id} lesson={activeLesson} />
+                <LessonVideoPlayer
+                  key={activeLesson.id}
+                  courseId={course.id}
+                  lesson={activeLesson}
+                />
               ) : activeLesson.type === "SLIDE" ? (
                 <LessonSlideViewer key={activeLesson.id} lesson={activeLesson} />
               ) : activeLesson.type === "READING" ? (
@@ -317,6 +366,12 @@ export default function LessonPlayerPage() {
                   </Button>
                 </div>
               ) : null}
+
+              <LessonCommentSection
+                key={`comments-${activeLesson.id}`}
+                courseId={course.id}
+                lessonId={activeLesson.id}
+              />
             </div>
           </main>
 
@@ -335,30 +390,46 @@ export default function LessonPlayerPage() {
             </Button>
 
             <div className="flex items-center gap-2.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={isCompleted ? "secondary" : "default"}
-                className={
-                  isCompleted
-                    ? "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                    : "bg-blue-700 text-white hover:bg-blue-800"
-                }
-                disabled={toggleCompleteMutation.isPending}
-                onClick={handleToggleComplete}
-              >
-                {isCompleted ? (
-                  <>
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Completed
-                  </>
-                ) : (
-                  <>
-                    <Circle className="h-4 w-4" />
-                    Mark as Complete
-                  </>
-                )}
-              </Button>
+              {!isMentorOrStaff || course.isEnrolled ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={isCompleted ? "secondary" : "default"}
+                  className={
+                    isCompleted
+                      ? "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                      : "bg-blue-700 text-white hover:bg-blue-800"
+                  }
+                  disabled={toggleCompleteMutation.isPending}
+                  onClick={handleToggleComplete}
+                >
+                  {isCompleted ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      Completed
+                    </>
+                  ) : (
+                    <>
+                      <Circle className="h-4 w-4" />
+                      Mark as Complete
+                    </>
+                  )}
+                </Button>
+              ) : null}
+
+              {course.isCompleted ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                  disabled={claimCertificateMutation.isPending}
+                  onClick={handleOpenCertificate}
+                >
+                  <Award className="h-4 w-4 text-amber-600" />
+                  {claimCertificateMutation.isPending ? "Loading..." : "View Certificate"}
+                </Button>
+              ) : null}
 
               {nextLesson ? (
                 <Button
@@ -381,6 +452,12 @@ export default function LessonPlayerPage() {
           </footer>
         </div>
       </div>
+
+      <CertificatePreviewDialog
+        certificate={activeCertificate}
+        open={certDialogOpen}
+        onOpenChange={setCertDialogOpen}
+      />
     </div>
   );
 }

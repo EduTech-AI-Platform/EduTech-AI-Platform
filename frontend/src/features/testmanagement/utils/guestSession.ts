@@ -16,6 +16,7 @@ function isSession(value: unknown): value is GuestSession {
     typeof candidate.assessmentId === "string" &&
     (candidate.startsAt == null || typeof candidate.startsAt === "string") &&
     (candidate.endsAt == null || typeof candidate.endsAt === "string") &&
+    (candidate.newAttemptClosesAt == null || typeof candidate.newAttemptClosesAt === "string") &&
     typeof candidate.clockOffsetMs === "number"
   );
 }

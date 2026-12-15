@@ -1,3 +1,5 @@
+import { BankScoreBreakdown } from "@/features/testmanagement/components/BankScoreBreakdown";
+import { CodeReviewCard } from "@/features/testmanagement/components/CodeReviewCard";
 import { ManualGradeForm } from "@/features/testmanagement/components/ManualGradeForm";
 import { renderQuestionContent } from "@/features/testmanagement/components/exam/ExamQuestionCard";
 import type {
@@ -10,6 +12,7 @@ import {
   defaultFilter,
   isManual,
   type ItemFilter,
+  canRelease,
   itemKindLabel,
   itemScoreLabel,
   needsGrading,
@@ -28,6 +31,8 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/card";
 import { cn } from "@/shared/lib/utils";
 import { useState } from "react";
+
+export type ReleaseResult = () => Promise<void>;
 
 export type SaveGrade = (
   item: AttemptGradingItemDTO,
@@ -129,11 +134,7 @@ function TextAnswer({ item }: { item: AttemptGradingItemDTO }) {
 
 function ItemAnswer({ item }: { item: AttemptGradingItemDTO }) {
   if (item.type === "CODING") {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Code answers cannot be reviewed here yet.
-      </p>
-    );
+    return <CodeReviewCard item={item} />;
   }
   if (item.type === "ESSAY" || item.quizType === "SHORT_ANSWER") {
     return <TextAnswer item={item} />;
@@ -191,7 +192,7 @@ function ItemCard({
     <Card>
       <CardHeader className="gap-3 sm:flex sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-semibold">Question {item.orderIndex + 1}</span>
+          <span className="font-semibold">Question {item.orderIndex}</span>
           <span className="text-muted-foreground">{itemKindLabel(item)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -238,11 +239,14 @@ export function AttemptGradingPanel({
   grading,
   canGrade = false,
   onSaveGrade,
+  onRelease,
 }: {
   grading: AttemptGradingDTO;
   canGrade?: boolean;
   onSaveGrade: SaveGrade;
+  onRelease?: ReleaseResult;
 }) {
+  const [releasing, setReleasing] = useState(false);
   const [filter, setFilter] = useState<ItemFilter>(() =>
     defaultFilter(grading),
   );
@@ -284,6 +288,22 @@ export function AttemptGradingPanel({
             {view.scoreTitle && (
               <p className="text-xs text-muted-foreground">{view.scoreTitle}</p>
             )}
+            {canGrade && onRelease && canRelease(grading) && (
+              <Button
+                size="sm"
+                disabled={releasing}
+                onClick={async () => {
+                  setReleasing(true);
+                  try {
+                    await onRelease();
+                  } finally {
+                    setReleasing(false);
+                  }
+                }}
+              >
+                Release result
+              </Button>
+            )}
           </div>
         </CardHeader>
         {grading.scoreStatus === "UNAVAILABLE" && (
@@ -303,6 +323,8 @@ export function AttemptGradingPanel({
           </CardContent>
         )}
       </Card>
+
+      <BankScoreBreakdown banks={grading.banks} />
 
       <div className="flex flex-wrap gap-2">
         <Button

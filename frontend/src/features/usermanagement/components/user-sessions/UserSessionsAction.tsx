@@ -13,9 +13,23 @@ import { ChevronRight, Monitor } from "lucide-react";
 export function UserSessionsAction({ user, detailed = false }: { user: UserDTO; detailed?: boolean }) {
   const formId = useId();
   const { data: access } = useCurrentAccess();
-  const admin = access?.roleAssignments.some(a => a.roleCode === "ADMIN" && a.scopeType === "GLOBAL");
-  const canRead = !!admin && !!access?.globalPermissionCodes.includes("USER_SESSION_READ");
-  const canRevoke = !!admin && !!access?.globalPermissionCodes.includes("USER_SESSION_REVOKE");
+  const globalPermissions = new Set(access?.globalPermissionCodes ?? []);
+  const permissions = new Set(access?.permissionCodes ?? []);
+  const isInScope = (permission: string) => {
+    if (globalPermissions.has(permission)) return true;
+    const allowedDepartments = access?.permissionScopes?.[permission]?.departmentIds ?? [];
+    const targetDepartments = user.departmentIds?.length
+      ? user.departmentIds
+      : user.departmentId != null ? [user.departmentId] : [];
+    return targetDepartments.length > 0
+      && targetDepartments.every((departmentId) => allowedDepartments.includes(Number(departmentId)));
+  };
+  const isAdministrativeTarget = user.roles?.some((role) =>
+    ["ADMIN", "DEPARTMENT_MANAGER"].includes(role.name?.toUpperCase() ?? "")) ?? false;
+  const canRead = (globalPermissions.has("USER_SESSION_READ")
+    || (permissions.has("USER_SESSION_READ") && isInScope("USER_SESSION_READ")));
+  const canRevoke = !isAdministrativeTarget && (globalPermissions.has("USER_SESSION_REVOKE")
+    || (permissions.has("USER_SESSION_REVOKE") && isInScope("USER_SESSION_REVOKE")));
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<number | null | undefined>(undefined);
   const [reason, setReason] = useState("");

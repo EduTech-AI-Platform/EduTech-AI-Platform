@@ -1,3 +1,4 @@
+import { mapLevelsFromApi, type RubricLevelDTO } from "../utils/rubric_levels";
 import axios from "axios";
 import http from "@/shared/api/axios";
 import { store } from "@/shared/auth/store/store";
@@ -9,11 +10,12 @@ const config = () => ({ baseURL: import.meta.env.VITE_GRADING_API_URL || "/gradi
 interface Progress { status: string; totalAnswers: number; reviewedAnswers: number }
 interface ListItem { assignmentId: string; assessmentTitle?: string; type: "SELF" | "PEER" | "INSTRUCTOR"; dueAt: string | null; progress: Progress }
 export interface ApiForm {
+  approvedScore?: import("../types/review_scoring").ReviewScoreSummary;
   approval?: { status: string; reason: string | null; effectiveResults: ApiResult[] };
   assignmentId: string; assessmentTitle: string | null; anonymous: boolean; type: "SELF" | "PEER" | "INSTRUCTOR";
   dueAt: string | null; versionNumber: number | null; progress: Progress; reviewRequestIds?: Record<string, string>;
-  answers: { answerId: string; questionOrder: number; answerType: string; questionContent: string; answerContent: string; language: string | null; reviewable: boolean;
-    rubric: null | { canSubmit: boolean; criteria: { criterionId: string; name: string; description: string | null; maxScore: number; displayOrder: number }[] } }[];
+  answers: { answerId: string; questionOrder: number; answerType: string; questionContent: string; answerContent: string; language: string | null; reviewable: boolean; scoringWeight?: { points: number; multiplier: number } | null;
+    rubric: null | { canSubmit: boolean; criteria: { criterionId: string; name: string; description: string | null; maxScore: number; levels?: RubricLevelDTO[] | null; displayOrder: number }[] } }[];
 }
 export interface ApiResult { answerId: string; totalScore: number | null; submittedAt: string; criteria: { criterionId: string; score: number | null; comment: string | null }[] }
 export function reviewApiError(error: unknown): Error {
@@ -34,8 +36,8 @@ export function assignment(form: ApiForm): AssignedReviewPreview {
     answers: form.answers.filter(answer => answer.reviewable).map(answer => {
       if (!answer.rubric || (answer.answerType !== "ESSAY" && answer.answerType !== "CODING")) throw new Error("The API has not provided a valid rubric for this question.");
       return { id: answer.answerId, type: answer.answerType, questionContent: answer.questionContent, answerContent: answer.answerContent,
-        language: answer.language, rubric: { versionNumber: form.versionNumber ?? null,
-          criteria: [...answer.rubric.criteria].sort((a, b) => a.displayOrder - b.displayOrder).map(criterion => ({ id: criterion.criterionId, name: criterion.name, description: criterion.description ?? "", maxScore: criterion.maxScore })) } };
+        language: answer.language, scoringWeight: answer.scoringWeight, rubric: { versionNumber: form.versionNumber ?? null,
+          criteria: [...answer.rubric.criteria].sort((a, b) => a.displayOrder - b.displayOrder).map(criterion => ({ id: criterion.criterionId, name: criterion.name, description: criterion.description ?? "", maxScore: criterion.maxScore, levels: mapLevelsFromApi(criterion.levels) })) } };
     }),
     readonlyAnswers: form.answers.filter(answer => !answer.reviewable).map(answer => ({ id: answer.answerId, questionContent: answer.questionContent, answerContent: answer.answerContent })),
   };
@@ -54,7 +56,7 @@ export function createLearnerReviewHttpGateway(): ReviewScoringPreviewGateway {
         throw new Error("Historical results contain missing scores. Verification is required; missing scores are not treated as zero.");
       const mapped = assignment(data);
       const hasMissingRequestId = saved.some(result => !data.reviewRequestIds?.[result.answerId]);
-      return { assignment: mapped, results: saved.map(result => ({ answerId: result.answerId,
+      return { assignment: mapped, approvedScore: data.approvedScore, results: saved.map(result => ({ answerId: result.answerId,
         requestId: data.reviewRequestIds?.[result.answerId] ?? "", totalScore: result.totalScore!,
         criteria: result.criteria.map(criterion => ({ criterionId: criterion.criterionId, score: criterion.score!, comment: criterion.comment })) })),
         approval: data.approval ? { status: data.approval.status, reason: data.approval.reason,
@@ -77,7 +79,11 @@ export function createLearnerReviewHttpGateway(): ReviewScoringPreviewGateway {
         }
         // Fetch rubric/content only through the learner-scoped form endpoint; never use manager data.
         const assignments: AssignedReviewPreview[] = [];
-        for (const row of rows) assignments.push(assignment(await form(row.assignmentId)));
+        // Bound concurrency so Auth/Grading are not flooded when a learner has many reviews.
+        for (let index = 0; index < rows.length; index += 3) {
+          const batch = rows.slice(index, index + 3);
+          assignments.push(...await Promise.all(batch.map(async row => assignment(await form(row.assignmentId)))));
+        }
         const auth = store.getState().auth;
         return { learnerName: [auth.firstName, auth.lastName].filter(Boolean).join(" ") || "Student", courseName: "Assigned by the system", assignments };
       } catch (error) { throw reviewApiError(error); }

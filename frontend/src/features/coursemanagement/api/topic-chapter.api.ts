@@ -34,7 +34,7 @@ interface MockChapterJson {
 }
 
 const baseTopicChapterService = createBaseApiService<TopicChapterDTO, TopicChapterFilter>({
-  path: "/topic-chapter",
+  path: "/v1/topic-chapter",
 });
 
 const defaultMockChapters: TopicChapterDTO[] = (mockActivityData as unknown as MockChapterJson[]).map((c) => ({

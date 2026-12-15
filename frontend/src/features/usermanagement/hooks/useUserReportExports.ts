@@ -2,14 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { userReportApi } from "../api/user-report.api";
-import type { UserReportCriteria, UserReportKind } from "../types/user-report";
+import type { UserReportCriteria, UserReportFormat, UserReportKind } from "../types/user-report";
 import { getApiErrorMessage } from "@/shared/utils/api-error.utils";
 
-export function useUserReportExports(enabled: boolean, actor?: string) {
+export function useUserReportExports(enabled: boolean, actor?: string, reportCode?: string) {
   const cache = useQueryClient();
+  const session = useRef<{ controller: AbortController; active: boolean } | null>(null);
+  useEffect(() => { const origin = { controller: new AbortController(), active: true }; session.current = origin; return () => { origin.active = false; origin.controller.abort(); }; }, [actor]);
   const lastStates = useRef(new Map<number, string>());
   const pendingKey = useRef<{ payload: string; key: string } | null>(null);
-  const history = useQuery({ queryKey: ["user-report-exports", actor], queryFn: userReportApi.history, enabled,
+  const history = useQuery({ queryKey: ["user-report-exports", actor], queryFn: ({ signal }) => userReportApi.history(signal), enabled,
     refetchInterval: query => query.state.data?.some(j => j.state === "QUEUED" || j.state === "PROCESSING") ? 3000 : 30000 });
   useEffect(() => {
     for (const job of history.data ?? []) {
@@ -20,10 +22,11 @@ export function useUserReportExports(enabled: boolean, actor?: string) {
     }
   }, [history.data]);
   const create = useMutation({
-    mutationFn: ({ criteria, kind }: { criteria: UserReportCriteria; kind: UserReportKind }) => {
-      const payload = JSON.stringify({ criteria, kind });
+    mutationFn: ({ criteria, kind, format, excludeFields = [] }: { criteria: UserReportCriteria; kind: UserReportKind; format: UserReportFormat; excludeFields?: string[] }) => {
+      const request = { criteria, kind, format, excludeFields: [...new Set(excludeFields)].sort() };
+      const payload = JSON.stringify({ reportCode, ...request });
       if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
-      return userReportApi.export(criteria, kind, pendingKey.current.key);
+      return userReportApi.export(request, pendingKey.current.key, reportCode);
     },
     onSuccess: job => {
       pendingKey.current = null; lastStates.current.set(job.id, job.state);
@@ -33,10 +36,14 @@ export function useUserReportExports(enabled: boolean, actor?: string) {
     onError: error => toast.error(getApiErrorMessage(error, "Could not queue the report.")),
   });
   const download = useMutation({
-    mutationFn: userReportApi.download,
-    onSuccess: (blob, id) => {
+    mutationFn: async ({ id }: { id: number; format: UserReportFormat }) => {
+      const origin = session.current; if (!origin?.active) throw new Error("Report session changed");
+      return { blob: await userReportApi.download(id, origin.controller.signal), session: origin };
+    },
+    onSuccess: ({ blob, session: origin }, { id, format }) => {
+      if (!origin.active || origin.controller.signal.aborted) return;
       const url = URL.createObjectURL(blob); const link = document.createElement("a");
-      link.href = url; link.download = `user-report-${id}.xlsx`; link.click();
+      link.href = url; link.download = `user-report-${id}.${format === "CSV" ? "csv" : "xlsx"}`; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
     onError: () => {

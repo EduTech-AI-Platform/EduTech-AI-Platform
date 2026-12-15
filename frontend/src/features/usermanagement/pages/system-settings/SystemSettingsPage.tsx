@@ -3,12 +3,16 @@ import { PageScaffold } from "@/shared/components/page/PageScaffold";
 import { Badge } from "@/shared/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { usePermissions } from "@/shared/hooks/usePermissions";
+import { CvAiSettingsForm } from "./components/CvAiSettingsForm";
 import { useLocation } from "react-router-dom";
 import { PasswordPolicySettings } from "./components/PasswordPolicySettings";
 import { SecurityControlsSettings } from "./components/SecurityControlsSettings";
 
 export default function SystemSettingsPage() {
   const { pathname } = useLocation();
+  const { hasGlobalPermission } = usePermissions();
+  const canReadAiSettings = hasGlobalPermission("CV_AI_SETTINGS_READ");
   const defaultTab = pathname === "/password-policies" ? "password-policy" : "security-controls";
 
   return (
@@ -24,7 +28,7 @@ export default function SystemSettingsPage() {
       }}
     >
       <Tabs key={defaultTab} defaultValue={defaultTab} className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-        <TabsList className="shrink-0 grid w-full max-w-md grid-cols-2">
+        <TabsList className={canReadAiSettings ? "shrink-0 grid w-full max-w-lg grid-cols-3" : "shrink-0 grid w-full max-w-md grid-cols-2"}>
           <TabsTrigger value="security-controls" className="flex items-center gap-2 cursor-pointer">
             <ShieldAlert className="h-4 w-4" />
             Security &amp; Rate Limits
@@ -33,6 +37,7 @@ export default function SystemSettingsPage() {
             <ShieldCheck className="h-4 w-4" />
             Password Policy
           </TabsTrigger>
+          {canReadAiSettings && <TabsTrigger value="cv-ai-settings">AI quét CV</TabsTrigger>}
         </TabsList>
         <TabsContent className="min-h-0 flex-1 flex flex-col data-[state=inactive]:hidden" value="security-controls">
           <SecurityControlsSettings />
@@ -40,6 +45,11 @@ export default function SystemSettingsPage() {
         <TabsContent className="min-h-0 flex-1 flex flex-col data-[state=inactive]:hidden" value="password-policy">
           <PasswordPolicySettings />
         </TabsContent>
+        {canReadAiSettings && (
+          <TabsContent value="cv-ai-settings">
+            <CvAiSettingsForm canUpdate={hasGlobalPermission("CV_AI_SETTINGS_UPDATE")} />
+          </TabsContent>
+        )}
       </Tabs>
     </PageScaffold>
   );

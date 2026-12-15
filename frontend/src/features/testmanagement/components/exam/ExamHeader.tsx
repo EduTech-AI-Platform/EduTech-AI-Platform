@@ -1,4 +1,5 @@
 import { Clock3, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 import { formatClock } from "@/features/testmanagement/utils/attempt.utils";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -10,6 +11,8 @@ interface ExamHeaderProps {
   percent: number;
   secondsLeft: number;
   candidateName?: string;
+  wide?: boolean;
+  children?: ReactNode;
   onSubmit: () => void;
 }
 
@@ -20,11 +23,18 @@ export function ExamHeader({
   percent,
   secondsLeft,
   candidateName,
+  wide = false,
+  children,
   onSubmit,
 }: ExamHeaderProps) {
   return (
     <header className="sticky top-0 z-20 border-b border-[#E3E9F1] bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex min-h-[62px] w-full max-w-[1480px] items-center gap-5 px-5 lg:px-7">
+      <div
+        className={cn(
+          "mx-auto flex min-h-[62px] w-full items-center gap-5 px-5 lg:px-7",
+          !wide && "max-w-[1480px]",
+        )}
+      >
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold tracking-tight text-[#14243B]">
             <span>Fsoft Learning</span>
@@ -96,6 +106,7 @@ export function ExamHeader({
           </span>
         </div>
       </div>
+      {children}
     </header>
   );
 }

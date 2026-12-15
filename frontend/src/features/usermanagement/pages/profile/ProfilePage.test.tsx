@@ -51,31 +51,40 @@ vi.mock("@/shared/auth/context/RoleSwitchContext", () => ({
   useRoleSwitch: () => ({ activeRole: "ADMIN" }),
 }));
 
-global.ResizeObserver = class {
+global.ResizeObserver = class ResizeObserverMock {
   observe() {}
   unobserve() {}
   disconnect() {}
-} as any;
+};
 
 describe("ProfilePage (UFR-SYS-003 & UFR-SYS-004)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(skillApi.getPage).mockResolvedValue({
+      content: [
+        { id: 1, name: "Java" },
+        { id: 2, name: "Spring Boot" },
+        { id: 3, name: "React" },
+        { id: 4, name: "Docker" },
+      ],
       items: [
         { id: 1, name: "Java" },
         { id: 2, name: "Spring Boot" },
         { id: 3, name: "React" },
         { id: 4, name: "Docker" },
       ],
-      totalItems: 4,
+      page: 0,
+      size: 500,
+      totalElements: 4,
       totalPages: 1,
-      currentPage: 1,
-    } as any);
+      hasNext: false,
+      hasPrevious: false,
+    });
 
     vi.mocked(passwordPolicyApi.getPublic).mockResolvedValue({ name: "Test Policy", minLength: 8, maxLength: 128, requireUppercase: true, requireLowercase: true, requireDigit: true, requireSpecialChar: false });
     vi.mocked(profileApi.getProfile).mockResolvedValue({
       id: 1,
-      userCode: "USR001",
+      account: "USR001",
       email: "test.user@example.com",
       firstName: "Test",
       lastName: "User",
@@ -119,7 +128,7 @@ describe("ProfilePage (UFR-SYS-003 & UFR-SYS-004)", () => {
 
     vi.mocked(profileApi.updateProfile).mockResolvedValue({
       id: 1,
-      userCode: "USR001",
+      account: "USR001",
       email: "test.user@example.com",
       firstName: "Test",
       lastName: "User",
@@ -251,13 +260,30 @@ describe("ProfilePage (UFR-SYS-003 & UFR-SYS-004)", () => {
 
   });
 
-  it("manages active sessions in modal and displays audit trail in page layout (UFR-SYS-003 & AC4)", async () => {
+  it("manages active sessions in modal and separates audit trail into its own tab (UFR-SYS-003 & AC4)", async () => {
     renderComponent();
 
     expect(await screen.findByText("Test User")).toBeInTheDocument();
 
-    // Audit logs section visible directly on the page
-    expect(await screen.findByText("Activity & Audit History")).toBeInTheDocument();
+    // Overview tab is active by default, showing personal info, account details, skills, and 2FA together
+    const overviewTab = screen.getByRole("tab", { name: /Overview/i });
+    const auditTab = screen.getByRole("tab", { name: /Activity & Audit History/i });
+    expect(overviewTab).toHaveAttribute("aria-selected", "true");
+    expect(auditTab).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByText("Personal Information")).toBeInTheDocument();
+    expect(screen.getByText("Account Details")).toBeInTheDocument();
+    expect(screen.getByText("Two-Factor Authentication (2FA)")).toBeInTheDocument();
+    expect(screen.queryByText("PROFILE_UPDATE")).not.toBeInTheDocument();
+
+    // Switch to Audit tab -> displays user's audit trail
+    fireEvent.mouseDown(auditTab, { button: 0, ctrlKey: false });
+    expect(auditTab).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("PROFILE_UPDATE")).toBeInTheDocument();
+
+    // Clicking "Edit Profile" while on Audit tab returns to Overview in edit mode
+    fireEvent.click(screen.getByRole("button", { name: /Edit Profile/i }));
+    expect(overviewTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText(/^Phone$/i)).toBeInTheDocument();
 
     // Click "Active Sessions" button to open the modal
     const activeSessionsBtn = screen.getByRole("button", { name: /Active Sessions/i });

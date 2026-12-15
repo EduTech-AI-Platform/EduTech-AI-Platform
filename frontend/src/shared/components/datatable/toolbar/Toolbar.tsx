@@ -11,6 +11,7 @@ export type ViewMode = "table" | "card";
 interface ToolbarProps {
   leadingActions?: React.ReactNode;
   layout?: "default" | "management";
+  voiceSearch?: boolean;
   table: any;
   headerActions?: React.ReactNode;
   viewMode?: ViewMode;
@@ -25,6 +26,7 @@ export function Toolbar({
   headerActions,
   leadingActions,
   layout = "default",
+  voiceSearch = false,
   viewMode = "table",
   onViewModeChange,
   showViewModeToggle = true,
@@ -59,7 +61,7 @@ export function Toolbar({
           activeFilterCount={activeFilterCount}
         />
 
-        <SearchInput search={table.search} onSearchChange={table.setSearch} className="lg:w-[220px]" />
+        <SearchInput search={table.search} onSearchChange={table.setSearch} voiceEnabled={voiceSearch} className="lg:w-[220px]" />
 
         {hasSorts && (
           <ActionButton

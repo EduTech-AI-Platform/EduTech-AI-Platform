@@ -8,5 +8,5 @@ export const trainingFormatApi = createBaseApiService<
   TrainingFormatDTO,
   TrainingFormatFilterDTO
 >({
-  path: "/training-formats",
+  path: "/v1/training-formats",
 });

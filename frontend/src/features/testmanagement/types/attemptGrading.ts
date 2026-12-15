@@ -8,6 +8,40 @@ export type ItemGradeStatus =
   | "PENDING_MANUAL"
   | "MANUAL_GRADED";
 
+export type CodeReviewState = "NOT_RUN" | "COMPLETED" | "COMPILE_ERROR";
+
+export type CodeTestStatus =
+  | "PASSED"
+  | "WRONG_ANSWER"
+  | "TIME_LIMIT_EXCEEDED"
+  | "MEMORY_LIMIT_EXCEEDED"
+  | "OUTPUT_LIMIT_EXCEEDED"
+  | "RUNTIME_ERROR"
+  | "UNKNOWN";
+
+export type CodeTestKind = "SAMPLE" | "HIDDEN";
+
+export interface CodeReviewTestDTO {
+  testCaseId: string;
+  kind?: CodeTestKind | null;
+  position: number;
+  verdict: CodeTestStatus;
+  worth: number;
+  earned: number;
+  elapsedMillis: number;
+  input?: string | null;
+  expectedOutput?: string | null;
+  actualOutput?: string | null;
+  errorMessage?: string | null;
+}
+
+export interface CodeReviewDTO {
+  language?: string | null;
+  state: CodeReviewState;
+  compilerMessage?: string | null;
+  tests: CodeReviewTestDTO[];
+}
+
 export interface AttemptGradingChoiceDTO {
   text: string;
   selected: boolean;
@@ -32,6 +66,21 @@ export interface AttemptGradingItemDTO {
   manualComment?: string | null;
   gradedByName?: string | null;
   manualGradedAt?: string | null;
+  code?: CodeReviewDTO | null;
+}
+
+export interface ReleaseAllDTO {
+  released: number;
+  waitingForManualGrading: number;
+  notGradedYet: number;
+}
+
+export interface BankScoreDTO {
+  bankId: string;
+  bankName?: string | null;
+  earned: number;
+  max: number;
+  ungradedCount: number;
 }
 
 export interface AttemptGradingDTO {
@@ -47,6 +96,7 @@ export interface AttemptGradingDTO {
   maxScore?: number | null;
   pendingManualCount: number;
   items: AttemptGradingItemDTO[];
+  banks: BankScoreDTO[];
 }
 
 export interface ManualGradeRequest {

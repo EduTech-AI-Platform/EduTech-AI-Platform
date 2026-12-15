@@ -10,9 +10,18 @@ vi.mock("@/shared/hooks/useCurrentAccess", () => ({ useCurrentAccess: vi.fn() })
 vi.mock("@/features/usermanagement/api/user-account-state.api", () => ({ userAccountStateApi: { transition: vi.fn() } }));
 vi.mock("react-redux", () => ({ useSelector: (select: (state: unknown) => unknown) => select({ auth: { email: "admin@example.com" } }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const target: UserDTO = { id: 2, email: "user@example.com", status: "ACTIVE", isActive: true, accountSetupCompletedAt: "2026-10-27T00:00:00Z" };
-function access(scope = "GLOBAL", permissions = ["USER_SUSPEND", "USER_DEACTIVATE", "USER_REACTIVATE"]) {
-  vi.mocked(useCurrentAccess).mockReturnValue({ data: { roleAssignments: [{ roleCode: "ADMIN", scopeType: scope }], globalPermissionCodes: permissions } } as never);
+const target: UserDTO = { id: 2, email: "user@example.com", status: "ACTIVE", isActive: true, departmentIds: [11], accountSetupCompletedAt: "2026-10-27T00:00:00Z" };
+function access(scope = "GLOBAL", permissions = ["USER_SUSPEND", "USER_DEACTIVATE", "USER_REACTIVATE"], role = "ADMIN", assignedPermissions = permissions) {
+  vi.mocked(useCurrentAccess).mockReturnValue({ data: {
+    roleAssignments: [{ roleCode: role, scopeType: scope }],
+    permissionCodes: assignedPermissions,
+    globalPermissionCodes: permissions,
+    permissionScopes: scope === "DEPARTMENT" ? {
+      USER_SUSPEND: { global: false, departmentIds: [10, 11] },
+      USER_REACTIVATE: { global: false, departmentIds: [10, 11] },
+      USER_DEACTIVATE: { global: false, departmentIds: [10, 11] },
+    } : {},
+  } } as never);
 }
 function mount(user = target, detailed = false, directAction?: "deactivate") {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -65,10 +74,28 @@ describe("account lifecycle actions", () => {
     await waitFor(() => expect(userAccountStateApi.transition).toHaveBeenCalledWith(2, "suspend", { expectedStatus: "ACTIVE", reason: "Investigation" }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["user"] }));
   });
-  it("department administrators and users without permissions have no actions", () => {
-    access("DEPARTMENT"); const view = mount();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument(); view.unmount();
+  it("shows scoped suspend for an in-scope account but never offers scoped deactivate", () => {
+    access("DEPARTMENT", [], "ADMIN", ["USER_SUSPEND", "USER_REACTIVATE"]);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: /Manage account state/ }));
+    expect(screen.getByRole("button", { name: "Suspend account" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Deactivate account" })).not.toBeInTheDocument();
+  });
+  it("hides scoped actions for out-of-scope or deactivated accounts", () => {
+    access("DEPARTMENT", [], "ADMIN", ["USER_SUSPEND", "USER_REACTIVATE"]);
+    const view = mount({ ...target, departmentIds: [99] });
+    expect(screen.queryByRole("button", { name: /Manage account state/ })).not.toBeInTheDocument();
+    view.unmount();
+    mount({ ...target, status: "DEACTIVATED", isActive: false });
+    expect(screen.queryByRole("button", { name: /Manage account state/ })).not.toBeInTheDocument();
+  });
+  it("still hides actions when the user has no permissions", () => {
     access("GLOBAL", []); mount(); expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+  it("uses exact global lifecycle permissions without requiring an ADMIN role", () => {
+    access("GLOBAL", ["USER_DEACTIVATE"], "SECURITY_MANAGER");
+    mount(target, false, "deactivate");
+    expect(screen.getByRole("button", { name: "Deactivate account for user@example.com" })).toBeInTheDocument();
   });
   it("prevents own-account disabling and bypassing invitation setup", () => {
     const view = mount({ ...target, email: "admin@example.com" }); expect(screen.queryByRole("button")).not.toBeInTheDocument(); view.unmount();

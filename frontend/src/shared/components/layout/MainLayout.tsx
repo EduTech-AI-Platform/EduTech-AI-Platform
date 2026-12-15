@@ -1,7 +1,7 @@
-import { useContext, useLayoutEffect, useRef } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { LayoutTitlesContext } from "./layout-context";
-import { SidebarInset, SidebarProvider } from "@/shared/components/ui/sidebar";
+import { LayoutTitlesContext, type LayoutBreadcrumb, type LayoutPageOptions } from "./layout-context";
+import {SidebarInset, SidebarProvider, SidebarTrigger} from "@/shared/components/ui/sidebar";
 import HeaderRight from "@/shared/components/layout/HeaderRight";
 import { SidebarMenu } from "@/shared/components/layout/Sidebar.tsx";
 import DynamicBreadcrumbs from "@/shared/components/layout/DynamicBreadcrumbs.tsx";
@@ -21,10 +21,12 @@ function MainContent({ children, className }: { children: React.ReactNode; class
 export function MainLayoutFrame({
                                children,
                                pathName,
+                               breadcrumbs,
                                footer,
                            }: {
     children: React.ReactNode;
     pathName?: Record<string, string>;
+    breadcrumbs?: LayoutBreadcrumb[];
     footer?: React.ReactNode;
 }) {
     const { activeRole, hasPermission } = usePermissions();
@@ -36,13 +38,14 @@ export function MainLayoutFrame({
                 <StudentNavbar />
 
                 <header className="flex h-14 shrink-0 items-center border-b px-6">
-                    <DynamicBreadcrumbs pathTitles={pathName} variant="student" />
+                    <DynamicBreadcrumbs pathTitles={pathName} items={breadcrumbs} variant="student" />
                 </header>
 
                 <MainContent className="flex flex-1 min-h-0 flex-col overflow-y-auto px-6 pb-6 pt-4 ">
                     {children}
                     {footer}
                 </MainContent>
+                {footer && <footer className="shrink-0 border-t bg-background px-6 py-3">{footer}</footer>}
             </div>
         );
     }
@@ -51,12 +54,17 @@ export function MainLayoutFrame({
         <SidebarProvider>
             <SidebarMenu />
             <SidebarInset className="h-screen flex flex-col overflow-hidden max-h-[calc(100vh-18px)]">
-                <header className="flex h-16 shrink-0 items-center gap-2">
-                    <div className="flex items-center gap-2 px-4 w-full justify-between">
-                        <div className="flex items-center gap-2">
-                            <DynamicBreadcrumbs pathTitles={pathName} />
+                <header className="flex min-h-16 shrink-0 items-center">
+                    <div className="flex w-full flex-wrap items-center gap-y-1 px-2 py-1 md:flex-nowrap md:gap-2 md:px-4 md:py-0">
+                        <div className="flex min-w-0 basis-full items-center gap-1.5 md:flex-1 md:basis-auto">
+                            <SidebarTrigger className="size-11 shrink-0 md:hidden" aria-label="Open navigation menu" title="Open navigation menu" />
+                            <div className="min-w-0 flex-1 overflow-hidden">
+                                <DynamicBreadcrumbs pathTitles={pathName} items={breadcrumbs} compactHome />
+                            </div>
                         </div>
-                        <HeaderRight />
+                        <div className="flex basis-full justify-end md:basis-auto">
+                            <HeaderRight />
+                        </div>
                     </div>
                 </header>
 
@@ -64,19 +72,24 @@ export function MainLayoutFrame({
                     {children}
                     {footer}
                 </MainContent>
+                {footer && <footer className="shrink-0 border-t bg-background px-6 py-3">{footer}</footer>}
             </SidebarInset>
         </SidebarProvider>
     );
 }
 
 /** Existing pages keep their content API; the router owns the persistent chrome. */
-export function MainLayout({ children, pathName, footer }: { children: React.ReactNode; pathName?: Record<string, string>; footer?: React.ReactNode }) {
+export function MainLayout({ children, pathName, breadcrumbs, footer }: Partial<LayoutPageOptions> & { children: React.ReactNode }) {
     const setTitles = useContext(LayoutTitlesContext);
-    const titlesKey = JSON.stringify(pathName ?? {});
+    const optionsKey = JSON.stringify({ pathName: pathName ?? {}, breadcrumbs });
+    const options = useMemo<LayoutPageOptions>(() => ({
+        ...JSON.parse(optionsKey) as Pick<LayoutPageOptions, "pathName" | "breadcrumbs">,
+        footer,
+    }), [footer, optionsKey]);
     useLayoutEffect(() => {
         if (!setTitles) return;
-        setTitles(JSON.parse(titlesKey));
-        return () => setTitles({});
-    }, [setTitles, titlesKey]);
-    return setTitles ? <>{children}{footer}</> : <MainLayoutFrame pathName={pathName} footer={footer}>{children}</MainLayoutFrame>;
+        setTitles(options);
+        return () => setTitles({ pathName: {} });
+    }, [options, setTitles]);
+    return setTitles ? <>{children}</> : <MainLayoutFrame {...options}>{children}</MainLayoutFrame>;
 }

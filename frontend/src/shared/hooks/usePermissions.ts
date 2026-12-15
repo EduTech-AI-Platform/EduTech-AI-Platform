@@ -1,5 +1,5 @@
 import type { RootState } from "@/shared/auth/store/store";
-import { ADMIN_ROLE, normalizePermission, normalizeRole } from "@/shared/utils/rbac.utils";
+import { normalizePermission } from "@/shared/utils/rbac.utils";
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useRoleSwitch } from "@/shared/auth/context/RoleSwitchContext";
@@ -12,9 +12,21 @@ export const usePermissions = () => {
   );
   const { activeRole, viewRole, availableRoles, isPreviewMode } = useRoleSwitch();
   const accessQuery = useCurrentAccess();
+  const access = accessQuery.data;
+  const globalPermissionSet = useMemo(
+    () => new Set((access?.globalPermissionCodes ?? []).map(normalizePermission)),
+    [access?.globalPermissionCodes],
+  );
+  const globalOnlyPermissionSet = useMemo(
+    () => new Set((access?.globalOnlyPermissionCodes ?? []).map(normalizePermission)),
+    [access?.globalOnlyPermissionCodes],
+  );
   const effectivePermissions = useMemo(
-    () => accessQuery.data?.permissionCodes ?? [],
-    [accessQuery.data?.permissionCodes],
+    () => (access?.permissionCodes ?? []).filter((permission) => {
+      const code = normalizePermission(permission);
+      return !globalOnlyPermissionSet.has(code) || globalPermissionSet.has(code);
+    }),
+    [access?.permissionCodes, globalOnlyPermissionSet, globalPermissionSet],
   );
   const effectivePermissionSet = useMemo(
     () => new Set(effectivePermissions.map(normalizePermission)),
@@ -31,19 +43,33 @@ export const usePermissions = () => {
     rolePermissions: {},
   };
 
-  const isAdmin = normalizeRole(activeRole) === ADMIN_ROLE;
-
-  const hasPermission = (permission: string): boolean =>
-    isDevAuthBypassEnabled || isAdmin || effectivePermissionSet.has(normalizePermission(permission));
+  // Role preview changes presentation only. All permission checks use server access data.
+  const hasPermission = (permission: string): boolean => {
+    if (isDevAuthBypassEnabled) return true;
+    const code = normalizePermission(permission);
+    return effectivePermissionSet.has(code)
+      && (!globalOnlyPermissionSet.has(code) || globalPermissionSet.has(code));
+  };
 
   const hasAnyPermission = (requiredPermissions: string[]): boolean =>
-    isAdmin || requiredPermissions.some(hasPermission);
+    requiredPermissions.some(hasPermission);
 
   const hasAllPermissions = (requiredPermissions: string[]): boolean =>
-    isAdmin || requiredPermissions.every(hasPermission);
+    requiredPermissions.every(hasPermission);
 
   const canAccessResource = (resource: string, action: string): boolean =>
-    isAdmin || hasPermission(`${resource.toUpperCase()}_${action.toUpperCase()}`);
+    hasPermission(resource.toUpperCase() + "_" + action.toUpperCase());
+
+  const hasGlobalPermission = (permission: string): boolean =>
+    isDevAuthBypassEnabled || globalPermissionSet.has(normalizePermission(permission));
+
+  const canAccessDepartment = (permission: string, departmentId: number): boolean => {
+    if (!hasPermission(permission)) return false;
+    const scope = Object.entries(access?.permissionScopes ?? {})
+      .find(([code]) => normalizePermission(code) === normalizePermission(permission))?.[1];
+    return globalPermissionSet.has(normalizePermission(permission))
+      || (scope?.departmentIds ?? []).includes(departmentId);
+  };
 
   return {
     user,
@@ -52,11 +78,15 @@ export const usePermissions = () => {
     availableRoles,
     isPreviewMode,
     effectivePermissions,
-    access: accessQuery.data,
+    access,
     isAccessLoading: !isDevAuthBypassEnabled && accessQuery.isLoading,
     hasPermission,
     hasAnyPermission,
     hasAllPermissions,
     canAccessResource,
+    hasGlobalPermission,
+    canAccessDepartment,
+    isAccessError: !isDevAuthBypassEnabled && accessQuery.isError,
+    refetchAccess: accessQuery.refetch,
   };
 };

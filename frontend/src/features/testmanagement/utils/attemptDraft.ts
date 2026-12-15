@@ -7,10 +7,10 @@ import {
   type PickedAnswers,
 } from "@/features/testmanagement/utils/attempt.utils";
 import {
-  charLimit,
-  isTextQuestion,
-  type TextAnswers,
-} from "@/features/testmanagement/utils/attemptText";
+  holdsTypedText,
+  typedTextLimit,
+} from "@/features/testmanagement/utils/attemptCode";
+import { type TextAnswers } from "@/features/testmanagement/utils/attemptText";
 
 export type DraftStatus = "idle" | "saved" | "unavailable";
 
@@ -87,10 +87,10 @@ export function cleanTexts(
   }
   const stored = texts as Record<string, unknown>;
   const clean: TextAnswers = {};
-  for (const question of questions.filter(isTextQuestion)) {
+  for (const question of questions.filter(holdsTypedText)) {
     const value = stored[question.id];
     if (typeof value === "string" && value.trim()) {
-      clean[question.id] = value.slice(0, charLimit(question));
+      clean[question.id] = value.slice(0, typedTextLimit(question));
     }
   }
   return clean;

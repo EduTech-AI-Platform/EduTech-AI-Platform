@@ -2,7 +2,7 @@ import type { BaseDTO, BaseFilter } from "@/shared/types/common/base";
 
 export interface SkillDTO extends BaseDTO {
     code?: string;
-    categoryId?: number;
+    categoryId?: string | number;
     categoryName?: string;
     name?: string;
     isActive?: boolean;

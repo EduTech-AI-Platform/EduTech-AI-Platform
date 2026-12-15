@@ -18,7 +18,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import type { ValidationErrorResponse } from "@/shared/types/common/error";
@@ -165,6 +165,7 @@ export function useProTable(api: any, schema: EntitySchema, options: UseProTable
   const [search, setSearch] = useState<string>("");
 
   const [selected, setSelected] = useState<any[]>([]);
+  const [auditDetailsOpen, setAuditDetailsOpen] = useState(false);
 
   const [editingRow, setEditingRow] = useState<any | null>(null);
   const [isFormOpen, setFormOpen] = useState(false);
@@ -275,7 +276,10 @@ export function useProTable(api: any, schema: EntitySchema, options: UseProTable
       });
       return res.content;
     },
-    enabled: hasAuditUserFields && !!options.auditUserApi && permission.canRead,
+    enabled: hasAuditUserFields
+      && !!options.auditUserApi
+      && permission.canRead
+      && (columnVisibility.createdBy === true || columnVisibility.updatedBy === true || auditDetailsOpen),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -730,6 +734,9 @@ export function useProTable(api: any, schema: EntitySchema, options: UseProTable
     }
   };
 
+  const setPage = useCallback((page: number) => setPagination((prev) => ({ ...prev, page })), []);
+  const setSize = useCallback((size: number) => setPagination((prev) => ({ ...prev, size })), []);
+
   return {
     schema: resolvedSchema,
 
@@ -743,8 +750,9 @@ export function useProTable(api: any, schema: EntitySchema, options: UseProTable
     sortState,
     toggleSort,
     clearSort,
-    setPage: (page: number) => setPagination((prev) => ({ ...prev, page })),
-    setSize: (size: number) => setPagination((prev) => ({ ...prev, size })),
+    setPage,
+    setSize,
+    setAuditDetailsOpen,
 
     filters,
     setFilters,

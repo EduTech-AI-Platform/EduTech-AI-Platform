@@ -1,10 +1,11 @@
 import axiosInstance from "@/shared/api/axios";
-import type { CandidateAssessmentOverviewDTO } from "@/features/testmanagement/types/candidateOverview";
+import type { CandidateAssessmentOverviewPageDTO } from "@/features/testmanagement/types/candidateOverview";
 
 export const candidateOverviewApi = {
-  assessments: async (): Promise<CandidateAssessmentOverviewDTO[]> => {
-    const response = await axiosInstance.get<CandidateAssessmentOverviewDTO[]>(
+  assessments: async (page: number, size: number): Promise<CandidateAssessmentOverviewPageDTO> => {
+    const response = await axiosInstance.get<CandidateAssessmentOverviewPageDTO>(
       "/v1/candidates/assessments",
+      { params: { page, size } },
     );
     return response.data;
   },

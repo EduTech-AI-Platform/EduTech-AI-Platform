@@ -34,6 +34,25 @@ export interface DepartmentDashboardStats {
     totalInstructors: number;
 }
 
+export interface AiInsightRequest {
+    departmentName?: string;
+    locationName?: string;
+    totalClasses?: number;
+    totalTrainees?: number;
+    totalInstructors?: number;
+    totalUsers?: number;
+    year?: number | null;
+    ongoingClasses?: number;
+    pendingGrading?: number;
+    attendanceRate?: number;
+}
+
+export interface AiInsightResponse {
+    insight: string;
+    source: "ai" | "fallback";
+    generatedAt: string;
+}
+
 
 export const dashboardApi = {
     getStats: async (): Promise<DashboardStats> => {
@@ -56,6 +75,10 @@ export const dashboardApi = {
     getDepartmentStats: async (departmentId: number): Promise<DepartmentDashboardStats> => {
         const res = await axiosInstance.get(`/dashboard/departments/${departmentId}/stats`);
         return res.data?.data || res.data;
+    },
+    getAiInsight: async (payload: AiInsightRequest): Promise<AiInsightResponse> => {
+        const res = await axiosInstance.post("/dashboard/ai-insight", payload);
+        return res.data?.data ?? res.data;
     },
 };
 

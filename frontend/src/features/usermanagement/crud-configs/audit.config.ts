@@ -76,18 +76,6 @@ const auditSchema: EntitySchema = {
       visible: false,
     },
     {
-      name: "beforeState",
-      label: "Before State",
-      type: "textarea",
-      visible: false,
-    },
-    {
-      name: "afterState",
-      label: "After State",
-      type: "textarea",
-      visible: false,
-    },
-    {
       name: "description",
       label: "Details",
       type: "textarea",

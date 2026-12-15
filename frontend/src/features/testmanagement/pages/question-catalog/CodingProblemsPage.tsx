@@ -1,10 +1,13 @@
+import { hasPendingQuestionMediaUploads } from "@/features/testmanagement/api/questionMedia.api";
+import { QuestionContentEditor } from "@/features/testmanagement/components/QuestionContentEditor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Code2, Download, Eye, FileUp, LoaderCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, Code2, Download, Eye, Import, LoaderCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { questionApi, questionBankApi } from "@/features/testmanagement/api";
-import type { CodingLanguage, CodingQuestionConfigDTO, CodingTestCaseDTO, QuestionDTO } from "@/features/testmanagement/types";
+import { SearchableQuestionBankSelect } from "@/features/testmanagement/components/SearchableQuestionBankSelect";
+import type { CodingLanguage, CodingQuestionConfigDTO, CodingTestCaseDTO, QuestionBankDTO, QuestionDTO } from "@/features/testmanagement/types";
 import { MainLayout } from "@/shared/components/layout/MainLayout";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -16,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/shared/components/ui/textarea";
 import { ListCardHeader } from "@/shared/components/datatable/table/ListCardHeader";
 import { PaginationFooter } from "@/shared/components/datatable/table/PaginationFooter";
+import { usePermissions } from "@/shared/hooks/usePermissions";
 
 const CODING_BANK_PAGE_SIZE = 10;
 
@@ -106,40 +110,61 @@ export default function CodingProblemsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { id: routeProblemId } = useParams();
+  const listRestoreState = location.state as { restoreCodingBankList?: { page?: number; search?: string; library?: "MY" | "FA" }; codingBankList?: { page?: number; search?: string; library?: "MY" | "FA" } } | null;
+  const restoredList = listRestoreState?.restoreCodingBankList ?? listRestoreState?.codingBankList;
+  const { hasPermission, activeRole } = usePermissions();
+  const isAdmin = activeRole?.toUpperCase() === "ADMIN";
+  const isTeacher = ["TEACHER", "INSTRUCTOR"].includes(activeRole?.toUpperCase() ?? "");
+  const [teacherLibrary, setTeacherLibrary] = useState<"MY" | "FA">(restoredList?.library ?? "MY");
+  const libraryScope = isTeacher ? teacherLibrary : isAdmin ? "FA" : undefined;
   const isEditorPage = location.pathname.endsWith("/create") || location.pathname.endsWith("/edit");
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<QuestionDTO | null>(null);
   const [form, setForm] = useState<QuestionDTO>(emptyProblem());
-  const [viewingBankId, setViewingBankId] = useState<string | null>(null);
-  const [bankSearch, setBankSearch] = useState("");
-  const [bankPage, setBankPage] = useState(0);
+  const [bankSearch, setBankSearch] = useState(restoredList?.search ?? "");
+  const [bankPage, setBankPage] = useState(restoredList?.page ?? 0);
   const [importOpen, setImportOpen] = useState(false);
   const [importBankId, setImportBankId] = useState("");
+  const [importBankLocked, setImportBankLocked] = useState(false);
+  const [returnToBankDetails, setReturnToBankDetails] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
 
   const banksQuery = useQuery({
-    queryKey: ["questionBanks", "coding-problems"],
-    queryFn: () => questionBankApi.getVisiblePage({ page: 0, size: 100 }, undefined, { ids: [], questionType: "CODING", status: "DRAFT" }),
+    queryKey: ["questionBanks", "coding-problems", "drafts", libraryScope],
+    queryFn: () => questionBankApi.getVisiblePage({ page: 0, size: 100 }, undefined, { ids: [], questionTypes: ["CODING"], status: "DRAFT", libraryScope }),
   });
   const banks = banksQuery.data?.content ?? banksQuery.data?.items ?? [];
+  useEffect(() => {
+    const requestedBankId = new URLSearchParams(location.search).get("importBankId");
+    if (isEditorPage || !requestedBankId) return;
+    let cancelled = false;
+    navigate(location.pathname, { replace: true });
+    questionBankApi.getById(requestedBankId).then((requestedBank) => {
+      if (cancelled) return;
+      if (requestedBank.questionType !== "CODING" || requestedBank.status !== "DRAFT") {
+        toast.error("This Draft Coding Question Bank is unavailable for import.");
+        return;
+      }
+      setImportBankId(requestedBankId);
+      setImportBankLocked(true);
+      setReturnToBankDetails(true);
+      setImportFile(null);
+      setImportOpen(true);
+    }).catch((error) => {
+      if (!cancelled) toast.error(explainError(error));
+    });
+    return () => { cancelled = true; };
+  }, [isEditorPage, location.pathname, location.search, navigate]);
   const codingBanksQuery = useQuery({
-    queryKey: ["questionBanks", "coding-problems", "all-statuses"],
-    queryFn: () => questionBankApi.getVisiblePage({ page: 0, size: 100 }, undefined, { ids: [], questionType: "CODING" }),
+    queryKey: ["questionBanks", "coding-problems", "all-statuses", libraryScope],
+    queryFn: () => questionBankApi.getVisiblePage({ page: 0, size: 100 }, undefined, { ids: [], questionType: "CODING", libraryScope, status: isTeacher && teacherLibrary === "FA" ? "PUBLISHED" : undefined }),
   });
   const codingBanks = codingBanksQuery.data?.content ?? codingBanksQuery.data?.items ?? [];
   const filteredCodingBanks = codingBanks.filter((bank) => bank.name?.toLowerCase().includes(bankSearch.trim().toLowerCase()));
   const totalBankPages = Math.max(1, Math.ceil(filteredCodingBanks.length / CODING_BANK_PAGE_SIZE));
   const safeBankPage = Math.min(bankPage, totalBankPages - 1);
   const visibleCodingBanks = filteredCodingBanks.slice(safeBankPage * CODING_BANK_PAGE_SIZE, (safeBankPage + 1) * CODING_BANK_PAGE_SIZE);
-  const viewingBank = codingBanks.find((bank) => String(bank.id) === viewingBankId);
-  const bankProblemsQuery = useQuery({
-    queryKey: ["codingProblems", "bank", viewingBankId],
-    queryFn: () => questionApi.getPage({ page: 0, size: 100, sort: "updatedAt,desc" }, undefined, {
-      ids: [], type: "CODING", bankId: viewingBankId ?? undefined,
-    }),
-    enabled: Boolean(viewingBankId),
-  });
-  const bankProblems = (bankProblemsQuery.data?.content ?? bankProblemsQuery.data?.items ?? []).filter((problem) => problem.type === "CODING");
+  const listNavigationState = { codingBankList: { page: safeBankPage, search: bankSearch, library: teacherLibrary }, listPath: location.pathname };
   useEffect(() => {
     if (!isEditorPage) return;
     if (!routeProblemId) {
@@ -161,12 +186,12 @@ export default function CodingProblemsPage() {
   }, [isEditorPage, routeProblemId, location.state, location.search]);
   const saveMutation = useMutation({
     mutationFn: async (payload: QuestionDTO) => editing
-      ? questionApi.update(String(editing.id), { ...payload, expectedLockVersion: editing.lockVersion })
+      ? questionApi.update(String(editing.id), { ...payload, expectedUpdatedAt: editing.updatedAt })
       : questionApi.create(payload),
-    onSuccess: async () => {
+    onSuccess: async (_result, payload) => {
       await queryClient.invalidateQueries({ queryKey: ["codingProblems"] });
       await queryClient.invalidateQueries({ queryKey: ["questions"] });
-      navigate("/coding-problems");
+      navigate(payload.bankId ? `/coding-problems/banks/${payload.bankId}` : "/coding-problems");
       toast.success(editing ? "Coding problem updated." : "Coding problem created and activated.");
     },
     onError: (error) => toast.error(explainError(error)),
@@ -181,18 +206,39 @@ export default function CodingProblemsPage() {
     },
     onError: (error) => toast.error(explainError(error)),
   });
+  const archiveBankMutation = useMutation({
+    mutationFn: (bank: QuestionBankDTO) => questionBankApi.archive(String(bank.id), { expectedUpdatedAt: bank.updatedAt }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["questionBanks"] });
+      toast.success("Coding Question Bank archived.");
+    },
+    onError: (error) => toast.error(explainError(error)),
+  });
   const importMutation = useMutation({
     mutationFn: () => questionApi.importQuestions(importBankId, importFile as File),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ["codingProblems"] });
       setImportOpen(false);
+      setImportBankLocked(false);
+      if (returnToBankDetails) navigate(`/coding-problems/banks/${importBankId}`, { state: listNavigationState });
+      setReturnToBankDetails(false);
       setImportFile(null);
       toast.success(`Imported ${result.importedCount} coding problems.`);
     },
     onError: (error) => toast.error(explainError(error)),
   });
-
-  const openCreate = () => navigate("/coding-problems/create");
+  const exportCodingBank = async (bank: QuestionBankDTO) => {
+    try {
+      const blob = await questionApi.exportQuestions({ ids: [], bankId: String(bank.id), type: "CODING" });
+      const safeName = (bank.name || "coding-bank").replace(/[<>:"/\\|?*]/g, "_");
+      download(blob, `${safeName}-questions.xlsx`);
+    } catch (error) {
+      toast.error(explainError(error));
+    }
+  };
+  const canManageBank = (bank: QuestionBankDTO) => hasPermission("QUESTION_BANK_UPDATE") && (isAdmin
+    ? bank.shared === true || bank.createdBy == null
+    : bank.shared !== true);
   const updateConfig = (patch: Partial<CodingQuestionConfigDTO>) => setForm((current) => ({
     ...current,
     codingConfig: { ...emptyProblem().codingConfig!, ...current.codingConfig, ...patch },
@@ -203,6 +249,7 @@ export default function CodingProblemsPage() {
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (hasPendingQuestionMediaUploads()) { toast.error("Finish or dismiss media uploads before saving."); return; }
     const message = problemError(form);
     if (message) return toast.error(message);
     saveMutation.mutate({
@@ -215,15 +262,16 @@ export default function CodingProblemsPage() {
 
   const editorForm = (
     <form onSubmit={submit} className="mx-auto w-full max-w-5xl space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]"><div className="grid content-start gap-2"><Label>Question Bank (required)</Label><Select value={form.bankId ?? ""} onValueChange={(value) => setForm((current) => ({ ...current, bankId: value }))} disabled={Boolean(editing) || banks.length === 0}><SelectTrigger className="w-full"><SelectValue placeholder="Choose a coding Question Bank" /></SelectTrigger><SelectContent>{banks.map((bank) => <SelectItem key={String(bank.id)} value={String(bank.id)}>{bank.name}</SelectItem>)}</SelectContent></Select>{!editing && <Button asChild type="button" variant="outline" className="justify-start"><Link to="/coding-problems/banks/create">Create a coding Question Bank</Link></Button>}{!editing && !banksQuery.isLoading && banks.length === 0 && <p className="text-xs text-amber-700">No active coding banks yet. Create one here to attach this problem.</p>}</div><div className="grid content-start gap-2"><Label>Difficulty</Label><Select value={form.difficulty ?? "EASY"} onValueChange={(value) => setForm((current) => ({ ...current, difficulty: value as QuestionDTO["difficulty"] }))}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="EASY">Easy</SelectItem><SelectItem value="MEDIUM">Medium</SelectItem><SelectItem value="HARD">Hard</SelectItem></SelectContent></Select></div><div className="grid content-start gap-2"><Label>Points</Label><Input type="number" min="0.25" max="100" step="0.25" value={form.points ?? 1} onChange={(event) => setForm((current) => ({ ...current, points: Number(event.target.value) }))} /></div></div>
-      <div className="grid gap-2"><Label>Problem statement (Markdown)</Label><Textarea rows={9} value={form.content ?? ""} onChange={(event) => setForm((current) => ({ ...current, content: event.target.value }))} placeholder="# Problem title\nDescribe the task, input, output, and examples." /></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]"><div className="grid content-start gap-2"><Label>Question Bank (required)</Label><SearchableQuestionBankSelect value={form.bankId ?? ""} banks={banks} onChange={(value) => setForm((current) => ({ ...current, bankId: value }))} placeholder={banksQuery.isLoading ? "Loading Draft banks..." : "Choose a coding Question Bank"} disabled={Boolean(editing) || banksQuery.isLoading || banks.length === 0} />{!editing && <Button asChild type="button" variant="outline" className="justify-start"><Link to="/coding-problems/banks/create">Create a coding Question Bank</Link></Button>}{!editing && !banksQuery.isLoading && banks.length === 0 && <p className="text-xs text-amber-700">No Draft coding banks available. Create or move a bank to Draft before attaching this problem.</p>}</div><div className="grid content-start gap-2"><Label>Difficulty</Label><Select value={form.difficulty ?? "EASY"} onValueChange={(value) => setForm((current) => ({ ...current, difficulty: value as QuestionDTO["difficulty"] }))}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="EASY">Easy</SelectItem><SelectItem value="MEDIUM">Medium</SelectItem><SelectItem value="HARD">Hard</SelectItem></SelectContent></Select></div><div className="grid content-start gap-2"><Label>Points</Label><Input type="number" min="0.25" max="100" step="0.25" value={form.points ?? 1} onChange={(event) => setForm((current) => ({ ...current, points: Number(event.target.value) }))} /></div></div>
+      <div className="grid gap-2"><Label>Problem statement (Markdown)</Label><QuestionContentEditor id="coding-problem-content" questionId={editing?.id ? String(editing.id) : undefined} maxLength={10000} rows={9} value={form.content ?? ""} onChange={(content) => setForm((current) => ({ ...current, content }))} placeholder="Describe the task, input, output, and examples." /></div>
+      <div className="grid gap-2"><Label htmlFor="coding-explanation">Explanation</Label><QuestionContentEditor id="coding-explanation" questionId={editing?.id ? String(editing.id) : undefined} maxLength={10000} rows={3} value={form.explanation ?? ""} onChange={(explanation) => setForm((current) => ({ ...current, explanation }))} placeholder="Explain the answer" /></div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><div className="grid gap-2"><Label>Estimated duration (sec)</Label><Input type="number" min="10" max="7200" value={form.estimatedDurationSeconds ?? 900} onChange={(event) => setForm((current) => ({ ...current, estimatedDurationSeconds: Number(event.target.value) }))} /></div><div className="grid gap-2"><Label>Time limit (ms)</Label><Input type="number" min="100" max="30000" value={form.codingConfig?.timeLimitMs ?? 2000} onChange={(event) => updateConfig({ timeLimitMs: Number(event.target.value) })} /></div><div className="grid gap-2"><Label>Memory limit (MB)</Label><Input type="number" min="16" max="2048" value={form.codingConfig?.memoryLimitMb ?? 256} onChange={(event) => updateConfig({ memoryLimitMb: Number(event.target.value) })} /></div><div className="grid gap-2"><Label>Process limit</Label><Input type="number" min="1" max="16" value={form.codingConfig?.processLimit ?? 1} onChange={(event) => updateConfig({ processLimit: Number(event.target.value) })} /></div></div>
       <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label>Input description</Label><Textarea rows={5} className="min-h-32 resize-y" value={form.codingConfig?.inputDescription ?? ""} onChange={(event) => updateConfig({ inputDescription: event.target.value })} placeholder="Describe the input format and constraints." /></div><div className="grid gap-2"><Label>Output description</Label><Textarea rows={5} className="min-h-32 resize-y" value={form.codingConfig?.outputDescription ?? ""} onChange={(event) => updateConfig({ outputDescription: event.target.value })} placeholder="Describe the expected output format." /></div></div>
       <div className="grid gap-2"><Label>Constraints</Label><Textarea rows={3} className="resize-y" value={form.codingConfig?.constraints ?? ""} onChange={(event) => updateConfig({ constraints: event.target.value })} /></div>
       <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 text-sm font-medium">Sandbox policy settings</legend><p className="text-xs text-muted-foreground">Stored for the future execution service. Code execution and policy enforcement are not available in this application yet.</p><div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.codingConfig?.networkAccessAllowed ?? false} onChange={(event) => updateConfig({ networkAccessAllowed: event.target.checked })} />Allow network access</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.codingConfig?.fileSystemAccessAllowed ?? false} onChange={(event) => updateConfig({ fileSystemAccessAllowed: event.target.checked })} />Allow file system access</label></div></fieldset>
       <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 text-sm font-medium">Supported languages</legend><div className="flex flex-wrap gap-5">{languageOptions.map((option) => { const languages = form.codingConfig?.languages ?? []; const selected = languages.some((language) => language.language === option.value); return <label key={option.value} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected} onChange={() => updateConfig({ languages: selected ? languages.filter((language) => language.language !== option.value) : [...languages, { language: option.value, starterCode: "" }] })} />{option.label}</label>; })}</div>{(form.codingConfig?.languages ?? []).map((language) => <div key={language.language} className="grid gap-2"><Label>{language.language} starter code</Label><Textarea rows={4} className="font-mono text-xs" value={language.starterCode} onChange={(event) => updateConfig({ languages: form.codingConfig!.languages.map((item) => item.language === language.language ? { ...item, starterCode: event.target.value } : item) })} /></div>)}</fieldset>
       <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 text-sm font-medium">Test cases</legend><p className="text-sm text-muted-foreground">Total case points: <span className="font-medium text-foreground">{(form.codingConfig?.testCases ?? []).reduce((total, testCase) => total + testCase.points, 0).toFixed(2)} / {Number(form.points ?? 0).toFixed(2)}</span>. The total must match the problem points.</p>{(["SAMPLE", "HIDDEN"] as const).map((visibility) => <section key={visibility} className="space-y-3"><div className="flex items-center justify-between"><div><h3 className="text-sm font-semibold">{visibility === "SAMPLE" ? "Sample cases" : "Hidden cases"}</h3><p className="text-xs text-muted-foreground">{visibility === "SAMPLE" ? "Examples visible in the review." : "Private checks for assessment evaluation."}</p></div><Button type="button" variant="outline" size="sm" onClick={() => updateConfig({ testCases: [...(form.codingConfig?.testCases ?? []), blankCase(visibility, form.codingConfig?.testCases.length ?? 0)] })}><Plus className="mr-1 h-4 w-4" /> Add case</Button></div>{(form.codingConfig?.testCases ?? []).map((testCase, index) => testCase.visibility === visibility && <div key={`${visibility}-${index}`} className="grid gap-3 rounded-md border bg-muted/10 p-3 sm:grid-cols-[1fr_1fr_100px_auto]"><div className="grid gap-1"><Label>Input</Label><Textarea rows={3} value={testCase.input} onChange={(event) => updateCase(index, { input: event.target.value })} /></div><div className="grid gap-1"><Label>Expected output</Label><Textarea rows={3} value={testCase.expectedOutput} onChange={(event) => updateCase(index, { expectedOutput: event.target.value })} /></div><div className="grid gap-1"><Label>Points</Label><Input type="number" min="0" step="0.01" value={testCase.points} onChange={(event) => updateCase(index, { points: Number(event.target.value) })} /></div><Button type="button" size="icon" variant="ghost" className="self-end text-destructive" aria-label="Remove test case" onClick={() => updateConfig({ testCases: (form.codingConfig?.testCases ?? []).filter((_, itemIndex) => itemIndex !== index).map((item, itemIndex) => ({ ...item, orderIndex: itemIndex })) })}><Trash2 className="h-4 w-4" /></Button></div>)}</section>)}</fieldset>
-      <div className="flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => navigate("/coding-problems")}>Cancel</Button><Button type="submit" disabled={saveMutation.isPending || (!editing && (banksQuery.isLoading || banks.length === 0))}>{saveMutation.isPending ? "Saving..." : editing ? "Save changes" : "Create active problem"}</Button></div>
+      <div className="sticky bottom-0 z-20 -mx-6 -mb-6 flex justify-end gap-3 border-t bg-background/95 px-6 py-4 shadow-[0_-8px_18px_-16px_rgba(0,0,0,0.8)] backdrop-blur"><Button type="button" variant="outline" onClick={() => navigate("/coding-problems")}>Cancel</Button><Button type="submit" disabled={saveMutation.isPending || (!editing && (banksQuery.isLoading || banks.length === 0))}>{saveMutation.isPending ? "Saving..." : editing ? "Save changes" : "Create active problem"}</Button></div>
     </form>
   );
 
@@ -231,8 +279,9 @@ export default function CodingProblemsPage() {
     {!isEditorPage && <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground"><Code2 className="h-4 w-4 text-primary" /> Assessment management</div><h1 className="text-3xl font-semibold tracking-tight">Coding Problems</h1><p className="mt-1 text-muted-foreground">Create, review, and maintain coding problems and their test cases.</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to="/coding-problems/banks/create"><Plus className="mr-2 h-4 w-4" /> New Question Bank</Link></Button><Button variant="outline" onClick={() => setImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Import</Button><Button variant="outline" onClick={async () => { try { download(await questionApi.exportQuestions({ ids: [], type: "CODING" }), "coding-problems.xlsx"); } catch (error) { toast.error(explainError(error)); } }}>Export</Button><Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" /> New problem</Button></div>
+      <div className="flex flex-wrap gap-2">{hasPermission("QUESTION_BANK_IMPORT") && <Button variant="outline" onClick={() => setImportOpen(true)}><Import className="mr-2 h-4 w-4" /> Import</Button>}{hasPermission("QUESTION_BANK_CREATE") && <Button asChild><Link to="/coding-problems/banks/create"><Plus className="mr-2 h-4 w-4" /> Add new</Link></Button>}</div>
       </div>
+      {(isTeacher || isAdmin) && <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-1.5 shadow-sm">{isTeacher && <Button type="button" variant={teacherLibrary === "MY" ? "default" : "ghost"} onClick={() => { setBankPage(0); setImportBankId(""); setTeacherLibrary("MY"); }}>My library</Button>}<Button type="button" variant={!isTeacher || teacherLibrary === "FA" ? "default" : "ghost"} onClick={() => { setBankPage(0); setImportBankId(""); if (isTeacher) setTeacherLibrary("FA"); }}>FA library</Button></div>}
       <Card className="overflow-hidden py-0">
         <ListCardHeader className="justify-between" summary={codingBanks.length > 0 ? `Showing ${filteredCodingBanks.length} of ${codingBanks.length} banks` : undefined}>
           <div className="relative w-full sm:w-[220px]"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="h-10 pl-9" placeholder="Search banks..." value={bankSearch} onChange={(event) => { setBankPage(0); setBankSearch(event.target.value); }} /></div>
@@ -242,18 +291,17 @@ export default function CodingProblemsPage() {
             : codingBanksQuery.isError ? <div className="p-8 text-center text-sm text-destructive">Unable to load coding Question Banks.</div>
               : codingBanks.length === 0 ? <div className="p-8 text-center text-sm text-muted-foreground">No coding Question Banks found. Create one to organize your problems.</div>
                 : filteredCodingBanks.length === 0 ? <div className="p-8 text-center text-sm text-muted-foreground">No coding Question Banks match this search.</div>
-                : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-muted/20 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="w-14 px-5 py-3 font-medium">#</th><th className="px-5 py-3 font-medium">Question Bank</th><th className="px-4 py-3 font-medium">Problems</th><th className="px-4 py-3 font-medium">Status</th><th className="px-5 py-3 text-right font-medium">Actions</th></tr></thead><tbody className="divide-y">{visibleCodingBanks.map((bank, index) => { const count = bank.questionCount ?? 0; return <tr key={String(bank.id)} className="hover:bg-muted/20"><td className="px-5 py-4 text-muted-foreground">{safeBankPage * CODING_BANK_PAGE_SIZE + index + 1}</td><td className="px-5 py-4 font-medium">{bank.name}</td><td className="px-4 py-4 text-muted-foreground">{bank.questionCount ?? "—"}</td><td className="px-4 py-4"><Badge variant={bank.status === "PUBLISHED" ? "default" : "secondary"}>{bank.status ?? "UNKNOWN"}</Badge></td><td className="px-5 py-4"><div className="flex justify-end gap-1">{count > 0 && <Button size="icon" variant="ghost" title="View problems" aria-label="View problems" onClick={() => setViewingBankId(String(bank.id))}><Eye className="h-4 w-4" /></Button>}{bank.status === "DRAFT" && <Button size="icon" variant="ghost" title="New problem" aria-label="New problem" onClick={() => navigate(`/coding-problems/create?bankId=${bank.id}`)}><Plus className="h-4 w-4" /></Button>}{count === 0 && <Button size="icon" variant="ghost" className="text-destructive" title="Delete empty Question Bank" aria-label="Delete empty Question Bank" disabled={deleteBankMutation.isPending} onClick={() => { if (window.confirm(`Delete empty Question Bank “${bank.name}”?`)) deleteBankMutation.mutate(String(bank.id)); }}><Trash2 className="h-4 w-4" /></Button>}</div></td></tr>; })}</tbody></table></div>}
+                : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-muted/20 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="w-14 px-5 py-3 font-medium">#</th><th className="px-5 py-3 font-medium">Question Bank</th><th className="px-4 py-3 font-medium">Problems</th><th className="px-4 py-3 font-medium">Status</th><th className="px-5 py-3 text-right font-medium">Actions</th></tr></thead><tbody className="divide-y">{visibleCodingBanks.map((bank, index) => { const count = bank.questionCount ?? 0; return <tr key={String(bank.id)} className="hover:bg-muted/20"><td className="px-5 py-4 text-muted-foreground">{safeBankPage * CODING_BANK_PAGE_SIZE + index + 1}</td><td className="cursor-pointer px-5 py-4 font-medium hover:underline" onClick={() => navigate(`/coding-problems/banks/${bank.id}`, { state: listNavigationState })}>{bank.name}</td><td className="px-4 py-4 text-muted-foreground">{bank.questionCount ?? "—"}</td><td className="px-4 py-4"><Badge variant={bank.status === "PUBLISHED" ? "default" : "secondary"}>{bank.status ?? "UNKNOWN"}</Badge></td><td className="px-5 py-4"><div className="flex justify-end gap-1">{hasPermission("QUESTION_BANK_EXPORT") && <Button size="icon" variant="ghost" title="Export Coding Question Bank" aria-label="Export Coding Question Bank" onClick={() => void exportCodingBank(bank)}><Download className="h-4 w-4" /></Button>}{bank.status === "PUBLISHED" && hasPermission("QUESTION_BANK_READ") && <Button size="icon" variant="ghost" title="View Coding Question Bank" aria-label="View Coding Question Bank" onClick={() => navigate(`/coding-problems/banks/${bank.id}`, { state: listNavigationState })}><Eye className="h-4 w-4" /></Button>}{bank.status === "DRAFT" && canManageBank(bank) && <Button size="icon" variant="ghost" title="Edit Coding Question Bank" aria-label="Edit Coding Question Bank" onClick={() => navigate(`/coding-problems/banks/${bank.id}`, { state: listNavigationState })}><Pencil className="h-4 w-4" /></Button>}{(bank.status === "PUBLISHED" || bank.status === "DRAFT") && canManageBank(bank) && <Button size="icon" variant="ghost" className="text-amber-700" title="Archive Question Bank" aria-label="Archive Question Bank" disabled={archiveBankMutation.isPending} onClick={() => { if (window.confirm(`Archive Coding Question Bank �${bank.name}�?`)) archiveBankMutation.mutate(bank); }}><Archive className="h-4 w-4" /></Button>}{bank.status === "ARCHIVED" && hasPermission("QUESTION_BANK_READ") && <Button size="icon" variant="ghost" title="View Coding Question Bank" aria-label="View Coding Question Bank" onClick={() => navigate(`/coding-problems/banks/${bank.id}`, { state: listNavigationState })}><Eye className="h-4 w-4" /></Button>}{bank.status === "ARCHIVED" && count === 0 && canManageBank(bank) && <Button size="icon" variant="ghost" className="text-destructive" title="Delete empty Question Bank" aria-label="Delete empty Question Bank" disabled={deleteBankMutation.isPending} onClick={() => { if (window.confirm(`Delete empty Question Bank �${bank.name}�?`)) deleteBankMutation.mutate(String(bank.id)); }}><Trash2 className="h-4 w-4" /></Button>}</div></td></tr>; })}</tbody></table></div>}
           {!codingBanksQuery.isLoading && !codingBanksQuery.isError && filteredCodingBanks.length > 0 && <PaginationFooter page={safeBankPage} totalPages={totalBankPages} onPageChange={setBankPage} />}
         </CardContent>
       </Card>
     </div>}
 
     {isEditorPage && <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-6">
-      <Button asChild variant="outline" size="sm" className="self-start"><Link to="/coding-problems"><ArrowLeft className="mr-2 h-4 w-4" /> Back to coding problems</Link></Button>
+      <Button asChild variant="outline" size="sm" className="self-start"><Link to={form.bankId ? `/coding-problems/banks/${form.bankId}` : "/coding-problems"}><ArrowLeft className="mr-2 h-4 w-4" /> Back</Link></Button>
       <Card><CardHeader><CardTitle>{editing ? "Edit coding problem" : "Create coding problem"}</CardTitle><CardDescription>Save the problem as active after the required content and test cases pass validation.</CardDescription></CardHeader><CardContent>{editorForm}</CardContent></Card>
     </div>}
 
-    <Dialog open={importOpen} onOpenChange={setImportOpen}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Import coding problems</DialogTitle><DialogDescription>Use the coding problem template and provide each problem configuration in the codingConfig column.</DialogDescription></DialogHeader><div className="grid gap-4"><div className="flex justify-end"><Button type="button" variant="link" className="h-auto p-0" onClick={async () => { try { download(await questionApi.getCodingImportTemplate(), "coding-question-template.xlsx"); } catch (error) { toast.error(explainError(error)); } }}><Download className="mr-1 h-4 w-4" /> Download coding template</Button></div><div className="grid gap-2"><Label>Question Bank</Label><Select value={importBankId} onValueChange={setImportBankId}><SelectTrigger><SelectValue placeholder="Choose a coding set" /></SelectTrigger><SelectContent>{banks.map((bank) => <SelectItem key={String(bank.id)} value={String(bank.id)}>{bank.name}</SelectItem>)}</SelectContent></Select></div><div className="grid gap-2"><Label>CSV or Excel file</Label><Input type="file" accept=".csv,.xlsx" onChange={(event) => setImportFile(event.target.files?.[0] ?? null)} /></div></div><DialogFooter><Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button><Button disabled={!importBankId || !importFile || importMutation.isPending} onClick={() => importMutation.mutate()}>{importMutation.isPending ? "Importing..." : "Import"}</Button></DialogFooter></DialogContent></Dialog>
-    <Dialog open={Boolean(viewingBankId)} onOpenChange={(open) => { if (!open) setViewingBankId(null); }}><DialogContent className="sm:max-w-2xl"><DialogHeader><DialogTitle>Problems in {viewingBank?.name ?? "Question Bank"}</DialogTitle><DialogDescription>Select a problem to review its statement, configuration, and test cases.</DialogDescription></DialogHeader>{bankProblemsQuery.isLoading ? <div className="flex justify-center p-10 text-muted-foreground"><LoaderCircle className="h-5 w-5 animate-spin" /></div> : bankProblemsQuery.isError ? <p className="py-8 text-center text-sm text-destructive">Unable to load problems for this Question Bank.</p> : bankProblems.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No coding problems found in this Question Bank.</p> : <div className="max-h-[60vh] divide-y overflow-y-auto rounded-md border">{bankProblems.map((problem) => { const title = problem.content?.split("\n").find((line) => line.trim())?.replace(/^#+\s*/, "") || "Untitled problem"; return <div key={String(problem.id)} className="flex items-center justify-between gap-4 p-4"><div className="min-w-0"><p className="truncate font-medium">{title}</p><p className="mt-1 text-xs text-muted-foreground">{problem.difficulty} · {problem.points} points · {problem.status}</p></div><div className="flex shrink-0 gap-1"><Button asChild size="icon" variant="ghost" title="Review problem" aria-label={`Review ${title}`} onClick={() => setViewingBankId(null)}><Link to={`/coding-problems/${problem.id}/review`}><Eye className="h-4 w-4" /></Link></Button>{problem.status === "ARCHIVED" ? <Button size="icon" variant="ghost" title="Archived problems cannot be edited" aria-label={`Edit ${title} unavailable`} disabled><Pencil className="h-4 w-4" /></Button> : <Button asChild size="icon" variant="ghost" title="Edit problem" aria-label={`Edit ${title}`} onClick={() => setViewingBankId(null)}><Link to={`/coding-problems/${problem.id}/edit`}><Pencil className="h-4 w-4" /></Link></Button>}</div></div>; })}</div>}<DialogFooter><Button variant="outline" onClick={() => setViewingBankId(null)}>Close</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={importOpen} onOpenChange={(open) => { setImportOpen(open); if (!open) { setImportBankLocked(false); setReturnToBankDetails(false); } }}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Import coding problems</DialogTitle><DialogDescription>Download the template and fill in one problem per row. The Instructions sheet explains each column with examples.</DialogDescription></DialogHeader><div className="grid gap-4"><div className="flex justify-end">{hasPermission("QUESTION_BANK_IMPORT") && <Button type="button" variant="link" className="h-auto p-0" onClick={async () => { try { download(await questionApi.getCodingImportTemplate(), "coding-question-template.xlsx"); } catch (error) { toast.error(explainError(error)); } }}><Download className="mr-1 h-4 w-4" /> Download coding template</Button>}</div><div className="grid gap-2"><Label>Question Bank</Label><SearchableQuestionBankSelect value={importBankId} banks={banks} onChange={setImportBankId} placeholder={banksQuery.isLoading ? "Loading Draft banks..." : "Choose a coding Question Bank"} disabled={importBankLocked || banksQuery.isLoading || banks.length === 0} />{!banksQuery.isLoading && banks.length === 0 && <p className="text-xs text-amber-700">Create or move a Coding Question Bank to Draft before importing.</p>}</div><div className="grid gap-2"><Label>Excel file</Label><Input type="file" accept=".xlsx" onChange={(event) => setImportFile(event.target.files?.[0] ?? null)} /></div></div><DialogFooter><Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button><Button disabled={!importBankId || !importFile || importMutation.isPending} onClick={() => importMutation.mutate()}>{importMutation.isPending ? "Importing..." : "Import"}</Button></DialogFooter></DialogContent></Dialog>
   </MainLayout>;
 }

@@ -30,26 +30,26 @@ export function createInstructorReviewGateway(): ReviewScoringPreviewGateway {
       const studentResults = data.results.map(answer => ({ answerId: answer.answerId, requestId: data.form.reviewRequestIds?.[answer.answerId] ?? "",
         totalScore: answer.totalScore!, criteria: answer.criteria.map(criterion => ({ ...criterion, score: criterion.score! })) }));
       const approvedResults = data.form.approval?.status === "APPROVED" ? data.form.approval.effectiveResults : undefined;
-      return { assignment: assignment(data.form), submittedAt: null, moderation: true, editableResults: data.canApprove,
+      return { assignment: assignment(data.form), approvedScore: data.form.approvedScore, submittedAt: null, moderation: true, editableResults: data.canApprove,
         canSubmit: data.canApprove, approval: data.form.approval ? { status: data.form.approval.status, reason: data.form.approval.reason,
           effectiveResults: data.form.approval.effectiveResults.map(answer => ({ answerId: answer.answerId, requestId: "", totalScore: answer.totalScore!, criteria: answer.criteria.map(item => ({ ...item, score: item.score! })) })) } : undefined,
         studentResults,
         results: approvedResults ? approvedResults.map(answer => ({ answerId: answer.answerId, requestId: "", totalScore: answer.totalScore!,
-          criteria: answer.criteria.map(criterion => ({ ...criterion, score: criterion.score! })) })) : studentResults };
+          criteria: answer.criteria.map(criterion => ({ ...criterion, score: criterion.score! })) })) : [] };
     } catch (error) { throw reviewApiError(error); }
   }
   return { load: learner.load, getForm,
-    proposeAi: async (id, requestId) => {
+    proposeAi: async (id, requestId, excludedCriteria = {}, excludedAnswerIds = []) => {
       const route = direct ? `${BASE}/assignments/${encodeURIComponent(id)}/ai-proposals` : `${BASE}/instructor/assignments/${encodeURIComponent(id)}/ai-proposals`;
-      try { return (await http.post(route, { requestId }, config())).data; }
+      try { return (await http.post(route, { requestId, ...(excludedAnswerIds.length ? { excludedAnswerIds } : {}), ...(Object.keys(excludedCriteria).length ? { excludedCriteria } : {}) }, config())).data; }
       catch (error) { throw reviewApiError(error); }
     },
     submit: async (id, batch) => {
       if (direct) return learner.submit(id, batch);
-      const { approvalReason, ...review } = batch;
+      const { approvalReason, sendEmail = false, testRecipientEmail, ...review } = batch;
       if (version === undefined || !approvalReason?.trim()) throw new Error("An approval or correction reason is required.");
       try { await http.post(`${BASE}/instructor/assignments/${encodeURIComponent(id)}/approval`, {
-        expectedVersion: version, reason: approvalReason.trim(), review, aiDraftId: batch.aiDraftId,
+        expectedVersion: version, reason: approvalReason.trim(), review, aiDraftId: batch.aiDraftId, sendEmail, ...(sendEmail && testRecipientEmail ? { testRecipientEmail } : {}),
       }, config()); } catch (error) { throw reviewApiError(error); }
       try { return await getForm(id); } catch { throw new Error("Approval was saved, but the result could not be reloaded. Reopen this review to verify it."); }
     },

@@ -2,14 +2,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { departmentApi } from "@/features/usermanagement/api/department.api";
 import { userImportApi } from "@/features/usermanagement/api/user-import.api";
 import type { UserImportBatch } from "@/features/usermanagement/types/user-import";
 import UserImportPage from "@/features/usermanagement/pages/user/UserImportPage";
 
-vi.mock("@/features/usermanagement/api/department.api", () => ({ departmentApi: { getById: vi.fn() } }));
 vi.mock("@/features/usermanagement/api/user-import.api", () => ({
   userImportApi: {
+    getOptions: vi.fn(),
     preview: vi.fn(),
     confirm: vi.fn(),
     getBatch: vi.fn(),
@@ -44,6 +43,7 @@ const preview: UserImportBatch = {
 describe("UserImportPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(userImportApi.getOptions).mockResolvedValue({ global: true, departments: [] });
     vi.mocked(userImportApi.getRecent).mockResolvedValue([]);
     vi.mocked(userImportApi.getBatch).mockResolvedValue(preview);
     vi.mocked(userImportApi.preview).mockResolvedValue(preview);
@@ -60,6 +60,7 @@ describe("UserImportPage", () => {
 
     const file = new File(["xlsx"], "new-users.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     fireEvent.change(screen.getByLabelText(/select a workbook/i), { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Preview workbook" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Preview workbook" }));
 
     expect(await screen.findByText("Email: Email is required")).toBeInTheDocument();
@@ -72,20 +73,21 @@ describe("UserImportPage", () => {
     expect(await screen.findByText("QUEUED")).toBeInTheDocument();
   });
   it("imports into the selected department and shows department membership in preview", async () => {
-    vi.mocked(departmentApi.getById).mockResolvedValue({ id: 11, code: "IT", name: "Engineering", isActive: true });
+    vi.mocked(userImportApi.getOptions).mockResolvedValue({ global: false, departments: [{ id: 11, code: "IT", name: "Engineering" }] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/users/import?departmentId=11"]}><UserImportPage /></MemoryRouter></QueryClientProvider>);
-    expect(await screen.findByText(/Engineering \(IT\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Blank Department Codes default to this department/)).toBeInTheDocument();
     expect(screen.getByText(/Import does not send invitation emails/)).toBeInTheDocument();
     const file = new File(["xlsx"], "new-users.xlsx");
     fireEvent.change(screen.getByLabelText(/select a workbook/i), { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Preview workbook" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Preview workbook" }));
     await waitFor(() => expect(userImportApi.preview).toHaveBeenCalledWith(file, 11));
     expect(await screen.findByRole("cell", { name: "IT" })).toBeInTheDocument();
   });
 
   it("blocks upload when the selected department is inactive", async () => {
-    vi.mocked(departmentApi.getById).mockResolvedValue({ id: 11, code: "IT", name: "Engineering", isActive: false });
+    vi.mocked(userImportApi.getOptions).mockResolvedValue({ global: false, departments: [{ id: 12, code: "HR", name: "HR" }] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/users/import?departmentId=11"]}><UserImportPage /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByRole("alert")).toHaveTextContent("unavailable or inactive");

@@ -226,7 +226,7 @@ export function ProgramTopicPicker({
           handleAddTopic(data.id);
         }
       }
-    } catch {}
+    } catch { /* ignore invalid drag payload */ }
   };
 
   return (

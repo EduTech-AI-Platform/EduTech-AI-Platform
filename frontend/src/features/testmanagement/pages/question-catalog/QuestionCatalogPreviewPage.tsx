@@ -4,23 +4,23 @@ import { useLocation } from "react-router-dom";
 type DemoRecord = Record<string, any> & { id: string; status?: string };
 
 const tagGroups: DemoRecord[] = [
-  { id: "group-1", name: "Japanese Grammar", category: "CONCEPT", status: "ACTIVE", lockVersion: 1 },
-  { id: "group-2", name: "JLPT N5 Vocabulary", category: "LEARNING_OUTCOME", status: "ACTIVE", lockVersion: 1 },
+  { id: "group-1", name: "Japanese Grammar", category: "CONCEPT", status: "ACTIVE", updatedAt: "2026-01-01T00:00:00" },
+  { id: "group-2", name: "JLPT N5 Vocabulary", category: "LEARNING_OUTCOME", status: "ACTIVE", updatedAt: "2026-01-01T00:00:00" },
 ];
 
 const tags: DemoRecord[] = [
-  { id: "tag-1", name: "Particles", groupId: "group-1", groupName: "Japanese Grammar", status: "ACTIVE", lockVersion: 1 },
-  { id: "tag-2", name: "Greetings", groupId: "group-2", groupName: "JLPT N5 Vocabulary", status: "ACTIVE", lockVersion: 1 },
+  { id: "tag-1", name: "Particles", groupId: "group-1", groupName: "Japanese Grammar", status: "ACTIVE", updatedAt: "2026-01-01T00:00:00" },
+  { id: "tag-2", name: "Greetings", groupId: "group-2", groupName: "JLPT N5 Vocabulary", status: "ACTIVE", updatedAt: "2026-01-01T00:00:00" },
 ];
 
 const banks: DemoRecord[] = [
-  { id: "bank-1", name: "JLPT N5 Basics", description: "Starter questions for Japanese learners.", tagIds: ["tag-1", "tag-2"], status: "ACTIVE", lockVersion: 1 },
-  { id: "bank-2", name: "Grammar Practice", description: "Practice common Japanese particles.", tagIds: ["tag-1"], status: "ACTIVE", lockVersion: 1 },
+  { id: "bank-1", name: "JLPT N5 Basics", description: "Starter questions for Japanese learners.", tagIds: ["tag-1", "tag-2"], status: "ACTIVE", updatedAt: "2026-01-01T00:00:00" },
+  { id: "bank-2", name: "Grammar Practice", description: "Practice common Japanese particles.", tagIds: ["tag-1"], status: "ACTIVE", updatedAt: "2026-01-01T00:00:00" },
 ];
 
 const questions: DemoRecord[] = [
-  { id: "question-1", bankId: "bank-1", type: "QUIZ", quizType: "SINGLE_CHOICE", difficulty: "EASY", content: "Choose the correct particle: わたし ___ 学生です。", explanation: "は marks the topic of the sentence.", answer: "は", points: 1, estimatedDurationSeconds: 30, options: [{ content: "は", isCorrect: true }, { content: "を", isCorrect: false }], status: "ACTIVE", revisionNumber: 1, lockVersion: 1 },
-  { id: "question-2", bankId: "bank-2", type: "QUIZ", quizType: "SINGLE_CHOICE", difficulty: "MEDIUM", content: "Choose the correct particle: 水 ___ 飲みます。", explanation: "を marks the direct object.", answer: "を", points: 2, estimatedDurationSeconds: 45, options: [{ content: "を", isCorrect: true }, { content: "に", isCorrect: false }], status: "ACTIVE", revisionNumber: 1, lockVersion: 1 },
+  { id: "question-1", bankId: "bank-1", type: "QUIZ", quizType: "SINGLE_CHOICE", difficulty: "EASY", content: "Choose the correct particle: わたし ___ 学生です。", explanation: "は marks the topic of the sentence.", answer: "は", points: 1, estimatedDurationSeconds: 30, options: [{ content: "は", isCorrect: true }, { content: "を", isCorrect: false }], status: "ACTIVE", revisionNumber: 1, updatedAt: "2026-01-01T00:00:00" },
+  { id: "question-2", bankId: "bank-2", type: "QUIZ", quizType: "SINGLE_CHOICE", difficulty: "MEDIUM", content: "Choose the correct particle: 水 ___ 飲みます。", explanation: "を marks the direct object.", answer: "を", points: 2, estimatedDurationSeconds: 45, options: [{ content: "を", isCorrect: true }, { content: "に", isCorrect: false }], status: "ACTIVE", revisionNumber: 1, updatedAt: "2026-01-01T00:00:00" },
 ];
 
 function createDemoApi(records: DemoRecord[]) {
@@ -31,14 +31,14 @@ function createDemoApi(records: DemoRecord[]) {
       return { content, items: content, page, size, totalElements: matching.length, totalPages: Math.max(1, Math.ceil(matching.length / size)) };
     },
     create: async (data: DemoRecord) => {
-      const record = { ...data, id: crypto.randomUUID(), status: data.status ?? "ACTIVE", lockVersion: 1 };
+      const record = { ...data, id: crypto.randomUUID(), status: data.status ?? "ACTIVE", updatedAt: new Date().toISOString().slice(0, -1) };
       records.unshift(record);
       return record;
     },
     update: async (id: string, data: DemoRecord) => {
       const index = records.findIndex((record) => record.id === id);
       if (index < 0) throw new Error("Record not found.");
-      records[index] = { ...records[index], ...data, lockVersion: (records[index].lockVersion ?? 0) + 1 };
+      records[index] = { ...records[index], ...data, updatedAt: new Date().toISOString().slice(0, -1) };
       return records[index];
     },
     delete: async (id: string) => {

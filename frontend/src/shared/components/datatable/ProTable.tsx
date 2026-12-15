@@ -1,4 +1,3 @@
-import { useAutoPageSize } from "@/shared/components/datatable/hook/useAutoPageSize";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
 import type { EntityCardRendererProps } from "@/shared/types";
 import { ChevronRight } from "lucide-react";
@@ -48,6 +47,7 @@ interface ProTableProps<TData = any> {
     formAppearance?: "default" | "management";
     leadingActions?: React.ReactNode;
     toolbarLayout?: "default" | "management";
+    voiceSearch?: boolean;
     /** Table instance from useTable hook */
     table: any;
 
@@ -110,6 +110,8 @@ interface ProTableProps<TData = any> {
     };
 }
 
+const DEFAULT_AUTO_PAGE_SIZE = 10;
+
 export function ProTable<TData = any>({
     table,
     headerActions,
@@ -117,6 +119,7 @@ export function ProTable<TData = any>({
     rowActionsLayout = "default",
     leadingActions,
     toolbarLayout,
+    voiceSearch = false,
     renderRowActions,
     extraRowActions,
     renderDetailExtra,
@@ -140,11 +143,13 @@ export function ProTable<TData = any>({
     const isExpandable: boolean = schema.fields.some((f: any) => f.expandable === true);
 
     const [isAutoSize, setIsAutoSize] = useState(autoPageSize);
+    const { size: tableSize, setSize: setTableSize } = table;
 
-    const { containerRef, calculatedSize } = useAutoPageSize({
-        rowHeight,
-        onSizeChange: isAutoSize ? table.setSize : undefined,
-    });
+    useEffect(() => {
+        if (isAutoSize && tableSize !== DEFAULT_AUTO_PAGE_SIZE) {
+            setTableSize?.(DEFAULT_AUTO_PAGE_SIZE);
+        }
+    }, [isAutoSize, tableSize, setTableSize]);
 
     // Expandable row state
     const [expandedRows, setExpandedRows] = useState<Set<string | number>>(new Set());
@@ -166,6 +171,18 @@ export function ProTable<TData = any>({
     const [deleteLoading, setDeleteLoading] = useState(false);
     const [detailRow, setDetailRow] = useState<TData | null>(null);
     const [viewMode, setViewMode] = useState<ViewMode>(isBrowseMode ? "card" : "table");
+
+    const openDetails = useCallback((row: TData) => {
+        table.setAuditDetailsOpen?.(true);
+        setDetailRow(row);
+    }, [table.setAuditDetailsOpen]);
+
+    const closeDetails = useCallback((open: boolean) => {
+        if (!open) {
+            table.setAuditDetailsOpen?.(false);
+            setDetailRow(null);
+        }
+    }, [table.setAuditDetailsOpen]);
 
     useEffect(() => {
         if (isBrowseMode) {
@@ -258,16 +275,16 @@ export function ProTable<TData = any>({
             if (table.api?.getById && id !== undefined && id !== null) {
                 try {
                     const detail = await table.api.getById(id);
-                    setDetailRow(detail || row);
+                    openDetails(detail || row);
                     return;
                 } catch (err) {
                     console.warn("Failed to fetch detail by id, falling back to row:", err);
                 }
             }
 
-            setDetailRow(row);
+            openDetails(row);
         },
-        [onView, schema.idField, table.api],
+        [onView, schema.idField, table.api, openDetails],
     );
 
     // Default row actions renderer (uses internal modal system or custom overrides)
@@ -298,12 +315,13 @@ export function ProTable<TData = any>({
         onRowClick || (isBrowseMode ? (handleView as (row: TData) => void) : undefined);
 
     return (
-        <div className={`grid gap-4 h-full font-inter grid-rows-[auto_1fr_auto] ${compactActions ? "min-w-0 max-w-full" : ""}`}>
+        <div className={`grid gap-4 flex-1 h-full min-h-0 font-inter grid-rows-[auto_minmax(0,1fr)_auto] ${compactActions ? "min-w-0 max-w-full" : ""}`}>
             <Toolbar
                 table={table}
                 headerActions={headerActions}
                 leadingActions={leadingActions}
                 layout={toolbarLayout}
+                voiceSearch={voiceSearch}
                 viewMode={effectiveViewMode}
                 onViewModeChange={setViewMode}
                 showViewModeToggle={!isBrowseMode}
@@ -312,14 +330,20 @@ export function ProTable<TData = any>({
             />
 
             <div
-                ref={containerRef}
-                className={`h-full rounded-md bg-card text-foreground flex flex-col overflow-hidden w-full ${compactActions ? "min-w-0" : ""} ${
+                className={`h-full min-h-0 rounded-md bg-card text-foreground flex flex-col overflow-hidden w-full ${compactActions ? "min-w-0" : ""} ${
                     effectiveViewMode === "card" ? "border-0" : "border"
                 }`}
             >
                 {effectiveViewMode === "table" ? (
                     <>
-                        <Table className="table-fixed">
+                        <Table
+                            containerClassName={
+                                table.data?.length > 0
+                                    ? "flex-1 min-h-0 overflow-auto"
+                                    : "shrink-0 overflow-x-auto"
+                            }
+                            className="table-fixed"
+                        >
                             <colgroup>
                                 {isExpandable && <col style={{ width: 40 }} />}
                                 <col style={{ width: 20 }} />
@@ -353,7 +377,7 @@ export function ProTable<TData = any>({
                                     {showActionsColumn && (
                                         <TableHead
                                             style={{ width: ACTION_COLUMN_WIDTH }}
-                                            className="sticky right-0 z-30 bg-background border-l border-border/70 shadow-[-8px_0_10px_-10px_rgba(0,0,0,0.45)]"
+                                            className="sticky right-0 z-40 bg-background border-l border-border/70 shadow-[-8px_0_10px_-10px_rgba(0,0,0,0.45)]"
                                         >
                                             <div className="flex items-center justify-between gap-2">
                                                 <span className="whitespace-nowrap">Actions</span>
@@ -549,7 +573,7 @@ export function ProTable<TData = any>({
                                 renderRowActions={
                                     !isBrowseMode && showActionsColumn ? finalRenderRowActions : undefined
                                 }
-                                onView={onView || setDetailRow}
+                                onView={onView || openDetails}
                                 onEdit={onEdit || table.openEdit}
                                 onDelete={onDelete || setDeleteItem}
                                 disableBooleanToggle={
@@ -576,12 +600,12 @@ export function ProTable<TData = any>({
             <Pagination
                 table={table}
                 isAutoSize={isAutoSize}
-                autoSize={calculatedSize}
+                autoSize={DEFAULT_AUTO_PAGE_SIZE}
                 showSelectionSummary={!isBrowseMode}
                 onPageSizeChange={(value) => {
                     if (value === "auto") {
                         setIsAutoSize(true);
-                        table.setSize(calculatedSize);
+                        table.setSize(DEFAULT_AUTO_PAGE_SIZE);
                     } else {
                         setIsAutoSize(false);
                         table.setSize(Number(value));
@@ -643,7 +667,7 @@ export function ProTable<TData = any>({
             {/* Detail View Modal: Always use internal system */}
             <DetailModal
                 open={!!detailRow}
-                onClose={(open) => !open && setDetailRow(null)}
+                onClose={closeDetails}
                 schema={schema}
                 row={detailRow}
                 relationOptions={table.relationOptions}

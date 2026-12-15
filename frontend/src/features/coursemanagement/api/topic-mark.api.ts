@@ -15,7 +15,7 @@ export const topicMarkQueryKeys = {
 export const topicMarkApi = {
   getClassTopics: async (classId: number): Promise<ClassTopicSummaryDTO[]> => {
     const res = await axiosInstance.get<ClassTopicSummaryDTO[]>(
-      `/training-classes/${classId}/topics`
+      `/v1/training-classes/${classId}/topics`
     );
     return res.data;
   },
@@ -25,7 +25,7 @@ export const topicMarkApi = {
     topicId: number
   ): Promise<ClassTopicMarkResponseDTO> => {
     const res = await axiosInstance.get<ClassTopicMarkResponseDTO>(
-      `/training-classes/${classId}/topics/${topicId}/marks`
+      `/v1/training-classes/${classId}/topics/${topicId}/marks`
     );
     return res.data;
   },
@@ -36,7 +36,7 @@ export const topicMarkApi = {
     items: SaveTopicMarkItem[]
   ): Promise<ClassTopicMarkResponseDTO> => {
     const res = await axiosInstance.put<ClassTopicMarkResponseDTO>(
-      `/training-classes/${classId}/topics/${topicId}/marks`,
+      `/v1/training-classes/${classId}/topics/${topicId}/marks`,
       items
     );
     return res.data;

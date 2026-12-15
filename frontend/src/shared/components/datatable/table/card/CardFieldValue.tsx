@@ -112,30 +112,25 @@ export function CardFieldValue({
   }
 
   if (field.type === "date" && value) {
+    let formatted: string;
     try {
-      const formatted = new Date(value).toLocaleDateString("vi-VN", {
+      formatted = new Date(value).toLocaleDateString("vi-VN", {
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
       });
-      return (
-        <TruncatedText
-          content={formatted}
-          bold={field.bold}
-          className="text-sm"
-        />
-      );
     } catch {
-      return (
-        <TruncatedText
-          content={String(value)}
-          bold={field.bold}
-          className="text-sm"
-        />
-      );
+      formatted = String(value);
     }
+    return (
+      <TruncatedText
+        content={formatted}
+        bold={field.bold}
+        className="text-sm"
+      />
+    );
   }
 
   // Handle arrays (e.g. question options)

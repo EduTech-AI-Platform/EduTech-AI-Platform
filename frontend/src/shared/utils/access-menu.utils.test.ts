@@ -42,4 +42,16 @@ describe("filterAccessibleMenuGroups", () => {
 
     expect(visible[0].modules).toHaveLength(1);
   });
+
+  it("uses the server scope decision for global-only menu entries", () => {
+    const visible = filterAccessibleMenuGroups(
+      groups,
+      ["USER_READ", "USER_ASSIGN_ROLE"],
+      new Set(["/users", "/user-role-assignments"]),
+      (permissionCode) => permissionCode === "USER_READ",
+    );
+
+    expect(visible).toHaveLength(1);
+    expect(visible[0].modules.map((module) => module.url)).toEqual(["/users"]);
+  });
 });

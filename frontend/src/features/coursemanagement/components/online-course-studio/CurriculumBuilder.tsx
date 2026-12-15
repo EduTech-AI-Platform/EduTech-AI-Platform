@@ -1,6 +1,9 @@
+import { extractOnlineCourseApiError } from "@/features/coursemanagement/api/online-course.api";
 import { LESSON_TYPE_META } from "@/features/coursemanagement/components/online-course/lesson-type-meta";
+import { BatchSlideGeneratorDialog } from "@/features/coursemanagement/components/online-course-studio/BatchSlideGeneratorDialog";
 import { LessonEditorDialog } from "@/features/coursemanagement/components/online-course-studio/LessonEditorDialog";
 import {
+  useCourseSlideJobsQuery,
   useDeleteLessonMutation,
   useDeleteModuleMutation,
   useMoveLessonMutation,
@@ -8,6 +11,7 @@ import {
   useUpsertLessonMutation,
   useUpsertModuleMutation,
 } from "@/features/coursemanagement/hooks/useOnlineCourses";
+import type { LessonMediaJob } from "@/features/coursemanagement/types/lesson-media.types";
 import type {
   LessonUpsertInput,
   OnlineLesson,
@@ -33,18 +37,29 @@ import {
   ArrowUp,
   BookOpen,
   Edit3,
+  ExternalLink,
+  Loader2,
   Plus,
+  Presentation,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 interface CurriculumBuilderProps {
   courseId: string;
   modules: OnlineModule[];
+  autoOpenBatchSlides?: boolean;
+  onAutoOpenHandled?: () => void;
 }
 
-export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps) {
+export function CurriculumBuilder({
+  courseId,
+  modules,
+  autoOpenBatchSlides,
+  onAutoOpenHandled,
+}: CurriculumBuilderProps) {
   const upsertModuleMutation = useUpsertModuleMutation();
   const deleteModuleMutation = useDeleteModuleMutation();
   const moveModuleMutation = useMoveModuleMutation();
@@ -60,8 +75,44 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
   const [lessonDialogOpen, setLessonDialogOpen] = useState(false);
   const [targetModuleId, setTargetModuleId] = useState<string>("");
   const [editingLesson, setEditingLesson] = useState<OnlineLesson | null>(null);
+  const [batchDialogOpen, setBatchDialogOpen] = useState(false);
 
   const sortedModules = [...modules].sort((a, b) => a.order - b.order);
+
+  const slideLessonIds = useMemo(
+    () =>
+      modules.flatMap((mod) =>
+        mod.lessons
+          .filter((lesson) => lesson.type === "SLIDE")
+          .map((lesson) => lesson.id),
+      ),
+    [modules],
+  );
+
+  const { data: courseSlideJobs = [] } = useCourseSlideJobsQuery(
+    courseId,
+    slideLessonIds,
+    slideLessonIds.length > 0,
+  );
+
+  const jobsByLessonId = useMemo(() => {
+    const map: Record<string, LessonMediaJob> = {};
+    for (const job of courseSlideJobs) {
+      map[job.lessonId] = job;
+    }
+    return map;
+  }, [courseSlideJobs]);
+
+  const activeSlideJobsCount = courseSlideJobs.filter(
+    (job) => job.status === "QUEUED" || job.status === "RUNNING",
+  ).length;
+
+  useEffect(() => {
+    if (autoOpenBatchSlides && slideLessonIds.length > 0) {
+      setBatchDialogOpen(true);
+      onAutoOpenHandled?.();
+    }
+  }, [autoOpenBatchSlides, slideLessonIds.length, onAutoOpenHandled]);
 
   const openCreateModule = () => {
     setEditingModule(null);
@@ -91,8 +142,8 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
       });
       toast.success(editingModule ? "Module updated" : "Module added");
       setModuleDialogOpen(false);
-    } catch {
-      toast.error("Could not save module.");
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not save module."));
     }
   };
 
@@ -100,8 +151,37 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
     try {
       await deleteModuleMutation.mutateAsync({ courseId, moduleId });
       toast.success("Module deleted");
-    } catch {
-      toast.error("Could not delete module.");
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not delete module."));
+    }
+  };
+
+  const handleMoveModule = async (moduleId: string, direction: "UP" | "DOWN") => {
+    try {
+      await moveModuleMutation.mutateAsync({ courseId, moduleId, direction });
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not reorder module."));
+    }
+  };
+
+  const handleMoveLesson = async (
+    moduleId: string,
+    lessonId: string,
+    direction: "UP" | "DOWN",
+  ) => {
+    try {
+      await moveLessonMutation.mutateAsync({ courseId, moduleId, lessonId, direction });
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not reorder lesson."));
+    }
+  };
+
+  const handleDeleteLesson = async (moduleId: string, lessonId: string) => {
+    try {
+      await deleteLessonMutation.mutateAsync({ courseId, moduleId, lessonId });
+      toast.success("Lesson deleted");
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not delete lesson."));
     }
   };
 
@@ -127,8 +207,8 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
       });
       toast.success(input.id ? "Lesson updated" : "Lesson added");
       setLessonDialogOpen(false);
-    } catch {
-      toast.error("Could not save lesson.");
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not save lesson."));
     }
   };
 
@@ -141,15 +221,41 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
             Structure modules and author Video, AI Slide Deck, Reading, or Quiz lessons.
           </p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          className="bg-blue-700 text-white hover:bg-blue-800"
-          onClick={openCreateModule}
-        >
-          <Plus className="h-4 w-4" />
-          Add Module
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={slideLessonIds.length === 0}
+            onClick={() => setBatchDialogOpen(true)}
+            title={
+              slideLessonIds.length === 0
+                ? "Add at least one SLIDE lesson to batch generate slides"
+                : "Generate AI slides for multiple SLIDE lessons at once"
+            }
+          >
+            {activeSlideJobsCount > 0 ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin text-blue-700" />
+                Generating {activeSlideJobsCount}/{slideLessonIds.length}
+              </>
+            ) : (
+              <>
+                <Presentation className="h-4 w-4 text-blue-700" />
+                Batch Generate Slides ({slideLessonIds.length})
+              </>
+            )}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="bg-blue-700 text-white hover:bg-blue-800"
+            onClick={openCreateModule}
+          >
+            <Plus className="h-4 w-4" />
+            Add Module
+          </Button>
+        </div>
       </div>
 
       {sortedModules.length === 0 ? (
@@ -200,13 +306,7 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
                       variant="ghost"
                       disabled={modIdx === 0}
                       aria-label="Move module up"
-                      onClick={() =>
-                        moveModuleMutation.mutate({
-                          courseId,
-                          moduleId: mod.id,
-                          direction: "UP",
-                        })
-                      }
+                      onClick={() => void handleMoveModule(mod.id, "UP")}
                     >
                       <ArrowUp className="h-4 w-4" />
                     </Button>
@@ -216,13 +316,7 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
                       variant="ghost"
                       disabled={modIdx === sortedModules.length - 1}
                       aria-label="Move module down"
-                      onClick={() =>
-                        moveModuleMutation.mutate({
-                          courseId,
-                          moduleId: mod.id,
-                          direction: "DOWN",
-                        })
-                      }
+                      onClick={() => void handleMoveModule(mod.id, "DOWN")}
                     >
                       <ArrowDown className="h-4 w-4" />
                     </Button>
@@ -285,25 +379,49 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
                                 {lesson.quizMeta?.questions?.length ? (
                                   <span>• {lesson.quizMeta.questions.length} questions</span>
                                 ) : null}
+                                {lesson.type === "SLIDE" && jobsByLessonId[lesson.id] ? (
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      "text-[10px]",
+                                      jobsByLessonId[lesson.id].status === "SUCCEEDED"
+                                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                                        : jobsByLessonId[lesson.id].status === "FAILED"
+                                          ? "border-rose-300 bg-rose-50 text-rose-700"
+                                          : "border-blue-300 bg-blue-50 text-blue-700",
+                                    )}
+                                  >
+                                    {jobsByLessonId[lesson.id].status === "SUCCEEDED"
+                                      ? `${jobsByLessonId[lesson.id].slideDeck?.length ?? 0} AI slides`
+                                      : jobsByLessonId[lesson.id].status === "FAILED"
+                                        ? "Slide Failed"
+                                        : jobsByLessonId[lesson.id].status === "QUEUED"
+                                          ? "Queued"
+                                          : `Generating ${jobsByLessonId[lesson.id].progressPercent ?? 0}%`}
+                                  </Badge>
+                                ) : null}
                               </div>
                             </div>
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1">
+                            {lesson.type === "SLIDE" ? (
+                              <Button asChild type="button" size="sm" variant="outline">
+                                <Link
+                                  to={`/ai-slide-studio?courseId=${courseId}&lessonId=${lesson.id}`}
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5 text-blue-700" />
+                                  Slide Studio
+                                </Link>
+                              </Button>
+                            ) : null}
                             <Button
                               type="button"
                               size="icon-sm"
                               variant="ghost"
                               disabled={lessonIdx === 0}
                               aria-label="Move lesson up"
-                              onClick={() =>
-                                moveLessonMutation.mutate({
-                                  courseId,
-                                  moduleId: mod.id,
-                                  lessonId: lesson.id,
-                                  direction: "UP",
-                                })
-                              }
+                              onClick={() => void handleMoveLesson(mod.id, lesson.id, "UP")}
                             >
                               <ArrowUp className="h-3.5 w-3.5" />
                             </Button>
@@ -313,14 +431,7 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
                               variant="ghost"
                               disabled={lessonIdx === sortedLessons.length - 1}
                               aria-label="Move lesson down"
-                              onClick={() =>
-                                moveLessonMutation.mutate({
-                                  courseId,
-                                  moduleId: mod.id,
-                                  lessonId: lesson.id,
-                                  direction: "DOWN",
-                                })
-                              }
+                              onClick={() => void handleMoveLesson(mod.id, lesson.id, "DOWN")}
                             >
                               <ArrowDown className="h-3.5 w-3.5" />
                             </Button>
@@ -338,13 +449,7 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
                               size="icon-sm"
                               variant="ghost"
                               aria-label="Delete lesson"
-                              onClick={() =>
-                                deleteLessonMutation.mutate({
-                                  courseId,
-                                  moduleId: mod.id,
-                                  lessonId: lesson.id,
-                                })
-                              }
+                              onClick={() => void handleDeleteLesson(mod.id, lesson.id)}
                             >
                               <Trash2 className="h-3.5 w-3.5 text-rose-600" />
                             </Button>
@@ -428,6 +533,14 @@ export function CurriculumBuilder({ courseId, modules }: CurriculumBuilderProps)
         lesson={editingLesson}
         isSaving={upsertLessonMutation.isPending}
         onSave={handleSaveLesson}
+      />
+
+      <BatchSlideGeneratorDialog
+        open={batchDialogOpen}
+        onOpenChange={setBatchDialogOpen}
+        courseId={courseId}
+        modules={modules}
+        jobsByLessonId={jobsByLessonId}
       />
     </div>
   );

@@ -22,6 +22,23 @@ describe("Instructor review comparison", () => {
     expect(result.studentResults?.[0].criteria[0]).toMatchObject({ score: 2, comment: "Original student feedback" });
     expect(result.canSubmit).toBe(false);
   });
+  it("starts pending teacher inputs empty while retaining student feedback", async () => {
+    vi.mocked(http.get).mockResolvedValue({ data: response(false) });
+    const result = await createInstructorReviewGateway().getForm("assignment");
+    expect(result.results).toEqual([]);
+    expect(result.studentResults?.[0].criteria[0].comment).toBe("Original student feedback");
+  });
+  it("sends accepted answers as AI exclusions", async () => {
+    vi.mocked(http.post).mockResolvedValue({ data: { review: { answers: [] } } });
+    await createInstructorReviewGateway().proposeAi!("assignment", "request", { answer: ["accepted-criterion"] });
+    expect(http.post).toHaveBeenCalledWith("/api/v1/answer-reviews/instructor/assignments/assignment/ai-proposals", { requestId: "request", excludedCriteria: { answer: ["accepted-criterion"] } }, { baseURL: "/grading-api" });
+  });
+  it("sends other question IDs as exclusions when grading one question", async () => {
+    vi.mocked(http.post).mockResolvedValue({ data: { review: { answers: [] } } });
+    await createInstructorReviewGateway().proposeAi!("assignment", "request", { current: ["accepted-criterion"] }, ["other-question"]);
+    expect(http.post).toHaveBeenCalledWith("/api/v1/answer-reviews/instructor/assignments/assignment/ai-proposals",
+      { requestId: "request", excludedAnswerIds: ["other-question"], excludedCriteria: { current: ["accepted-criterion"] } }, { baseURL: "/grading-api" });
+  });
   it("offers instructor AI without exposing it on the student gateway", async () => {
     vi.mocked(http.get).mockResolvedValue({ data: response(false) });
     vi.mocked(http.post).mockResolvedValue({ data: { draftId: "ai", review: { answers: [] } } });
@@ -30,4 +47,24 @@ describe("Instructor review comparison", () => {
     await gateway.proposeAi!("assignment", "request");
     expect(http.post).toHaveBeenCalledWith("/api/v1/answer-reviews/instructor/assignments/assignment/ai-proposals", { requestId: "request" }, { baseURL: "/grading-api" });
   });
+  it("forwards the optional email choice on approval outside the review scores", async () => {
+    vi.mocked(http.get).mockResolvedValue({ data: response(false) });
+    vi.mocked(http.post).mockResolvedValue({ data: {} });
+    const gateway = createInstructorReviewGateway();
+    await gateway.getForm("assignment");
+    await gateway.submit("assignment", { approvalReason: "Checked", sendEmail: true, answers: [] });
+    expect(http.post).toHaveBeenCalledWith("/api/v1/answer-reviews/instructor/assignments/assignment/approval",
+      { expectedVersion: 1, reason: "Checked", sendEmail: true, aiDraftId: undefined, review: { answers: [] } }, { baseURL: "/grading-api" });
+  });
+
+  it("passes a test recipient as approval metadata rather than review data", async () => {
+    vi.mocked(http.get).mockResolvedValue({ data: response(false) });
+    vi.mocked(http.post).mockResolvedValue({ data: {} });
+    const gateway = createInstructorReviewGateway();
+    await gateway.getForm("assignment");
+    await gateway.submit("assignment", { approvalReason: "Checked", sendEmail: true, testRecipientEmail: "me@example.test", answers: [] });
+    expect(http.post).toHaveBeenCalledWith("/api/v1/answer-reviews/instructor/assignments/assignment/approval",
+      { expectedVersion: 1, reason: "Checked", sendEmail: true, testRecipientEmail: "me@example.test", aiDraftId: undefined, review: { answers: [] } }, { baseURL: "/grading-api" });
+  });
+
 });

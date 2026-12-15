@@ -14,7 +14,26 @@ vi.mock("./components/SecurityControlsSettings", () => ({
   SecurityControlsSettings: () => <p>Rate limit settings panel</p>,
 }));
 
+const permissions = vi.hoisted(() => ({ read: false, update: false }));
+vi.mock("@/shared/hooks/usePermissions", () => ({
+  usePermissions: () => ({
+    hasGlobalPermission: (code: string) => code === "CV_AI_SETTINGS_READ" ? permissions.read : permissions.update,
+  }),
+}));
+vi.mock("./components/CvAiSettingsForm", () => ({
+  CvAiSettingsForm: ({ canUpdate }: { canUpdate: boolean }) => <p>{canUpdate ? "Editable AI settings" : "Read-only AI settings"}</p>,
+}));
+
 describe("System Settings merged layout", () => {
+  it("shows the CV AI tab only for a global reader", () => {
+    const { rerender } = render(<MemoryRouter><SystemSettingsPage /></MemoryRouter>);
+    expect(screen.queryByRole("tab", { name: "AI quét CV" })).not.toBeInTheDocument();
+    permissions.read = true;
+    rerender(<MemoryRouter><SystemSettingsPage /></MemoryRouter>);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "AI quét CV" }), { button: 0, ctrlKey: false });
+    expect(screen.getByText("Read-only AI settings")).toBeInTheDocument();
+    permissions.read = false;
+  });
   it("keeps one shared title and both incoming settings tabs", () => {
     render(<MemoryRouter initialEntries={["/system-settings"]}><SystemSettingsPage /></MemoryRouter>);
     expect(screen.getAllByRole("heading", { level: 1, name: "System Management" })).toHaveLength(1);

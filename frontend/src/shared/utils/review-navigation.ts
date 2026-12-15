@@ -3,7 +3,14 @@ import { normalizeRole } from "@/shared/utils/rbac.utils";
 type ReviewNavigationGroup = {
   id?: string | number;
   name: string;
-  modules: { id: string | number; title: string; url: string; icon?: string }[];
+  modules: {
+    id: string | number;
+    title: string;
+    url: string;
+    icon?: string;
+    requiredPermissionCode?: string;
+    displayOrder?: number;
+  }[];
 };
 
 /** Navigation visibility only; API authorization remains enforced by the server. */

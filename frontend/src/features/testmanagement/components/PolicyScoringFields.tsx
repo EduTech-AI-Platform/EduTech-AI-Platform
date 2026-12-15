@@ -9,19 +9,19 @@ import { policyRuleErrors } from "../utils/exam-policy.utils";
 
 const selectClass = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 
-export function PolicyScoringFields({ tenantId, config, onChange }: {
-  tenantId?: number; config: PolicyRule["config"]; onChange: (config: PolicyRule["config"]) => void;
+export function PolicyScoringFields({ departmentId, config, onChange }: {
+  departmentId?: number; config: PolicyRule["config"]; onChange: (config: PolicyRule["config"]) => void;
 }) {
   const [rubricPage, setRubricPage] = useState(0);
   const [versionPage, setVersionPage] = useState(0);
   const id = typeof config?.rubricId === "string" ? config.rubricId : "";
   const number = typeof config?.versionNumber === "number" ? config.versionNumber : 0;
-  const rubrics = useQuery({ queryKey: ["policy-rubrics", tenantId, rubricPage], queryFn: () => examPolicyApi.getRubrics(tenantId!, rubricPage), enabled: tenantId != null && Number.isSafeInteger(tenantId) });
+  const rubrics = useQuery({ queryKey: ["policy-rubrics", departmentId, rubricPage], queryFn: () => examPolicyApi.getRubrics(departmentId!, rubricPage), enabled: departmentId != null && Number.isSafeInteger(departmentId) });
   const versions = useQuery({ queryKey: ["policy-rubric-versions", id, versionPage], queryFn: () => examPolicyApi.getRubricVersions(id, versionPage), enabled: !!id });
   const detail = useQuery({ queryKey: ["policy-rubric-version", id, number], queryFn: () => examPolicyApi.getRubricVersion(id, number), enabled: !!id && number > 0 });
   const error = rubrics.error || versions.error || detail.error;
   const errors = policyRuleErrors({ type: "SCORING", config });
-  const options = rubrics.data?.content.filter((rubric) => rubric.tenantId === tenantId && rubric.isActive && !rubric.deletedAt) ?? [];
+  const options = rubrics.data?.content.filter((rubric) => rubric.departmentId === departmentId && rubric.isActive && !rubric.deletedAt) ?? [];
   return <div className="space-y-3">
     <p className="text-xs text-muted-foreground">Choose a fixed rubric version. Later rubric edits will not change this configuration.</p>
     <div className="grid gap-2"><Label className="font-normal" htmlFor="scoring-rubric">Rubric</Label>
@@ -38,7 +38,7 @@ export function PolicyScoringFields({ tenantId, config, onChange }: {
       <select id="scoring-version" className={selectClass} required disabled={!id} value={number || ""} aria-invalid={!!errors.versionNumber} aria-describedby={errors.versionNumber ? "scoring-version-error" : undefined} onChange={(event) => onChange({ rubricId: id, versionNumber: Number(event.target.value) })}>
         <option value="">Select a version</option>
         {number > 0 && !versions.data?.content.some((version) => version.versionNumber === number) && <option value={number}>Version {number} (selected)</option>}
-        {versions.data?.content.filter((version) => version.tenantId === tenantId).map((version) => <option key={version.id} value={version.versionNumber}>Version {version.versionNumber} · {version.title}</option>)}
+        {versions.data?.content.filter((version) => version.departmentId === departmentId).map((version) => <option key={version.id} value={version.versionNumber}>Version {version.versionNumber} · {version.title}</option>)}
       </select>
       {errors.versionNumber && <p id="scoring-version-error" role="alert" className="text-sm text-destructive">{errors.versionNumber}</p>}
       <div className="flex items-center gap-2 text-xs"><Button type="button" size="sm" variant="outline" disabled={!versionPage || versions.isFetching} onClick={() => setVersionPage(versionPage - 1)}>Previous versions</Button>
@@ -46,6 +46,6 @@ export function PolicyScoringFields({ tenantId, config, onChange }: {
     </div>
     {(rubrics.isFetching || versions.isFetching || detail.isFetching) && <p className="text-xs text-muted-foreground">Loading rubric...</p>}
     {error && <div role="alert"><p className="text-sm text-destructive">{getAssessmentErrorMessage(error, "Unable to load the rubric.")}</p><Button type="button" variant="outline" size="sm" onClick={() => { if (rubrics.isError) void rubrics.refetch(); if (versions.isError) void versions.refetch(); if (detail.isError) void detail.refetch(); }}>Retry</Button></div>}
-    {detail.data && detail.data.tenantId === tenantId && <ul className="space-y-1 text-sm">{detail.data.criteria.map((criterion, index) => <li key={index}>{criterion.name}: {criterion.maxScore} points</li>)}</ul>}
+    {detail.data && detail.data.departmentId === departmentId && <ul className="space-y-1 text-sm">{detail.data.criteria.map((criterion, index) => <li key={index}>{criterion.name}: {criterion.maxScore} points</li>)}</ul>}
   </div>;
 }

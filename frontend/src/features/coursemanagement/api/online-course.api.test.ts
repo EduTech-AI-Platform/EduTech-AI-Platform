@@ -1,15 +1,34 @@
 import { onlineCourseApi } from "@/features/coursemanagement/api/online-course.api";
-import { beforeEach, describe, expect, it } from "vitest";
+import axiosInstance from "@/shared/api/axios";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createOnlineCourseAxiosMock } from "./online-course.test-mock";
 
-describe("onlineCourseApi", () => {
+const mockBackend = createOnlineCourseAxiosMock();
+
+vi.mock("@/shared/api/axios", () => ({
+  default: {
+    get: vi.fn((url: string, config?: { params?: Record<string, string> }) =>
+      mockBackend.get(url, config),
+    ),
+    post: vi.fn((url: string, body?: unknown) => mockBackend.post(url, body)),
+    put: vi.fn((url: string, body?: unknown) => mockBackend.put(url, body)),
+    patch: vi.fn((url: string, body?: unknown) => mockBackend.patch(url, body)),
+    delete: vi.fn((url: string) => mockBackend.delete(url)),
+  },
+}));
+
+describe("onlineCourseApi (HTTP adapter)", () => {
   const learner = "trainee@example.com";
 
   beforeEach(() => {
-    localStorage.clear();
+    mockBackend.reset();
+    vi.clearAllMocks();
   });
 
-  it("seeds initial enrollments and computes course progress", async () => {
+  it("fetches enrolled courses via GET /v1/online-courses/enrolled", async () => {
     const enrolled = await onlineCourseApi.getEnrolledCourses(learner);
+
+    expect(axiosInstance.get).toHaveBeenCalledWith("/v1/online-courses/enrolled");
     expect(enrolled.length).toBeGreaterThanOrEqual(2);
 
     const springCourse = enrolled.find(
@@ -21,7 +40,24 @@ describe("onlineCourseApi", () => {
     expect(springCourse?.progressPercent).toBe(20);
   });
 
-  it("allows self-enrolling into an un-enrolled course and persists to localStorage", async () => {
+  it("passes non-ALL filters to GET /v1/online-courses", async () => {
+    await onlineCourseApi.getCourses(learner, {
+      search: "React",
+      category: "ALL",
+      level: "BEGINNER",
+      enrollmentStatus: "NOT_ENROLLED",
+    });
+
+    expect(axiosInstance.get).toHaveBeenCalledWith("/v1/online-courses", {
+      params: {
+        search: "React",
+        level: "BEGINNER",
+        enrollmentStatus: "NOT_ENROLLED",
+      },
+    });
+  });
+
+  it("enrolls into a course via POST /v1/online-courses/{courseId}/enroll", async () => {
     const before = await onlineCourseApi.getCourseDetail(
       learner,
       "course-react-ts-patterns",
@@ -32,18 +68,15 @@ describe("onlineCourseApi", () => {
       learner,
       "course-react-ts-patterns",
     );
+    expect(axiosInstance.post).toHaveBeenCalledWith(
+      "/v1/online-courses/course-react-ts-patterns/enroll",
+    );
     expect(enrolled.isEnrolled).toBe(true);
     expect(enrolled.progressPercent).toBe(0);
     expect(enrolled.nextLessonId).toBe("les-rt-1-1");
-
-    const reloaded = await onlineCourseApi.getCourseDetail(
-      learner,
-      "course-react-ts-patterns",
-    );
-    expect(reloaded.isEnrolled).toBe(true);
   });
 
-  it("toggles lesson completion and updates progress percentage", async () => {
+  it("toggles lesson completion via PUT /v1/online-courses/{courseId}/lessons/{lessonId}/progress", async () => {
     const updated = await onlineCourseApi.toggleLessonComplete(
       learner,
       "course-spring-microservices",
@@ -51,38 +84,29 @@ describe("onlineCourseApi", () => {
       true,
     );
 
+    expect(axiosInstance.put).toHaveBeenCalledWith(
+      "/v1/online-courses/course-spring-microservices/lessons/les-sb-1-2/progress",
+      { completed: true },
+    );
     expect(updated.completedLessonIds).toContain("les-sb-1-2");
     expect(updated.completedCount).toBe(2);
     expect(updated.progressPercent).toBe(40);
-
-    const unchecked = await onlineCourseApi.toggleLessonComplete(
-      learner,
-      "course-spring-microservices",
-      "les-sb-1-2",
-      false,
-    );
-    expect(unchecked.completedCount).toBe(1);
-    expect(unchecked.progressPercent).toBe(20);
   });
 
-  it("auto-completes a quiz lesson only when the score meets passingScore", async () => {
-    const failedResult = await onlineCourseApi.submitLessonQuiz(
+  it("submits quiz score via POST /v1/online-courses/{courseId}/lessons/{lessonId}/quiz-submit", async () => {
+    const result = await onlineCourseApi.submitLessonQuiz(
       learner,
       "course-spring-microservices",
       "les-sb-2-2",
-      33,
+      85,
     );
-    expect(failedResult.passed).toBe(false);
-    expect(failedResult.course.completedLessonIds).not.toContain("les-sb-2-2");
 
-    const passedResult = await onlineCourseApi.submitLessonQuiz(
-      learner,
-      "course-spring-microservices",
-      "les-sb-2-2",
-      100,
+    expect(axiosInstance.post).toHaveBeenCalledWith(
+      "/v1/online-courses/course-spring-microservices/lessons/les-sb-2-2/quiz-submit",
+      { scorePercent: 85 },
     );
-    expect(passedResult.passed).toBe(true);
-    expect(passedResult.course.completedLessonIds).toContain("les-sb-2-2");
-    expect(passedResult.course.quizScores["les-sb-2-2"]).toBe(100);
+    expect(result.passed).toBe(true);
+    expect(result.course.completedLessonIds).toContain("les-sb-2-2");
+    expect(result.course.quizScores["les-sb-2-2"]).toBe(85);
   });
 });

@@ -1,10 +1,24 @@
+import { CertificatePreviewDialog } from "@/features/coursemanagement/components/certificate/CertificatePreviewDialog";
 import { CourseSyllabusAccordion } from "@/features/coursemanagement/components/online-course/CourseSyllabusAccordion";
 import { COURSE_LEVEL_LABEL } from "@/features/coursemanagement/components/online-course/lesson-type-meta";
+import {
+  useClaimCertificateMutation,
+  useDownloadCertificatePdfMutation,
+  useMyCourseCertificateQuery,
+} from "@/features/coursemanagement/hooks/useCertificates";
 import {
   useEnrollOnlineCourseMutation,
   useOnlineCourseDetailQuery,
 } from "@/features/coursemanagement/hooks/useOnlineCourses";
+import type { CertificateResponse } from "@/features/coursemanagement/types/certificate.types";
 import { MainLayout } from "@/shared/components/layout/MainLayout";
+import { usePermissions } from "@/shared/hooks/usePermissions";
+import {
+  INSTRUCTOR_DASHBOARD_PERMISSION,
+  normalizeRole,
+  STUDENT_ROLE,
+  TRAINEE_ROLE,
+} from "@/shared/utils/rbac.utils";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -12,23 +26,67 @@ import { Progress } from "@/shared/components/ui/progress";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   Check,
   CheckCircle2,
   Clock,
+  Download,
   GraduationCap,
   Play,
   Star,
   Users,
 } from "lucide-react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 export default function OnlineCourseDetailPage() {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
+  const { activeRole, hasPermission } = usePermissions();
+  const isMentorOrStaff =
+    ![TRAINEE_ROLE, STUDENT_ROLE].includes(normalizeRole(activeRole)) &&
+    (hasPermission(INSTRUCTOR_DASHBOARD_PERMISSION) || hasPermission("CERTIFICATE_READ"));
   const { data: course, isLoading, isError } = useOnlineCourseDetailQuery(courseId);
   const enrollMutation = useEnrollOnlineCourseMutation();
+  const claimCertificateMutation = useClaimCertificateMutation();
+  const downloadPdfMutation = useDownloadCertificatePdfMutation();
+  const [certDialogOpen, setCertDialogOpen] = useState(false);
+  const [claimedCert, setClaimedCert] = useState<CertificateResponse | null>(null);
+
+  const { data: fetchedCert } = useMyCourseCertificateQuery(
+    course?.id,
+    Boolean(course?.isCompleted && course?.certificateCode),
+  );
+  const activeCertificate = claimedCert ?? fetchedCert ?? null;
+
+  const handleOpenOrClaimCertificate = async () => {
+    if (!course) return;
+    if (activeCertificate) {
+      setCertDialogOpen(true);
+      return;
+    }
+    try {
+      const cert = await claimCertificateMutation.mutateAsync(course.id);
+      setClaimedCert(cert);
+      setCertDialogOpen(true);
+      toast.success("Certificate ready!");
+    } catch {
+      toast.error("Unable to load certificate. Ensure course progress is 100%.");
+    }
+  };
+
+  const handleDownloadCertificate = async () => {
+    const code = activeCertificate?.certificateCode ?? course?.certificateCode;
+    if (!code) return;
+    try {
+      await downloadPdfMutation.mutateAsync(code);
+      toast.success("Certificate PDF downloaded");
+    } catch {
+      toast.error("Failed to download certificate PDF.");
+    }
+  };
 
   const handleEnrollAndStart = async () => {
     if (!course) return;
@@ -103,6 +161,14 @@ export default function OnlineCourseDetailPage() {
                 <Badge variant="outline" className="border-slate-200 text-slate-600">
                   {COURSE_LEVEL_LABEL[course.level]}
                 </Badge>
+                {course.versionNumber ? (
+                  <Badge variant="outline" className="border-slate-200 text-slate-600">
+                    v{course.versionNumber}
+                  </Badge>
+                ) : null}
+                {course.status === "INACTIVE" ? (
+                  <Badge variant="secondary">Archived Version</Badge>
+                ) : null}
                 {course.isCompleted ? (
                   <Badge className="bg-emerald-600 text-white">
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -142,7 +208,11 @@ export default function OnlineCourseDetailPage() {
             <Card className="rounded-lg border-slate-200 bg-slate-50/70 py-5 shadow-none">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base text-slate-900">
-                  {course.isEnrolled ? "Your Course Progress" : "Start Learning"}
+                  {course.isEnrolled
+                    ? "Your Course Progress"
+                    : isMentorOrStaff
+                      ? "Mentor / Instructor Access"
+                      : "Start Learning"}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -192,7 +262,70 @@ export default function OnlineCourseDetailPage() {
                             : "Continue Learning"}
                       </Link>
                     </Button>
+
+                    {course.isCompleted ? (
+                      <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50/70 p-3">
+                        <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                          <Award className="h-4 w-4" />
+                          {course.certificateCode
+                            ? "Certificate Earned"
+                            : "100% Completed — Claim Your Certificate"}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 bg-white"
+                            disabled={claimCertificateMutation.isPending}
+                            onClick={handleOpenOrClaimCertificate}
+                          >
+                            <Award className="h-3.5 w-3.5" />
+                            {claimCertificateMutation.isPending
+                              ? "Loading..."
+                              : course.certificateCode
+                                ? "View Certificate"
+                                : "Claim Certificate"}
+                          </Button>
+                          {course.certificateCode ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="bg-white"
+                              disabled={downloadPdfMutation.isPending}
+                              onClick={handleDownloadCertificate}
+                              aria-label="Download certificate PDF"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                        <Award className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                        Complete 100% of lessons to earn your verified certificate.
+                      </p>
+                    )}
                   </>
+                ) : isMentorOrStaff ? (
+                  <div className="space-y-2">
+                    <Button
+                      asChild
+                      className="w-full bg-blue-700 text-white hover:bg-blue-800"
+                    >
+                      <Link to={resumeHref}>
+                        <Play className="h-4 w-4" />
+                        Open Lessons &amp; Q&amp;A
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" className="w-full bg-white">
+                      <Link to={`/manage-courses/${course.id}`}>
+                        Manage in Studio
+                      </Link>
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     type="button"
@@ -233,7 +366,7 @@ export default function OnlineCourseDetailPage() {
                     {course.modules.length} modules • {course.totalLessons} lessons
                   </p>
                 </div>
-                {!course.isEnrolled ? (
+                {!course.isEnrolled && !isMentorOrStaff ? (
                   <span className="text-xs text-slate-500">
                     Enroll to unlock interactive lessons & progress tracking
                   </span>
@@ -244,7 +377,7 @@ export default function OnlineCourseDetailPage() {
                 courseId={course.id}
                 modules={course.modules}
                 completedLessonIds={course.completedLessonIds}
-                isEnrolled={course.isEnrolled}
+                isEnrolled={course.isEnrolled || isMentorOrStaff}
                 variant="detail"
               />
             </section>
@@ -266,6 +399,12 @@ export default function OnlineCourseDetailPage() {
           </aside>
         </div>
       </div>
+
+      <CertificatePreviewDialog
+        certificate={activeCertificate}
+        open={certDialogOpen}
+        onOpenChange={setCertDialogOpen}
+      />
     </MainLayout>
   );
 }

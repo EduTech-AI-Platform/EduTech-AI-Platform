@@ -88,7 +88,7 @@ export const attendanceQueryKeys = {
 export const attendanceApi = {
   getClassAttendance: async (classId: number): Promise<ClassAttendanceResponse> => {
     const { data } = await axiosInstance.get<ClassAttendanceResponse>(
-      `/training-classes/${classId}/attendance`
+      `/v1/training-classes/${classId}/attendance`
     );
     return data;
   },
@@ -98,14 +98,14 @@ export const attendanceApi = {
     items: UpdateItem[]
   ): Promise<ClassAttendanceResponse> => {
     const { data } = await axiosInstance.put<ClassAttendanceResponse>(
-      `/training-classes/${classId}/attendance`,
+      `/v1/training-classes/${classId}/attendance`,
       items
     );
     return data;
   },
 
   getMyAttendance: async (classId?: number): Promise<MyAttendanceResponse> => {
-    const { data } = await axiosInstance.get<MyAttendanceResponse>("/me/attendance", {
+    const { data } = await axiosInstance.get<MyAttendanceResponse>("/v1/me/attendance", {
       params: classId ? { classId } : undefined,
     });
     return data;

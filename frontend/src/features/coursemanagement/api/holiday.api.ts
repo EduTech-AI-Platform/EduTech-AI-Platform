@@ -41,7 +41,7 @@ const baseHolidayService = createBaseApiService<
   HolidaySummaryDTO,
   HolidayFilterDTO
 >({
-  path: "/holidays",
+  path: "/v1/holidays",
 });
 
 export const holidayQueryKeys = {
@@ -63,12 +63,12 @@ export const holidayApi = {
   },
 
   getById: async (id: number | string): Promise<HolidayDetailDTO> => {
-    const { data } = await axiosInstance.get<HolidayDetailDTO>(`/holidays/${id}`);
+    const { data } = await axiosInstance.get<HolidayDetailDTO>(`/v1/holidays/${id}`);
     return data;
   },
 
   create: async (payload: HolidayRequestDTO): Promise<HolidayDetailDTO> => {
-    const { data } = await axiosInstance.post<HolidayDetailDTO>("/holidays", payload);
+    const { data } = await axiosInstance.post<HolidayDetailDTO>("/v1/holidays", payload);
     return data;
   },
 
@@ -76,11 +76,11 @@ export const holidayApi = {
     id: number | string,
     payload: HolidayRequestDTO
   ): Promise<HolidayDetailDTO> => {
-    const { data } = await axiosInstance.put<HolidayDetailDTO>(`/holidays/${id}`, payload);
+    const { data } = await axiosInstance.put<HolidayDetailDTO>(`/v1/holidays/${id}`, payload);
     return data;
   },
 
   delete: async (id: number | string): Promise<void> => {
-    await axiosInstance.delete(`/holidays/${id}`);
+    await axiosInstance.delete(`/v1/holidays/${id}`);
   },
 };

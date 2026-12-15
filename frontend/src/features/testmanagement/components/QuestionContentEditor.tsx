@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bold, Code, Image, Italic, Link2, List, ListOrdered, Quote, Underline } from "lucide-react";
+import { changePendingQuestionMediaUploads, getQuestionMedia, setQuestionMediaUploadError, uploadQuestionMedia } from "@/features/testmanagement/api/questionMedia.api";
 import { Button } from "@/shared/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 
@@ -9,9 +10,12 @@ interface QuestionContentEditorProps {
   maxLength: number;
   placeholder: string;
   rows: number;
+  toolbarMode?: "full" | "uploadOnly";
+  invalid?: boolean;
   className?: string;
   disabled?: boolean;
   onChange: (value: string) => void;
+  questionId?: string;
 }
 
 export function QuestionContentEditor({
@@ -20,17 +24,42 @@ export function QuestionContentEditor({
   maxLength,
   placeholder,
   rows,
+  toolbarMode = "full",
+  invalid = false,
   className,
   disabled = false,
   onChange,
+  questionId,
 }: QuestionContentEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const selectionRef = useRef<Range | null>(null);
+  const previewUrls = useRef<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+
+  useEffect(() => () => setQuestionMediaUploadError(id, false), [id]);
+  useEffect(() => () => { previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); }, []);
 
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || document.activeElement === editor) return;
     editor.innerHTML = markdownToHtml(value);
-  }, [value]);
+    for (const element of editor.querySelectorAll<HTMLElement>("[data-media-id]")) {
+      const mediaId = element.dataset.mediaId;
+      if (!mediaId) continue;
+      const request = getQuestionMedia(mediaId, questionId ? { questionId } : {})
+        .catch((error: unknown) => questionId ? getQuestionMedia(mediaId) : Promise.reject(error));
+      void request.then(({ url, contentType }) => {
+        if (!element.isConnected) return;
+        const media = document.createElement(contentType.startsWith("image/") ? "img" : contentType.startsWith("audio/") ? "audio" : "video");
+        media.src = url;
+        media.className = "max-h-72 max-w-full";
+        if (media instanceof HTMLMediaElement) media.controls = true;
+        element.replaceChildren(media);
+      }).catch(() => { element.textContent = "Media unavailable"; });
+    }
+  }, [value, questionId]);
 
   const syncValue = () => {
     const editor = editorRef.current;
@@ -55,13 +84,60 @@ export function QuestionContentEditor({
   };
 
   const addImage = () => {
+    const selection = window.getSelection();
+    selectionRef.current = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+    inputRef.current?.click();
+  };
+
+  const addImageUrl = () => {
     const url = window.prompt("Enter an image URL");
     if (url?.trim()) applyCommand("insertImage", url.trim());
   };
 
+  const upload = async (file: File) => {
+    setUploadError("");
+    setQuestionMediaUploadError(id, false);
+    setUploading(true);
+    changePendingQuestionMediaUploads(1);
+    try {
+      const result = await uploadQuestionMedia(file);
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus();
+      const selection = window.getSelection();
+      if (selectionRef.current && selection && editor.contains(selectionRef.current.commonAncestorContainer)) {
+        selection.removeAllRanges();
+        selection.addRange(selectionRef.current);
+      }
+      const media = document.createElement("span");
+      media.dataset.mediaId = result.id;
+      media.dataset.mediaKind = result.contentType.split("/")[0];
+      media.contentEditable = "false";
+      media.textContent = "Media";
+      document.execCommand("insertHTML", false, media.outerHTML);
+      syncValue();
+      const preview = editor.querySelector<HTMLElement>(`[data-media-id="${result.id}"]`);
+      if (preview) {
+        const mediaElement = document.createElement(result.contentType.startsWith("image/") ? "img" : result.contentType.startsWith("audio/") ? "audio" : "video");
+        const previewUrl = URL.createObjectURL(file);
+        previewUrls.current.push(previewUrl);
+        mediaElement.src = previewUrl;
+        mediaElement.className = "max-h-72 max-w-full";
+        if (mediaElement instanceof HTMLMediaElement) mediaElement.controls = true;
+        preview.replaceChildren(mediaElement);
+      }
+    } catch {
+      setUploadError("Upload failed. Try again or continue without this file.");
+      setQuestionMediaUploadError(id, true);
+    } finally {
+      changePendingQuestionMediaUploads(-1);
+      setUploading(false);
+    }
+  };
+
   return (
-    <div className="overflow-hidden rounded-md border border-input bg-white">
-      <div className="flex flex-wrap items-center gap-1 border-b bg-white px-2 py-1">
+    <div className={`min-w-0 overflow-hidden rounded-md border bg-white ${invalid ? "border-destructive/50 ring-1 ring-destructive/20" : "border-input"} ${toolbarMode === "uploadOnly" ? "w-full flex-1" : ""}`}>
+      {toolbarMode === "full" && <div className="flex flex-wrap items-center gap-1 border-b bg-white px-2 py-1">
         <Select disabled={disabled} onValueChange={(value) => applyCommand("formatBlock", value)}>
           <SelectTrigger className="h-8 w-28 border-0 bg-transparent px-2 text-xs shadow-none" aria-label="Paragraph style">
             <SelectValue placeholder="Normal" />
@@ -83,11 +159,14 @@ export function QuestionContentEditor({
         <ToolbarButton label="Bulleted list" disabled={disabled} onClick={() => applyCommand("insertUnorderedList")}><List /></ToolbarButton>
         <ToolbarButton label="Numbered list" disabled={disabled} onClick={() => applyCommand("insertOrderedList")}><ListOrdered /></ToolbarButton>
         <span className="mx-1 h-5 w-px bg-border" />
-        <ToolbarButton label="Insert image" disabled={disabled} onClick={addImage}><Image /></ToolbarButton>
+        <ToolbarButton label="Upload media" disabled={disabled || uploading} onClick={addImage}><Image /></ToolbarButton>
+        <ToolbarButton label="Insert image URL" disabled={disabled} onClick={addImageUrl}><Link2 /></ToolbarButton>
+        {uploading && <span role="status" className="text-xs">Uploading…</span>}
+        {uploadError && <span role="alert" className="text-xs text-destructive">{uploadError} <button type="button" onClick={() => { setUploadError(""); setQuestionMediaUploadError(id, false); }}>Dismiss</button></span>}
         <ToolbarButton label="Insert link" disabled={disabled} onClick={addLink}><Link2 /></ToolbarButton>
         <ToolbarButton label="Code block" disabled={disabled} onClick={() => applyCommand("formatBlock", "pre")}><Code /></ToolbarButton>
-      </div>
-      <div className="relative">
+      </div>}
+      <div className={`relative ${toolbarMode === "uploadOnly" ? "flex min-w-0 items-center" : ""}`}>
         {!value && <span className="pointer-events-none absolute left-3 top-2 text-sm text-muted-foreground">{placeholder}</span>}
         <div
           ref={editorRef}
@@ -100,10 +179,19 @@ export function QuestionContentEditor({
           spellCheck={false}
           aria-readonly={disabled}
           aria-disabled={disabled}
+          aria-invalid={invalid || undefined}
           onInput={syncValue}
-          className={`min-h-16 w-full whitespace-pre-wrap break-words px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${rows >= 8 ? "min-h-48" : "min-h-28"} ${className ?? ""}`}
+          className={`${toolbarMode === "uploadOnly" ? "min-h-10 min-w-0 flex-1" : `min-h-16 w-full ${rows >= 8 ? "min-h-48" : "min-h-28"}`} whitespace-pre-wrap break-words px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${className ?? ""}`}
         />
+        {toolbarMode === "uploadOnly" && <Button type="button" size="sm" variant="ghost" className="h-10 shrink-0 gap-1 rounded-none border-l px-3 text-xs" title="Upload file" aria-label="Upload file" disabled={disabled || uploading} onMouseDown={(event) => event.preventDefault()} onClick={addImage}>
+          <Image className="h-4 w-4" /> Upload file
+        </Button>}
       </div>
+      {toolbarMode === "uploadOnly" && (uploading || uploadError) && <div className="border-t px-3 py-1">
+        {uploading && <span role="status" className="text-xs">Uploading…</span>}
+        {uploadError && <span role="alert" className="text-xs text-destructive">{uploadError} <button type="button" onClick={() => { setUploadError(""); setQuestionMediaUploadError(id, false); }}>Dismiss</button></span>}
+      </div>}
+      <input ref={inputRef} type="file" className="hidden" accept="image/jpeg,image/png,image/webp,audio/mpeg,audio/wav,audio/mp4,video/mp4,video/webm" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void upload(file); }} />
     </div>
   );
 }
@@ -154,6 +242,7 @@ function markdownToHtml(value: string): string {
 
 function renderInline(value: string): string {
   let text = escapeHtml(value);
+  text = text.replace(/!\[(image|audio|video)\]\(media:\/\/([0-9a-f-]{36})\)/gi, (_match, kind: string, id: string) => `<span contenteditable="false" data-media-id="${id}" data-media-kind="${kind}">Loading media…</span>`);
   text = text.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, (_match, alt: string, url: string) => `<img src="${url}" alt="${alt}">`);
   text = text.replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, (_match, label: string, url: string) => `<a href="${url}">${label}</a>`);
   text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -169,6 +258,7 @@ function htmlToMarkdown(html: string): string {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
     if (node.nodeType !== Node.ELEMENT_NODE) return "";
     const element = node as HTMLElement;
+    if (element.dataset.mediaId) return `![${element.dataset.mediaKind ?? "image"}](media://${element.dataset.mediaId})`;
     const content = Array.from(element.childNodes).map(serialize).join("");
     switch (element.tagName) {
       case "STRONG": case "B": return `**${content}**`;

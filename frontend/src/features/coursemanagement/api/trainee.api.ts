@@ -49,12 +49,12 @@ export const traineeApi = {
   ): Promise<TrainingHistoryItem[]> => {
     try {
       const res = await axiosInstance.get<TrainingHistoryItem[]>(
-        `/training-classes/by-trainee/${traineeId}`
+        `/v1/training-classes/by-trainee/${traineeId}`
       );
       return res.data;
-    } catch (err) {
+    } catch (_err) {
       // Fallback: If backend exposes enrollment query by traineeId
-      const fallbackRes = await axiosInstance.get<PageResponse<any>>("/enrollment", {
+      const fallbackRes = await axiosInstance.get<PageResponse<any>>("/v1/enrollment", {
         params: { traineeId, size: 50 },
       });
       const items = fallbackRes.data?.content || [];

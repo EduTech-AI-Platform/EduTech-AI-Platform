@@ -11,10 +11,9 @@ import { ImportResultModal } from "@/shared/components/datatable/dataio/ImportRe
 import { downloadBlob, getFilenameFromHeader } from "@/shared/components/datatable/util/dataio.utils";
 import type { FileFormat, ImportResult } from "@/shared/types";
 import {PermissionMatrix} from "@/features/usermanagement/components/PermissionMatrix";
-import { groupPermissionCatalog } from "@/features/usermanagement/utils/permission-matrix.utils";
 import { PageScaffold } from "@/shared/components/page/PageScaffold";
 import {permissionApi, roleApi} from "@/features/usermanagement/api";
-import type {PermissionDTO, RoleDTO} from "@/features/usermanagement/types";
+import type {RoleDTO} from "@/features/usermanagement/types";
 import {Button} from "@/shared/components/ui/button";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useEffect, useMemo, useState} from "react";
@@ -46,35 +45,16 @@ export default function RoleManagementPage() {
         queryFn: () => roleApi.getPage(rolesPagination),
     });
 
-    const permissionsPagination = useMemo(() => ({
-        page: 0,
-        size: 1000,
-        sort: "resource,asc",
-    }), []);
-
     const permissionsQuery = useQuery({
-        queryKey: ["permissions", "matrix", permissionsPagination, debouncedSearch],
-        queryFn: () => permissionApi.getPage(permissionsPagination, debouncedSearch || undefined),
+        queryKey: ["permissions", "matrix", page, pageSize, debouncedSearch],
+        queryFn: () => permissionApi.getMatrixPage(page, pageSize, debouncedSearch || undefined),
     });
 
     const roles = useMemo(() => getItems(rolesQuery.data) as RoleDTO[], [rolesQuery.data]);
-    const rawPermissions = useMemo(() => getItems(permissionsQuery.data) as PermissionDTO[], [permissionsQuery.data]);
-
-    const allModuleGroups = useMemo(() => groupPermissionCatalog(rawPermissions), [rawPermissions]);
-    const totalModules = allModuleGroups.length;
-    const totalPermissions = rawPermissions.length;
-    const totalPages = Math.max(1, Math.ceil(totalModules / pageSize));
-
-    const paginatedModuleGroups = useMemo(() => {
-        const start = page * pageSize;
-        return allModuleGroups.slice(start, start + pageSize);
-    }, [allModuleGroups, page, pageSize]);
-
-    const paginatedPermissions = useMemo(() => {
-        return paginatedModuleGroups.flatMap((module) =>
-            module.functions.flatMap((fn) => fn.permissions)
-        );
-    }, [paginatedModuleGroups]);
+    const paginatedPermissions = permissionsQuery.data?.content ?? [];
+    const totalModules = permissionsQuery.data?.totalModules ?? 0;
+    const totalPermissions = permissionsQuery.data?.totalElements ?? 0;
+    const totalPages = Math.max(1, permissionsQuery.data?.totalPages ?? 1);
 
     const [draftsByRole, setDraftsByRole] = useState<Record<string, string[]>>({});
     const [creating, setCreating] = useState(false);
@@ -128,7 +108,7 @@ export default function RoleManagementPage() {
                 const permissionIds = draftsByRole[roleId] ?? (role.permissionIds ?? []).map(String);
                 return roleApi.update(roleId, {
                     ...role,
-                    permissionIds,
+                    permissionIds: permissionIds.map(Number),
                 });
             });
             await Promise.all(promises);
@@ -154,7 +134,7 @@ export default function RoleManagementPage() {
                 name: payloadName,
                 description: payloadDesc,
                 isActive: true,
-                permissionIds: payloadPermissions,
+                permissionIds: payloadPermissions.map(Number),
             } as RoleDTO);
         },
         onSuccess: async (createdRole, variables) => {
@@ -291,7 +271,7 @@ export default function RoleManagementPage() {
     return (
         <PageScaffold
       title="Role permission matrix"
-      description="Configure permissions across all roles simultaneously. Click any permission model to expand or collapse."
+      description="Browse permissions by module and resource, then grant each role only the actions it needs. Permission codes are registered by backend capabilities."
       pathName={{roles: "Roles"}}>
 
                 {(creating || cloning) && <FormValidationSummary errors={validation.errors} />}
@@ -406,7 +386,7 @@ export default function RoleManagementPage() {
                         <SearchInput
                             search={searchQuery}
                             onSearchChange={setSearchQuery}
-                            placeholder="Search..."
+                            placeholder="Search module, resource or permission code"
                         />
                     </div>
 
@@ -486,6 +466,11 @@ export default function RoleManagementPage() {
                             <p className="text-sm font-medium text-muted-foreground">
                                 No modules or permissions found{debouncedSearch ? ` matching "${debouncedSearch}"` : ""}.
                             </p>
+                            {debouncedSearch.toUpperCase() === "PERMISSION_CREATE" && (
+                                <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
+                                    Permission records are registered by backend capabilities, so there is no <code>PERMISSION_CREATE</code> grant. To create a permission grouping, search for <code>PERMISSION_MODULE_CREATE</code>.
+                                </p>
+                            )}
                             {debouncedSearch && (
                                 <Button
                                     variant="outline"

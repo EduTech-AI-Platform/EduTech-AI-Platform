@@ -44,9 +44,9 @@ export function ImportExportModal({
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      toast.success(`Đã xuất file Excel ${type} thành công!`);
+      toast.success(`${type} Excel file exported successfully!`);
     } catch {
-      toast.error(`Không thể xuất file ${type}.`);
+      toast.error(`Unable to export ${type}.`);
     } finally {
       if (type === "departments") setExportingDept(false);
       else setExportingLoc(false);
@@ -67,16 +67,16 @@ export function ImportExportModal({
       const api = type === "departments" ? departmentApi : locationApi;
       const res = await api.import(file);
       if (res && (res.failureCount === 0 || !res.errors || res.errors.length === 0)) {
-        toast.success(`Import ${type} thành công! Đã xử lý ${res.successCount ?? 0} dòng.`);
+        toast.success(`${type} imported successfully! Processed ${res.successCount ?? 0} rows.`);
       } else {
         toast.warning(
-          `Import ${type} hoàn tất với một số cảnh báo. Thành công: ${res?.successCount ?? 0}, Thất bại: ${res?.failureCount ?? 0}.`,
+          `${type} import completed with warnings. Succeeded: ${res?.successCount ?? 0}, failed: ${res?.failureCount ?? 0}.`,
         );
       }
       onSuccess?.();
       onOpenChange(false);
     } catch {
-      toast.error(`Không thể nhập file ${type}. Vui lòng kiểm tra định dạng.`);
+      toast.error(`Unable to import ${type}. Please check the file format.`);
     } finally {
       if (type === "departments") setImportingDept(false);
       else setImportingLoc(false);
@@ -90,17 +90,17 @@ export function ImportExportModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5 text-foreground" />
-            <span>Import / Export Dữ liệu</span>
+            <span>Import / Export Data</span>
           </DialogTitle>
           <DialogDescription>
-            Nhập hoặc xuất dữ liệu phòng ban và địa điểm định dạng Excel
+            Import or export departments and locations in Excel format
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-3">
           {/* Departments Section */}
           <div className="border rounded-xl p-3.5 space-y-2.5 bg-muted/20">
-            <h4 className="text-sm font-semibold text-foreground">Phòng ban (Departments)</h4>
+            <h4 className="text-sm font-semibold text-foreground">Departments</h4>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -146,7 +146,7 @@ export function ImportExportModal({
 
           {/* Locations Section */}
           <div className="border rounded-xl p-3.5 space-y-2.5 bg-muted/20">
-            <h4 className="text-sm font-semibold text-foreground">Địa điểm (Locations)</h4>
+            <h4 className="text-sm font-semibold text-foreground">Locations</h4>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"

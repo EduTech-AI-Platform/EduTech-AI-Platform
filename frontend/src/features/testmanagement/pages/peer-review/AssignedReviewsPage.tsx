@@ -140,13 +140,17 @@ export function AssignedReviewsContent({
           aria-label="Loading assigned reviews"
           className="space-y-6"
         >
-          <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-36" />
-            <Skeleton className="h-36" />
-            <Skeleton className="h-36" />
+          <div className="flex items-center gap-3 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm font-medium text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-100">
+            <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />
+            Loading assigned reviews...
           </div>
-          <Skeleton className="h-24" />
-          <Skeleton className="h-52" />
+          <div aria-hidden="true" className="grid gap-4 md:grid-cols-3">
+            <Skeleton className="h-36 bg-blue-100/70 motion-reduce:animate-none dark:bg-blue-950" />
+            <Skeleton className="h-36 bg-blue-100/70 motion-reduce:animate-none dark:bg-blue-950" />
+            <Skeleton className="h-36 bg-blue-100/70 motion-reduce:animate-none dark:bg-blue-950" />
+          </div>
+          <Skeleton aria-hidden="true" className="h-24 bg-blue-100/70 motion-reduce:animate-none dark:bg-blue-950" />
+          <Skeleton aria-hidden="true" className="h-52 bg-blue-100/70 motion-reduce:animate-none dark:bg-blue-950" />
         </div>
       ) : query.isError && !query.data ? (
         <Alert variant="destructive">
@@ -349,7 +353,7 @@ export function AssignedReviewsContent({
         </>
       )}
       <aside className="flex flex-col justify-between gap-5 rounded-lg bg-[#eff4ff] p-6 dark:bg-blue-950/30 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-4"><span className="rounded-lg bg-blue-100 p-3 text-[#00288e] dark:bg-blue-950 dark:text-blue-200"><ShieldCheck className="size-5" /></span><div><h2 className="text-lg font-semibold">EXM-012 Fair review & privacy guidelines</h2><p className="mt-2 max-w-3xl text-xs leading-6 text-muted-foreground">Compare the work with each rubric criterion. Give constructive, respectful feedback and protect identities during anonymous reviews.</p></div></div>
+        <div className="flex items-start gap-4"><span className="rounded-lg bg-blue-100 p-3 text-[#00288e] dark:bg-blue-950 dark:text-blue-200"><ShieldCheck className="size-5" /></span><div><h2 className="text-lg font-semibold">Review guidelines</h2><p className="mt-2 max-w-3xl text-xs leading-6 text-muted-foreground">Score each criterion using the rubric and support your feedback with specific examples. Keep comments respectful and do not include names or personal details in anonymous reviews.</p></div></div>
         <Button onClick={() => setGuideOpen(true)} className="shrink-0 bg-white text-[#00288e] hover:bg-blue-50 dark:bg-slate-900 dark:text-blue-200"><BookOpen />Scoring guide</Button>
       </aside>
       <p className="text-[11px] text-muted-foreground">{live ? "Data from grading-service · Only reviews assigned to the current account are shown." : "Demo data · Preview session only; not connected to the student API."}</p>

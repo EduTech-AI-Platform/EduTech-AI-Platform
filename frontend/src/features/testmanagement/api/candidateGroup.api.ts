@@ -12,6 +12,7 @@ import type {
 const path = "/v1/candidate-groups";
 
 export const candidateGroupApi = {
+  close: async (id: string): Promise<void> => { await axiosInstance.post(`${path}/${id}/close`); },
   getAll: async (): Promise<CandidateGroupDTO[]> => {
     const response = await axiosInstance.get<CandidateGroupDTO[]>(path);
     return response.data;

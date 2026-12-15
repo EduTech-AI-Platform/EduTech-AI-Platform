@@ -32,14 +32,14 @@ const baseSlotPatternService = createBaseApiService<
   SlotPatternSummaryDTO,
   SlotPatternFilterDTO
 >({
-  path: "/slot-patterns",
+  path: "/v1/slot-patterns",
 });
 
 const baseSlotSectionService = createBaseApiService<
   SlotSectionSummaryDTO,
   Record<string, any>
 >({
-  path: "/slot-sections",
+  path: "/v1/slot-sections",
 });
 
 export const slotPatternQueryKeys = {
@@ -56,7 +56,7 @@ export const slotSectionApi = {
 
   create: async (payload: SlotSectionRequestDTO): Promise<SlotSectionDetailDTO> => {
     const { data } = await axiosInstance.post<SlotSectionDetailDTO>(
-      "/slot-sections",
+      "/v1/slot-sections",
       payload
     );
     return data;
@@ -67,19 +67,19 @@ export const slotSectionApi = {
     payload: SlotSectionRequestDTO
   ): Promise<SlotSectionDetailDTO> => {
     const { data } = await axiosInstance.put<SlotSectionDetailDTO>(
-      `/slot-sections/${id}`,
+      `/v1/slot-sections/${id}`,
       payload
     );
     return data;
   },
 
   delete: async (id: number | string): Promise<void> => {
-    await axiosInstance.delete(`/slot-sections/${id}`);
+    await axiosInstance.delete(`/v1/slot-sections/${id}`);
   },
 
   getByPatternId: async (patternId: number | string): Promise<SlotSectionSummaryDTO[]> => {
     const { data } = await axiosInstance.get<PageResponse<SlotSectionSummaryDTO>>(
-      "/slot-sections",
+      "/v1/slot-sections",
       {
         params: {
           slotPatternId: patternId,
@@ -96,14 +96,14 @@ export const slotPatternApi = {
 
   getById: async (id: number | string): Promise<SlotPatternDetailDTO> => {
     const { data } = await axiosInstance.get<SlotPatternDetailDTO>(
-      `/slot-patterns/${id}`
+      `/v1/slot-patterns/${id}`
     );
     return data;
   },
 
   create: async (payload: SlotPatternRequestDTO): Promise<SlotPatternDetailDTO> => {
     const { data } = await axiosInstance.post<SlotPatternDetailDTO>(
-      "/slot-patterns",
+      "/v1/slot-patterns",
       payload
     );
     return data;
@@ -114,14 +114,14 @@ export const slotPatternApi = {
     payload: SlotPatternRequestDTO
   ): Promise<SlotPatternDetailDTO> => {
     const { data } = await axiosInstance.put<SlotPatternDetailDTO>(
-      `/slot-patterns/${id}`,
+      `/v1/slot-patterns/${id}`,
       payload
     );
     return data;
   },
 
   delete: async (id: number | string): Promise<void> => {
-    await axiosInstance.delete(`/slot-patterns/${id}`);
+    await axiosInstance.delete(`/v1/slot-patterns/${id}`);
   },
 
   /**

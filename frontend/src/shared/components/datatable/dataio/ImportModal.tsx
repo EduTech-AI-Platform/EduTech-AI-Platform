@@ -53,7 +53,11 @@ export function ImportModal({
       const result = await table.importFile(file);
       onImportSuccess?.(result);
       onOpenChange(false);
-      toast.success("Import successful!");
+      if (result.failureCount > 0) {
+        toast.warning("Import completed with rejected rows. Review the results for details.");
+      } else {
+        toast.success("Import successful!");
+      }
     } catch (err: any) {
       if (err?.response?.data && (Array.isArray(err.response.data.errors) || typeof err.response.data.failureCount === "number")) {
         onImportSuccess?.(err.response.data);

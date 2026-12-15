@@ -64,6 +64,7 @@ async function fetchTraineeCourseEnrollments(traineeId: number): Promise<Trainin
       return res.data;
     }
   } catch {
+    /* try next fallback endpoint */
   }
 
   try {
@@ -72,10 +73,11 @@ async function fetchTraineeCourseEnrollments(traineeId: number): Promise<Trainin
       return history;
     }
   } catch {
+    /* try next fallback endpoint */
   }
 
   try {
-    const res = await axiosInstance.get<any>("/enrollment", {
+    const res = await axiosInstance.get<any>("/v1/enrollment", {
       params: { traineeId, size: 50 },
     });
     const items = res.data?.content || res.data?.items || [];

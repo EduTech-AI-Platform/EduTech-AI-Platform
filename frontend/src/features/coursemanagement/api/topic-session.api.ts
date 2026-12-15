@@ -46,7 +46,7 @@ interface MockChapterWithSessions {
 }
 
 const baseTopicSessionService = createBaseApiService<TopicSessionDTO, TopicSessionFilter>({
-  path: "/topic-session",
+  path: "/v1/topic-session",
 });
 
 const defaultMockSessions: TopicSessionDTO[] = (mockActivityData as unknown as MockChapterWithSessions[]).flatMap((c) =>

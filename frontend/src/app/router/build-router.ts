@@ -1,5 +1,8 @@
 import { AutoCrudPage } from "@/shared/components/crud/AutoCrudPage";
 import RoleManagementPage from "@/features/usermanagement/pages/role/RoleManagementPage";
+import PermissionManagementPage from "@/features/usermanagement/pages/permission/PermissionManagementPage";
+import PermissionModuleManagementPage from "@/features/usermanagement/pages/permission-module/PermissionModuleManagementPage";
+import PaymentHistoryPage from "@/features/usermanagement/pages/payment/PaymentHistoryPage";
 import type { EntityConfig } from "@/shared/types";
 import { createElement, type ComponentType } from "react";
 import { Navigate, useLocation } from "react-router-dom";
@@ -105,6 +108,12 @@ export function buildEntityRoutes(): EntityRoute[] {
 
         const page = entity.path === "/roles"
             ? RoleManagementPage
+            : entity.path === "/permissions"
+                ? PermissionManagementPage
+                : entity.path === "/permission-modules"
+                    ? PermissionModuleManagementPage
+                    : entity.path === "/payments"
+                        ? PaymentHistoryPage
             : () => createElement(AutoCrudPage, { entity });
         routesByPath.set(entity.path, {
             path: entity.path,

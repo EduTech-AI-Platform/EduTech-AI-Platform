@@ -7,6 +7,7 @@ export type UserType = "STAFF" | "TRAINEE" | "INSTRUCTOR";
 export type BusinessUserType = UserType;
 
 export interface UserDTO extends BaseDTO {
+  id?: number;
   status?: UserStatus;
   accountSetupCompletedAt?: string | null;
   invitationEmailStatus?: InvitationEmailStatus;
@@ -15,17 +16,17 @@ export interface UserDTO extends BaseDTO {
   invitationEmailUpdatedAt?: string;
   failedAttempts?: number;
   lockoutUntil?: string;
-  userCode?: string;
+  account?: string;
   userType?: UserType;
-  userTypes?: UserType[];
-  levelId?: number;
-  levelCode?: string;
-  levelName?: string;
+  levelIds?: number[];
+  levelCodes?: string[];
+  levelNames?: string[];
   email?: string;
   password?: string;
   firstName?: string;
   lastName?: string;
   phone?: string;
+  nationalId?: string;
   dateOfBirth?: string;
   gender?: Gender;
   address?: string;
@@ -41,20 +42,14 @@ export interface UserDTO extends BaseDTO {
   skillNames?: string[];
 
   // Trainee-specific attributes
-  account?: string;
   personalEmail?: string;
-  nationalId?: string;
-  employeeId?: string;
-  currentClass?: string;
+  classIds?: number[];
   major?: string;
   faculty?: string;
   university?: string;
   gpa?: number;
   graduationDate?: string;
-  language?: string;
-  cardId?: string;
   gitlabUsername?: string;
-  note?: string;
   academicStatus?: "STUDYING" | "RESERVED" | "DROPPED_OUT" | "GRADUATED";
   enrollmentDate?: string;
 
@@ -68,10 +63,11 @@ export interface UserDTO extends BaseDTO {
 
 export interface UserFilter extends BaseFilter {
   excludedStatus?: UserStatus;
-  roleIds?: number[];
-  departmentIds?: number[];
-  skillIds?: number[];
-  userCode?: string;
+  roleIds?: Array<string | number>;
+  departmentIds?: Array<string | number>;
+  levelIds?: Array<string | number>;
+  skillIds?: Array<string | number>;
+  account?: string;
   phone?: string;
   gender?: Gender;
   status?: UserStatus;

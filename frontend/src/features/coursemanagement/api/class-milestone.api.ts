@@ -41,7 +41,7 @@ export const classMilestoneQueryKeys = {
 export const classMilestoneApi = {
   getOverview: async (classId: number): Promise<ClassMilestoneOverviewResponse> => {
     const { data } = await axiosInstance.get<ClassMilestoneOverviewResponse>(
-      `/training-classes/${classId}/milestones`
+      `/v1/training-classes/${classId}/milestones`
     );
     return data;
   },
@@ -51,7 +51,7 @@ export const classMilestoneApi = {
     milestones: ClassMilestoneRequest[]
   ): Promise<ClassMilestoneOverviewResponse> => {
     const { data } = await axiosInstance.post<ClassMilestoneOverviewResponse>(
-      `/training-classes/${classId}/milestones/preview`,
+      `/v1/training-classes/${classId}/milestones/preview`,
       { milestones }
     );
     return data;
@@ -62,7 +62,7 @@ export const classMilestoneApi = {
     milestones: ClassMilestoneRequest[]
   ): Promise<ClassMilestoneOverviewResponse> => {
     const { data } = await axiosInstance.put<ClassMilestoneOverviewResponse>(
-      `/training-classes/${classId}/milestones`,
+      `/v1/training-classes/${classId}/milestones`,
       { milestones }
     );
     return data;
@@ -73,7 +73,7 @@ export const classMilestoneApi = {
     payload: ClassOperatingInfoUpdateRequest
   ): Promise<ClassMilestoneOverviewResponse> => {
     const { data } = await axiosInstance.put<ClassMilestoneOverviewResponse>(
-      `/training-classes/${classId}/operating-info`,
+      `/v1/training-classes/${classId}/operating-info`,
       payload
     );
     return data;

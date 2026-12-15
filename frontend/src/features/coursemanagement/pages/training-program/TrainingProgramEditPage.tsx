@@ -89,7 +89,7 @@ export function TrainingProgramEditPage() {
       try {
         const res = await technicalGroupApi.getPageWithFallback({ page: 0, size: 100 });
         if (res && res.content?.length > 0) return res.content;
-      } catch {}
+      } catch { /* fallback to mock data */ }
       return mockTechnicalGroups as any[];
     },
     initialData: mockTechnicalGroups as any[],
@@ -157,7 +157,7 @@ export function TrainingProgramEditPage() {
       try {
         const res = await academyBrandApi.getPage({ page: 0, size: 50 });
         if (res && res.content?.length > 0) return res.content;
-      } catch {}
+      } catch { /* fallback to mock data */ }
       return FALLBACK_ACADEMY_BRANDS;
     },
     initialData: FALLBACK_ACADEMY_BRANDS,

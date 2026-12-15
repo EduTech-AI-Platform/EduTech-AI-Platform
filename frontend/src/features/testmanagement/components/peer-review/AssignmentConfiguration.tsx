@@ -1,18 +1,24 @@
-import { Info, LoaderCircle, ShieldCheck, Shuffle } from "lucide-react";
+import { LoaderCircle, ShieldCheck, Shuffle } from "lucide-react";
 import type { FormEvent } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Card, CardContent } from "@/shared/components/ui/card";
-import type { ReviewAssignmentOptions } from "@/features/testmanagement/types/peer_review";
+import type { ReviewAssignmentOptions, ReviewRequestType } from "@/features/testmanagement/types/peer_review";
+import { reviewDateTimeMinimum } from "../../utils/review_schedule.utils";
 
 interface Props {
+  disabledTypes?: ReviewRequestType[];
+  disabledTypeReasons?: Partial<Record<ReviewRequestType, string>>;
   options: ReviewAssignmentOptions;
-  type: "SELF" | "PEER";
-  onTypeChange: (value: "SELF" | "PEER") => void;
+  type: ReviewRequestType;
+  onTypeChange: (value: ReviewRequestType) => void;
   assessmentId: string;
   rubricId: string;
   versionNumber: number;
+  opening?: string;
+  openingError?: string;
+  onOpeningChange?: (value: string) => void;
   deadline: string;
   pending: boolean;
   deadlineError?: string;
@@ -24,6 +30,7 @@ interface Props {
   onAnonymousChange: (value: boolean) => void;
   formId?: string;
   hideActions?: boolean;
+  lockedAssessment?: boolean;
 }
 const selectClass =
   "h-11 w-full min-w-0 rounded-md border border-transparent bg-[#eff4ff] px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60 dark:border-input dark:bg-blue-950/30";
@@ -38,23 +45,12 @@ export function AssignmentConfiguration(props: Props) {
   return (
     <Card className="border-0 bg-transparent py-0 shadow-none">
       <CardContent className="space-y-5 px-0">
-        <div className="flex items-start gap-3 rounded-lg bg-[#eff4ff] p-4 dark:bg-blue-950/40">
-          <Info className="mt-0.5 size-5 shrink-0 text-blue-800 dark:text-blue-300" />
-          <div>
-            <h2 className="text-sm font-semibold text-blue-900 dark:text-blue-100">
-              {props.type === "SELF" ? "Self-assessment rules" : "Round-robin allocation rules"}
-            </h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {props.type === "SELF" ? "Each student with an eligible submission is assigned to review their own work." : "Only students with eligible submissions participate. Each submission is assigned in full to another student. PEER uses automatic allocation and does not allow self-review."}
-            </p>
-          </div>
-        </div>
         <form id={props.formId} onSubmit={submit} className="space-y-5">
           <fieldset
             disabled={props.pending}
             className="grid min-w-0 gap-4 sm:grid-cols-2"
           >
-            <div className="min-w-0 space-y-2">
+            {!props.lockedAssessment && <div className="min-w-0 space-y-2">
               <Label htmlFor="peer-assessment">Assessment to review</Label>
               <select
                 id="peer-assessment"
@@ -71,16 +67,35 @@ export function AssignmentConfiguration(props: Props) {
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
             <div className="min-w-0 space-y-2">
               <Label id="peer-type-label">Review type</Label>
-              <div className="flex h-11 w-full min-w-0 gap-1 rounded-md border border-transparent bg-[#eff4ff] p-1 dark:border-input dark:bg-blue-950/30" role="radiogroup" aria-labelledby="peer-type-label">
-                {(["PEER", "SELF"] as const).map(type => <label key={type} className={`flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded px-2 text-xs font-medium has-focus-visible:ring-2 has-focus-visible:ring-blue-500 ${props.type === type ? "bg-[#1e40af] text-white shadow-sm" : "text-muted-foreground"}`}><input type="radio" name="review-type" className="sr-only" checked={props.type === type} value={type} onChange={() => props.onTypeChange(type)} />{type} — {type === "PEER" ? "Peer review" : "Self-assessment"}</label>)}
+              <div className="flex min-h-11 w-full min-w-0 flex-wrap gap-1 rounded-md border border-transparent bg-[#eff4ff] p-1 dark:border-input dark:bg-blue-950/30" role="radiogroup" aria-labelledby="peer-type-label">
+                {(["PEER", "SELF", "INSTRUCTOR"] as const).map(type => <label key={type} title={props.disabledTypes?.includes(type) ? props.disabledTypeReasons?.[type] ?? "Already created for this session. Open Manage reviews." : undefined} className={`flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center rounded px-2 text-center text-xs font-medium has-focus-visible:ring-2 has-focus-visible:ring-blue-500 ${props.disabledTypes?.includes(type) ? "cursor-not-allowed opacity-50" : ""} ${props.type === type ? "bg-[#1e40af] text-white shadow-sm" : "text-muted-foreground"}`}><input type="radio" name="review-type" className="sr-only" aria-describedby={props.disabledTypeReasons?.[type] ? `peer-type-${type}-reason` : undefined} disabled={props.disabledTypes?.includes(type)} checked={props.type === type} value={type} onChange={() => props.onTypeChange(type)} />{type} — {type === "PEER" ? "Peer review" : type === "SELF" ? "Self-assessment" : "Instructor grading"}{props.disabledTypes?.includes(type) ? props.disabledTypeReasons?.[type] ? " (Unavailable)" : " (Created)" : ""}</label>)}
               </div>
+              {Object.entries(props.disabledTypeReasons ?? {}).map(([type, reason]) => <p key={type} id={`peer-type-${type}-reason`} className="text-xs text-muted-foreground">{reason}</p>)}
             </div>
             <div className="min-w-0 space-y-2">
+              <Label htmlFor="peer-anonymous">Anonymous</Label>
+              <label className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-md border border-transparent bg-[#eff4ff] px-3 text-sm has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:ring-2 has-focus-visible:ring-blue-500 dark:border-input dark:bg-blue-950/30">
+                <input id="peer-anonymous" type="checkbox" className="size-4 shrink-0 accent-blue-700" aria-describedby="peer-anonymous-help" checked={props.type === "PEER" && props.anonymous} disabled={props.type !== "PEER" || props.pending} onChange={event => props.onAnonymousChange(event.target.checked)} />
+                <span>Hide reviewer and author identities</span>
+              </label>
+              <p id="peer-anonymous-help" className="text-xs text-muted-foreground">Anonymity is not used for SELF or INSTRUCTOR reviews.</p>
+            </div>
+            {props.onOpeningChange && <div className="min-w-0 space-y-2">
+              <Label htmlFor="peer-opening">Opening date <span className="text-xs font-normal text-muted-foreground">(Optional)</span></Label>
+              <Input id="peer-opening" type="datetime-local" value={props.opening ?? ""}
+                min={reviewDateTimeMinimum()} max="9999-12-31T23:59"
+                onChange={event => props.onOpeningChange?.(event.target.value)}
+                className="h-11 bg-[#eff4ff] dark:bg-blue-950/30" aria-invalid={!!props.openingError}
+                aria-describedby={props.openingError ? "peer-opening-error" : "peer-opening-help"} />
+              {props.openingError ? <p id="peer-opening-error" className="text-xs text-destructive">{props.openingError}</p>
+                : <p id="peer-opening-help" className="text-xs text-muted-foreground">Leave blank to open immediately after creation.</p>}
+            </div>}
+            <div className="min-w-0 space-y-2">
               <Label htmlFor="peer-deadline">
-                Deadline{" "}
+                End date{" "}
                 <span className="text-xs font-normal text-muted-foreground">
                   (Optional)
                 </span>
@@ -88,6 +103,7 @@ export function AssignmentConfiguration(props: Props) {
               <Input
                 id="peer-deadline"
                 type="datetime-local"
+                min={reviewDateTimeMinimum(props.opening)} max="9999-12-31T23:59"
                 value={props.deadline}
                 onChange={(event) => props.onDeadlineChange(event.target.value)}
                 className="h-11 bg-[#eff4ff] dark:bg-blue-950/30"
@@ -105,14 +121,7 @@ export function AssignmentConfiguration(props: Props) {
                 </p>
               )}
             </div>
-            <div className="min-w-0 space-y-2">
-              <Label htmlFor="peer-anonymous">Anonymous</Label>
-              <label className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-md border border-transparent bg-[#eff4ff] px-3 text-sm has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:ring-2 has-focus-visible:ring-blue-500 dark:border-input dark:bg-blue-950/30">
-                <input id="peer-anonymous" type="checkbox" className="size-4 shrink-0 accent-blue-700" aria-describedby="peer-anonymous-help" checked={props.type === "PEER" && props.anonymous} disabled={props.type === "SELF" || props.pending} onChange={event => props.onAnonymousChange(event.target.checked)} />
-                <span>Hide reviewer and author identities</span>
-              </label>
-              <p id="peer-anonymous-help" className="text-xs text-muted-foreground">Anonymity is not used for SELF reviews.</p>
-            </div>
+
           </fieldset>
           {!props.hideActions && <div className="flex flex-col items-start justify-between gap-4 pt-1 sm:flex-row sm:items-center">
             <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">

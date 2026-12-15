@@ -1,3 +1,4 @@
+import { SessionReviewActions } from "../../components/peer-review/SessionReviewActions";
 import { inviteLinkApi } from "@/features/testmanagement/api/inviteLink.api";
 import { ConfirmActionDialog } from "@/features/testmanagement/components/ConfirmActionDialog";
 import { InviteLinkParticipantsCard } from "@/features/testmanagement/components/InviteLinkParticipantsCard";
@@ -13,6 +14,7 @@ import {
   CardDescription,
   CardHeader,
 } from "@/shared/components/ui/card";
+import { limitsText } from "@/features/testmanagement/utils/scoreBand.utils";
 import { Input } from "@/shared/components/ui/input";
 import { usePermissions } from "@/shared/hooks/usePermissions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -122,6 +124,7 @@ export default function InviteLinkDetailPage() {
                   <CardDescription>Invite link details</CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <SessionReviewActions assessmentId={link.assessmentId} groupId={link.id} name={link.name} phase={link.phase} active={link.status === "ACTIVE"} />
                   <Button
                     variant="outline"
                     onClick={() => copy(link.link, "Link copied")}
@@ -217,6 +220,10 @@ export default function InviteLinkDetailPage() {
                     {link.participantCount} / {link.maxParticipants}
                   </Field>
                   <Field label="Created by">{link.ownerName || "—"}</Field>
+                  <Field label="Score limits">
+                    {limitsText(link.passScorePercent, link.highScorePercent) ??
+                      "None"}
+                  </Field>
                 </dl>
               </CardContent>
             </Card>

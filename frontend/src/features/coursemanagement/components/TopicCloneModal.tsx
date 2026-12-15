@@ -173,7 +173,7 @@ export function TopicCloneModal({ open, onOpenChange, topic, onSuccess }: Props)
         "Failed to update general information.",
       );
       setSaveError(
-        `Version ${clonedTopic.version} đã được tạo, nhưng chưa lưu được General Info: ${msg}`,
+        `Version ${clonedTopic.version} was created, but General Info could not be saved: ${msg}`,
       );
       toast.error(msg);
     } finally {

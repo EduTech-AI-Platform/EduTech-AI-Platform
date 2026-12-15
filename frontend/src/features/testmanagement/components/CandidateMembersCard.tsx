@@ -114,7 +114,7 @@ function AttemptCell({
   }
   return (
     <div className="flex items-center gap-2">
-      <span>{formatAttemptCount(member.attemptsUsed, maxAttempts)}</span>
+      <span>{formatAttemptCount(member.attemptsUsed, maxAttempts)}{maxAttempts == null ? " used · Unlimited" : ""}</span>
       <Badge variant={ATTEMPT_VARIANT[state]}>{ATTEMPT_LABEL[state]}</Badge>
     </div>
   );

@@ -46,26 +46,26 @@ export function DepartmentDetailModal({
               {department.isActive !== false ? "Active" : "Inactive"}
             </Badge>
           </div>
-          <DialogDescription>Mã phòng ban: {department.code}</DialogDescription>
+          <DialogDescription>Department code: {department.code}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-3 divide-y divide-border/60">
           <div className="grid grid-cols-2 gap-4 text-sm pt-1">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5" /> Địa điểm
+                <MapPin className="h-3.5 w-3.5" /> Location
               </span>
               <p className="font-medium text-foreground">
-                {department.locationName || "Chưa gán địa điểm"}
+                {department.locationName || "No location assigned"}
               </p>
             </div>
 
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                <GitFork className="h-3.5 w-3.5" /> Phòng ban trực thuộc
+                <GitFork className="h-3.5 w-3.5" /> Parent department
               </span>
               <p className="font-medium text-foreground">
-                {department.parentDepartmentName || "Phòng ban cấp cao nhất"}
+                {department.parentDepartmentName || "Top-level department"}
               </p>
             </div>
           </div>
@@ -73,16 +73,16 @@ export function DepartmentDetailModal({
           <div className="grid grid-cols-2 gap-4 text-sm pt-3">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5" /> Người dùng liên kết
+                <Users className="h-3.5 w-3.5" /> Linked users
               </span>
               <p className="font-medium text-foreground">
-                {department.userCount ?? 0} thành viên
+                {department.userCount ?? 0} members
               </p>
             </div>
 
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5" /> Ngày tạo
+                <Calendar className="h-3.5 w-3.5" /> Created date
               </span>
               <p className="font-medium text-foreground">
                 {department.createdAt
@@ -95,7 +95,7 @@ export function DepartmentDetailModal({
           {department.description && (
             <div className="pt-3 text-sm space-y-1">
               <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                <AlignLeft className="h-3.5 w-3.5" /> Mô tả
+                <AlignLeft className="h-3.5 w-3.5" /> Description
               </span>
               <p className="text-foreground/90 whitespace-pre-wrap leading-relaxed text-xs bg-muted/30 p-2.5 rounded-lg border">
                 {department.description}
@@ -110,7 +110,7 @@ export function DepartmentDetailModal({
             variant="outline"
             onClick={() => onOpenChange(false)}
           >
-            Đóng
+            Close
           </Button>
 
           {onEdit && (
@@ -122,7 +122,7 @@ export function DepartmentDetailModal({
                 onEdit(department);
               }}
             >
-              Chỉnh sửa
+              Edit
             </Button>
           )}
         </DialogFooter>

@@ -9,7 +9,7 @@ export const trainingRoomQueryKeys = {
 export const trainingRoomApi = {
   getActiveRooms: async (): Promise<TrainingRoomOption[]> => {
     try {
-      const response = await axiosInstance.get<TrainingRoomOption[]>("/training-rooms/active");
+      const response = await axiosInstance.get<TrainingRoomOption[]>("/v1/training-rooms/active");
       const list = response.data || [];
       if (Array.isArray(list) && list.length > 0) {
         return list
@@ -22,7 +22,7 @@ export const trainingRoomApi = {
             capacity: r.capacity,
           }));
       }
-      const fallbackRes = await axiosInstance.get<{ content: TrainingRoomDTO[] }>("/training-rooms", {
+      const fallbackRes = await axiosInstance.get<{ content: TrainingRoomDTO[] }>("/v1/training-rooms", {
         params: { size: 100 },
       });
       const fallbackList = fallbackRes.data?.content || [];
@@ -41,7 +41,7 @@ export const trainingRoomApi = {
   },
 
   getAll: async (): Promise<TrainingRoomDTO[]> => {
-    const response = await axiosInstance.get<{ content: TrainingRoomDTO[] }>("/training-rooms", {
+    const response = await axiosInstance.get<{ content: TrainingRoomDTO[] }>("/v1/training-rooms", {
       params: { size: 100 },
     });
     return response.data.content || [];

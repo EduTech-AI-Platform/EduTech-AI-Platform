@@ -104,11 +104,11 @@ export function DepartmentModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg um-form app-form-dialog">
         <FormFrame onSubmit={handleSubmit}><DialogHeader>
-            <DialogTitle>{isEdit ? "Chỉnh sửa phòng ban" : "Thêm mới phòng ban"}</DialogTitle>
+            <DialogTitle>{isEdit ? "Edit department" : "Add department"}</DialogTitle>
             <DialogDescription>
               {isEdit
-                ? "Cập nhật thông tin phòng ban trong hệ thống"
-                : "Điền thông tin bên dưới để tạo phòng ban mới"}
+                ? "Update department information"
+                : "Enter the information below to create a department"}
             </DialogDescription>
           </DialogHeader><FormBody tabIndex={-1} className="px-1"><FormValidationSummary errors={validation.errors} />
 
@@ -116,7 +116,7 @@ export function DepartmentModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="code" className="text-sm font-medium">
-                  Mã phòng ban <span className="text-destructive">*</span>
+                  Department code <span className="text-destructive">*</span>
                 </Label>
                 <Input name="code" aria-invalid={!!validation.errors["code"]?.length} aria-describedby={validation.errors["code"]?.length ? "code-error" : undefined} maxLength={departmentRules["code"]?.maxLength}
                   id="code"
@@ -130,7 +130,7 @@ export function DepartmentModal({
 
               <div className="space-y-1.5">
                 <Label htmlFor="name" className="text-sm font-medium">
-                  Tên phòng ban <span className="text-destructive">*</span>
+                  Department name <span className="text-destructive">*</span>
                 </Label>
                 <Input name="name" aria-invalid={!!validation.errors["name"]?.length} aria-describedby={validation.errors["name"]?.length ? "name-error" : undefined} maxLength={departmentRules["name"]?.maxLength}
                   id="name"
@@ -146,7 +146,7 @@ export function DepartmentModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="location" className="text-sm font-medium">
-                  Location (Địa điểm)
+                  Location
                 </Label>
                 <Select name="locationId"
                   value={locationId}
@@ -154,10 +154,10 @@ export function DepartmentModal({
                   disabled={loading}
                 >
                   <SelectTrigger id="location" className="w-full">
-                    <SelectValue placeholder="Chọn địa điểm" />
+                    <SelectValue placeholder="Select location" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">-- Không chọn --</SelectItem>
+                    <SelectItem value="none">-- None --</SelectItem>
                     {locations.map((loc) => (
                       <SelectItem key={loc.id} value={String(loc.id)}>
                         {loc.locationName || loc.locationCode}
@@ -169,7 +169,7 @@ export function DepartmentModal({
 
               <div className="space-y-1.5">
                 <Label htmlFor="parentDept" className="text-sm font-medium">
-                  Phòng ban cha
+                  Parent department
                 </Label>
                 <Select name="parentDepartmentId"
                   value={parentDepartmentId}
@@ -177,10 +177,10 @@ export function DepartmentModal({
                   disabled={loading}
                 >
                   <SelectTrigger id="parentDept" className="w-full">
-                    <SelectValue placeholder="Chọn phòng ban cha" />
+                    <SelectValue placeholder="Select parent department" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">-- Không có (Phòng ban cấp cao nhất / Root) --</SelectItem>
+                    <SelectItem value="none">-- None (top-level department) --</SelectItem>
                     {parentCandidates.map((d) => (
                       <SelectItem key={d.id} value={String(d.id)}>
                         {d.label}
@@ -193,11 +193,11 @@ export function DepartmentModal({
 
             <div className="space-y-1.5">
               <Label htmlFor="description" className="text-sm font-medium">
-                Mô tả
+                Description
               </Label>
               <Textarea name="description" aria-invalid={!!validation.errors["description"]?.length} aria-describedby={validation.errors["description"]?.length ? "description-error" : undefined} maxLength={departmentRules["description"]?.maxLength}
                 id="description"
-                placeholder="Mô tả chức năng, nhiệm vụ phòng ban..."
+                placeholder="Describe the department’s responsibilities..."
                 value={description}
                 onChange={(e) => { setDescription(e.target.value); validation.clear("description"); }}
                 disabled={loading}
@@ -213,14 +213,14 @@ export function DepartmentModal({
               onClick={() => onOpenChange(false)}
               disabled={loading}
             >
-              Hủy
+              Cancel
             </Button>
             <Button
               type="submit"
               className="bg-primary hover:bg-primary/90 text-primary-foreground"
               disabled={loading}
             >
-              {loading ? "Đang lưu..." : isEdit ? "Lưu thay đổi" : "Tạo phòng ban"}
+              {loading ? "Saving..." : isEdit ? "Save changes" : "Create department"}
             </Button>
           </FormActions></FormFrame>
       </DialogContent>

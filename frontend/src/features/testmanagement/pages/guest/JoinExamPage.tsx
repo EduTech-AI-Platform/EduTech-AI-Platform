@@ -77,7 +77,7 @@ function PersonalEntrance({ token }: { token: string }) {
           <h1 className="text-2xl font-bold text-slate-900">
             We could not open your exam
           </h1>
-          <p role="alert" className="mt-3 text-slate-600">
+          <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 font-medium text-red-700">
             {entrance.message}
           </p>
           {entrance.retryable && (
@@ -137,7 +137,7 @@ export default function JoinExamPage() {
         <h1 className="text-2xl font-bold text-slate-900">
           We could not open your exam
         </h1>
-        <p role="alert" className="mt-3 text-slate-600">
+        <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 font-medium text-red-700">
           {LINK_NOT_VALID}
         </p>
       </GuestShell>
@@ -155,7 +155,7 @@ export default function JoinExamPage() {
         <h1 className="text-2xl font-bold text-slate-900">
           We could not open your exam
         </h1>
-        <p role="alert" className="mt-3 text-slate-600">
+        <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 font-medium text-red-700">
           {check.message}
         </p>
         <Button

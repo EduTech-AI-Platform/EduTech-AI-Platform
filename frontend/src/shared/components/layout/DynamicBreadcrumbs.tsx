@@ -15,9 +15,11 @@ import { iconMap } from "@/shared/components/datatable/iconMap";
 
 type Props = {
     pathTitles?: Record<string, string>;
+    items?: Array<{ label: string; href: string }>;
     hasPage?: boolean;
     ignorePaths?: string[];
     variant?: "default" | "student";
+    compactHome?: boolean;
 };
 
 type BreadcrumbNode = {
@@ -69,9 +71,11 @@ function resolveTitle(
 
 export default function DynamicBreadcrumbs({
     pathTitles,
+    items,
     hasPage = true,
     ignorePaths = [],
     variant = "default",
+    compactHome = false,
 }: Props) {
     const location = useLocation();
     const { data: moduleGroups } = useActiveModuleGroups();
@@ -111,7 +115,14 @@ export default function DynamicBreadcrumbs({
             ? pathnameSegments.slice(1)
             : pathnameSegments;
 
-    const crumbs: BreadcrumbNode[] = rawSegments.flatMap((segment, index) => {
+    const crumbs: BreadcrumbNode[] = items
+      ? items.map((item, index) => ({
+          segment: item.label,
+          href: item.href,
+          title: item.label,
+          isLast: index === items.length - 1,
+      }))
+      : rawSegments.flatMap((segment, index) => {
         const href = `/${rawSegments.slice(0, index + 1).join("/")}`;
         const title = resolveTitle(segment, href, pathTitles, moduleTitleByPath);
         const hasCustomTitle = Boolean(pathTitles?.[segment] || pathTitles?.[href]);
@@ -128,7 +139,7 @@ export default function DynamicBreadcrumbs({
                 isLast: index === rawSegments.length - 1,
             },
         ];
-    });
+      });
 
     const currentPath = normalizePath(location.pathname) || "/";
     const normalizedHomePath = normalizePath(homePath) || "/";
@@ -156,7 +167,7 @@ export default function DynamicBreadcrumbs({
             : "menu";
 
     const ActiveIcon = iconMap[iconKey] || HomeIcon;
-    const maxVisibleCrumbs = isStudentVariant ? 2 : 3;
+    const maxVisibleCrumbs = isStudentVariant ? 2 : 4;
     const shouldCollapse = crumbs.length > maxVisibleCrumbs;
     const displayNodes = shouldCollapse
         ? isStudentVariant
@@ -181,7 +192,7 @@ export default function DynamicBreadcrumbs({
                     {showHomeAsPage ? (
                         <BreadcrumbPage className="inline-flex max-w-[50vw] items-center gap-1.5 truncate rounded-md bg-accent px-2.5 py-1 font-semibold">
                             <HomeIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                            <span className="truncate">{homeLabel}</span>
+                            <span className={compactHome ? "sr-only sm:not-sr-only" : "truncate"}>{homeLabel}</span>
                         </BreadcrumbPage>
                     ) : (
                         <BreadcrumbLink
@@ -190,7 +201,7 @@ export default function DynamicBreadcrumbs({
                         >
                             <Link to={homePath}>
                                 <HomeIcon className="size-3.5" />
-                                {homeLabel}
+                                <span className={compactHome ? "sr-only sm:not-sr-only" : ""}>{homeLabel}</span>
                             </Link>
                         </BreadcrumbLink>
                     )}

@@ -6,13 +6,11 @@ export interface PermissionDTO extends BaseDTO {
   description?: string;
   resource?: string;
   moduleCode?: string;
-  functionCode?: string;
   action?: string;
 }
 
 export interface PermissionFilter extends BaseFilter {
   resource?: string;
   moduleCode?: string;
-  functionCode?: string;
   action?: string;
 }

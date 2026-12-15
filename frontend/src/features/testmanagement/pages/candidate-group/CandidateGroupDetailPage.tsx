@@ -1,3 +1,4 @@
+import { SessionReviewActions } from "../../components/peer-review/SessionReviewActions";
 import { candidateGroupApi } from "@/features/testmanagement/api/candidateGroup.api";
 import { AddCandidatesDialog } from "@/features/testmanagement/components/AddCandidatesDialog";
 import { CandidateMembersCard } from "@/features/testmanagement/components/CandidateMembersCard";
@@ -68,7 +69,7 @@ export default function CandidateGroupDetailPage() {
           size="sm"
           onClick={() => navigate("/candidate-groups")}
         >
-          <ArrowLeft className="h-4 w-4" /> Back to groups
+          <ArrowLeft className="h-4 w-4" /> Back
         </Button>
 
         {groupQuery.isLoading ? (
@@ -113,9 +114,7 @@ export default function CandidateGroupDetailPage() {
                   <Button variant="outline" disabled title={SOON}>
                     Export
                   </Button>
-                  <Button variant="outline" disabled title={SOON}>
-                    Close group
-                  </Button>
+                  <SessionReviewActions assessmentId={group.assessmentId} groupId={group.id} name={group.name} phase={group.phase} />
                 </div>
               </CardHeader>
               <CardContent>

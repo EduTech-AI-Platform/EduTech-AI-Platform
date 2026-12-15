@@ -1,7 +1,7 @@
 import { createReviewAssignmentPreviewGateway } from "./peer_review_preview.api";
 import type { AssignedReviewsPreviewData } from "../types/assigned_review";
 import type { ReviewScoreBatch, ReviewScoringForm, ReviewScoringPreviewGateway } from "../types/review_scoring";
-import { rubricError, scoreError } from "../utils/review_scoring.utils";
+import { commentError, rubricError, scoreError } from "../utils/review_scoring.utils";
 
 // Fictional data isolated from the Admin preview and from all real backend writes.
 export function createAssignedReviewsPreviewGateway(): ReviewScoringPreviewGateway {
@@ -110,6 +110,8 @@ export function createAssignedReviewsPreviewGateway(): ReviewScoringPreviewGatew
         for (const criterion of answer.rubric.criteria) {
           const scored = input.criteria.find(item => item.criterionId === criterion.id);
           if (!scored || scoreError(String(scored.score), criterion.maxScore)) throw new Error("Invalid criterion score.");
+          const feedbackError = commentError(scored.comment);
+          if (feedbackError) throw new Error(feedbackError);
         }
         return { answerId: answer.id, requestId: input.requestId, criteria: input.criteria, totalScore: input.criteria.reduce((sum, item) => sum + Math.round(item.score * 100), 0) / 100 };
       });

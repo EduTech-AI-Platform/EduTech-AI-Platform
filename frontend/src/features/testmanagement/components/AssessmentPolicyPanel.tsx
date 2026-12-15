@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Button } from "@/shared/components/ui/button";
 import { Eye, Pencil, EllipsisVertical, Archive, RefreshCw, Unlink } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/components/ui/dropdown-menu";
 import { Input } from "@/shared/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/shared/components/ui/dialog";
 import { usePermissions } from "@/shared/hooks/usePermissions";
+import { assessmentApi } from "../api/assessment.api";
 import { examPolicyApi } from "../api/exam-policy.api";
 import type { AssessmentDTO } from "../types/assessment";
 import type { AssessmentPolicyLink } from "../types/exam-policy";
@@ -32,6 +33,13 @@ export function AssessmentPolicyPanel({ assessment }: { assessment: AssessmentDT
   const summaryRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const canManage = hasPermission("ASSESSMENT_UPDATE") && assessment.isActive && ["DRAFT", "PUBLISHED"].includes(assessment.status);
+  const requiredQuestions = useQuery({
+    queryKey: ["assessment", assessment.id, "selected-questions"],
+    queryFn: () => assessmentApi.getSelectedQuestions(assessment.id),
+    enabled: canManage && editing && assessment.questionSelectionMode === "POLICY_CONFIGURED",
+  });
+  const fixedQuestions = assessment.questionSelectionMode === "POLICY_CONFIGURED"
+    && (assessment.questionCount ?? 0) > 0 && requiredQuestions.data?.length === assessment.questionCount;
   const link = useQuery({ queryKey: ["assessment-policy", assessment.id], queryFn: () => examPolicyApi.getAssessmentPolicy(assessment.id) });
   const archived = link.data?.policyStatus === "ARCHIVED";
   const linkedPolicyId = link.data?.policyVersion?.policyId;
@@ -39,12 +47,12 @@ export function AssessmentPolicyPanel({ assessment }: { assessment: AssessmentDT
     queryFn: () => examPolicyApi.getById(linkedPolicyId!), enabled: !!linkedPolicyId && !archived, refetchOnWindowFocus: false });
   const linkedName = linkedIdentity && linkedIdentity.id === linkedPolicyId ? linkedIdentity.name : linkedPolicy.data?.name;
   const canChange = canManage && !archived && !link.isLoading && !link.isError;
-  const candidates = useQuery({ queryKey: ["exam-policies", "list", "picker", assessment.tenantId, search, page],
-    queryFn: () => examPolicyApi.getAll({ page, size: 10, search: search || undefined, tenantId: assessment.tenantId ?? undefined, sort: "name,asc" }), enabled: canChange });
+  const candidates = useQuery({ queryKey: ["exam-policies", "list", "picker", assessment.departmentId, search, page],
+    queryFn: () => examPolicyApi.getAll({ page, size: 10, search: search || undefined, departmentId: assessment.departmentId ?? undefined, sort: "name,asc" }), enabled: canChange });
   const selected = useQuery({ queryKey: ["exam-policies", "detail", selectedId], queryFn: () => examPolicyApi.getById(selectedId), enabled: !!selectedId, refetchOnWindowFocus: false });
   const version = selected.data?.configuration;
   const eligible = !!version && selected.data?.status === "ACTIVE" && selected.data.isActive
-    && String(selected.data.tenantId) === String(assessment.tenantId);
+    && String(selected.data.departmentId) === String(assessment.departmentId);
   useEffect(() => {
     if (editing && !selected.isFetching) editorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }, [editing, selected.isFetching]);
@@ -103,19 +111,21 @@ export function AssessmentPolicyPanel({ assessment }: { assessment: AssessmentDT
       {!canChange && !archived && <p className="text-sm text-muted-foreground">Policy changes require an active DRAFT or PUBLISHED assessment and update permission.</p>}
     </CardContent></Card>
     {canChange && editing && <Card ref={editorRef}><CardHeader><CardTitle className="text-base font-semibold">Edit configuration Policy</CardTitle></CardHeader><CardContent>
-      {selectedId && selected.isFetching ? <p>Loading configuration...</p> : selectedId && (selected.isError || !eligible) ? <p role="alert">Unable to load an active policy in the same tenant. <Button variant="outline" onClick={() => setEditing(false)}>Back</Button></p>
-        : assessment.tenantId != null && <AssessmentPolicyConfigurationEditor key={selectedId || "new"} assessmentId={assessment.id} tenantId={assessment.tenantId} source={selectedId ? selected.data : undefined} onSaved={onConfigurationSaved} onCancel={() => setEditing(false)} />}
+      {assessment.questionSelectionMode === "POLICY_CONFIGURED" && requiredQuestions.isPending ? <p>Loading required questions...</p>
+        : assessment.questionSelectionMode === "POLICY_CONFIGURED" && requiredQuestions.isError ? <p role="alert">Unable to load required questions. <Button variant="outline" onClick={() => requiredQuestions.refetch()}>Retry</Button></p>
+        : selectedId && selected.isFetching ? <p>Loading configuration...</p> : selectedId && (selected.isError || !eligible) ? <p role="alert">Unable to load an active policy in the same department. <Button variant="outline" onClick={() => setEditing(false)}>Back</Button></p>
+        : assessment.departmentId != null && <AssessmentPolicyConfigurationEditor key={selectedId || "new"} assessmentId={assessment.id} departmentId={assessment.departmentId} fixedQuestions={fixedQuestions} source={selectedId ? selected.data : undefined} onSaved={onConfigurationSaved} onCancel={() => setEditing(false)} />}
     </CardContent></Card>}
-    {canChange && !editing && (!link.data?.policyVersion || choosing) && <Card><CardHeader><CardTitle className="text-base font-semibold">{link.data?.policyVersion ? "Replace policy" : "Choose policy"}</CardTitle><CardDescription>Choose an active policy in tenant {assessment.tenantId ?? "not specified"}.</CardDescription></CardHeader><CardContent className="space-y-4">
+    {canChange && !editing && (!link.data?.policyVersion || choosing) && <Card><CardHeader><CardTitle className="text-base font-semibold">{link.data?.policyVersion ? "Replace policy" : "Choose policy"}</CardTitle></CardHeader><CardContent className="space-y-4">
       {link.data?.policyVersion && <Button variant="ghost" onClick={() => { setChoosing(false); setSelectedId(""); }}>Cancel policy selection</Button>}
-      <Button disabled={assessment.tenantId == null || mutation.isPending} onClick={() => { setSelectedId(""); setEditing(true); }}>Create a new policy for this assessment</Button>
+      <Button disabled={assessment.departmentId == null || mutation.isPending} onClick={() => { setSelectedId(""); setEditing(true); }}>Create a new policy for this assessment</Button>
       <Input aria-label="Search policies to assign" placeholder="Search by policy name..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
       {candidates.isLoading ? <p className="text-sm text-muted-foreground">Loading policies...</p> : candidates.isError ? <div className="space-y-2" role="alert"><p className="text-sm text-destructive">{getAssessmentErrorMessage(candidates.error, "Unable to load the policy list.")}</p><Button variant="outline" onClick={() => candidates.refetch()}>Retry</Button></div> : <>
-        <div className="grid gap-3 sm:grid-cols-2">{candidates.data?.content.filter((policy) => policy.isActive && String(policy.tenantId) === String(assessment.tenantId)).map((policy) =>
+        <div className="grid gap-3 sm:grid-cols-2">{candidates.data?.content.filter((policy) => policy.isActive && String(policy.departmentId) === String(assessment.departmentId)).map((policy) =>
           <button type="button" key={policy.id} aria-pressed={selectedId === policy.id} disabled={mutation.isPending}
             className={`rounded-lg border p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedId === policy.id ? "border-primary bg-primary/5" : "border-border"}`}
             onClick={() => setSelectedId(policy.id)}><span>{policy.name}</span><p className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-sm text-muted-foreground">{policy.description || "No description"}</p></button>)}</div>
-        {!candidates.data?.content.some((policy) => policy.isActive && String(policy.tenantId) === String(assessment.tenantId)) && <p className="text-sm text-muted-foreground">No policies in this tenant on this page. Search by name or try another page.</p>}
+        {!candidates.data?.content.some((policy) => policy.isActive && String(policy.departmentId) === String(assessment.departmentId)) && <p className="text-sm text-muted-foreground">No policies in this department on this page. Search by name or try another page.</p>}
         <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="link" asChild><Link className="text-blue-700 dark:text-blue-400" to="/exam-policies">Manage policies</Link></Button><div className="flex items-center gap-2 text-sm"><Button variant="outline" size="sm" disabled={page === 0 || candidates.isFetching} onClick={() => setPage(page - 1)}>Previous</Button><span>Page {page + 1}/{Math.max(1, candidates.data?.totalPages ?? 1)}</span><Button variant="outline" size="sm" disabled={!candidates.data || page + 1 >= candidates.data.totalPages || candidates.isFetching} onClick={() => setPage(page + 1)}>Next</Button></div></div>
       </>}
       {selectedId && <div className="space-y-4 border-t pt-4">

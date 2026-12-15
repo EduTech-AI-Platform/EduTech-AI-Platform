@@ -10,3 +10,4 @@ export * from "./peer_review";
 export * from "./assigned_review";
 
 export * from "./review_scoring";
+export * from "./monitoring_config";

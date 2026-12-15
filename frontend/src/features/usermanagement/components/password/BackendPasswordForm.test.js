@@ -1,7 +1,7 @@
 import { webcrypto } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, waitFor } from '@testing-library/dom';
-import { createPwnedPasswordChecker, initPasswordForm } from '../../../../../../backend/src/main/resources/static/api/auth/account-setup/assets/password-form.js';
+import { createPwnedPasswordChecker, initPasswordForm } from '../../../../../../backend/services/user-service/src/main/resources/static/api/auth/account-setup/assets/password-form.js';
 
 let dispose;
 afterEach(() => { dispose?.(); globalThis.document.body.innerHTML = ''; vi.restoreAllMocks(); });

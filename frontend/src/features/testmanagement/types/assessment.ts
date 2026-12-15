@@ -7,6 +7,32 @@ export type AssessmentQuestionType = AssessmentContentType | string;
 export type AssessmentQuizType = "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE" | string;
 export type AssessmentDifficulty = "EASY" | "MEDIUM" | "HARD" | string;
 
+export interface MonitoringAssessmentSummary {
+  id: string;
+  title: string;
+  description?: string | null;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  departmentId?: number | null;
+  type?: AssessmentTypeSummary | null;
+  contentTypes?: AssessmentContentType[] | null;
+  status: AssessmentStatus;
+  durationMinutes: number;
+  questionCount?: number | null;
+  openAt?: string | null;
+  closeAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  createdBy?: number | null;
+  updatedBy?: number | null;
+  inProgressAttemptCount?: number;
+}
+
+export interface MonitoringSetupAssessmentSummary extends MonitoringAssessmentSummary {
+  monitoringConfigId: string | null;
+  antiCheatEnabled: boolean;
+}
+
 export interface AssessmentOptionDTO {
   id: string;
   content: string;
@@ -28,7 +54,14 @@ export interface AssessmentQuestionDTO {
   options?: AssessmentOptionDTO[] | null;
 }
 
-export interface AssessmentBankDTO {
+export interface AssessmentBankScoring {
+  easyPoints?: number | null;
+  mediumPoints?: number | null;
+  hardPoints?: number | null;
+  weightPercent?: number | null;
+}
+
+export interface AssessmentBankDTO extends AssessmentBankScoring {
   bankId: string;
   bankName: string;
   questionCount: number;
@@ -46,20 +79,33 @@ export interface AssessmentBankQuestionStats {
   availableEasyCount: number;
   availableMediumCount: number;
   availableHardCount: number;
+  easyMinPoints?: number | null;
+  easyMaxPoints?: number | null;
+  mediumMinPoints?: number | null;
+  mediumMaxPoints?: number | null;
+  hardMinPoints?: number | null;
+  hardMaxPoints?: number | null;
 }
+
+export type AssessmentQuestionSelectionMode = "LEGACY_FIXED" | "POLICY_CONFIGURED";
 
 export interface AssessmentDTO {
   id: string;
+  candidateCount?: number | null;
+  submittedCount?: number | null;
+  questionsByType?: Partial<Record<QuestionType, number>> | null;
+  topicId?: number | null;
+  courseAssessmentTypeId?: number | null;
   title: string;
   description?: string | null;
   categoryId?: string | null;
   categoryName?: string | null;
-  tenantId?: number | null;
+  departmentId?: number | null;
   type: AssessmentTypeSummary;
   contentTypes?: AssessmentContentType[];
   status: AssessmentStatus;
+  questionSelectionMode?: AssessmentQuestionSelectionMode;
   durationMinutes: number;
-  maxAttempts: number;
   questionCount: number;
   easyCount?: number | null;
   mediumCount?: number | null;
@@ -103,6 +149,12 @@ export interface AssessmentQuestionCandidate {
   revisionId: string;
   orderIndex: number | null;
   question: QuestionDTO;
+  replacementBankId?: string | null;
+  isCustom?: boolean;
+}
+
+export interface AssessmentCustomQuestionRequest extends Omit<QuestionDTO, "bankId" | "id" | "updatedAt" | "expectedUpdatedAt"> {
+  replacementBankId: string;
 }
 
 export interface AssessmentQuestionCandidatePage {
@@ -115,6 +167,7 @@ export interface AssessmentQuestionCandidatePage {
 export interface AssessmentQuestionSelectionRequest {
   questions: Array<{ questionId: string; revisionId: string }>;
   complete: boolean;
+  confirmRequiredSelection?: boolean;
 }
 
 export interface AssessmentQuestionCandidateFilter {
@@ -127,23 +180,24 @@ export interface AssessmentQuestionCandidateFilter {
 }
 
 export interface AssessmentUpdateRequest {
+  topicId?: number | null;
+  courseAssessmentTypeId?: number | null;
   title: string;
   description: string;
   categoryId: string;
   type: AssessmentTypeSummary;
   contentTypes: AssessmentContentType[];
   durationMinutes: number;
-  maxAttempts: number;
   questionCount?: number | null;
   easyCount?: number | null;
   mediumCount?: number | null;
   hardCount?: number | null;
   isActive: boolean;
-  banks?: Array<{ bankId: string; questionCount: number; easyCount: number; mediumCount: number; hardCount: number }>;
+  banks?: Array<AssessmentBankScoring & { bankId: string; questionCount: number; easyCount: number; mediumCount: number; hardCount: number }>;
 }
 
 export interface AssessmentCreateRequest extends AssessmentUpdateRequest {
-  tenantId: number;
+  departmentId: number;
 }
 export interface AttemptOptionDTO {
   id: string;

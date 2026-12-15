@@ -5,5 +5,4 @@ export interface BookDTO extends BaseDTO {
   description?: string;
 }
 
-export interface BookFilter extends BaseFilter {
-} 
+export type BookFilter = BaseFilter; 

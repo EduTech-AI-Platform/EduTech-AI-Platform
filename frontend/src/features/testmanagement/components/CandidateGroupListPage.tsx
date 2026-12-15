@@ -57,20 +57,20 @@ export default function CandidateGroupListPage() {
   );
 
   return (
-    <MainLayout pathName={{ "candidate-groups": "Nhóm thí sinh" }}>
+    <MainLayout pathName={{ "candidate-groups": "Candidate groups" }}>
       <div className="flex min-h-0 flex-1 flex-col gap-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              Nhóm thí sinh
+              Candidate groups
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Mỗi nhóm là một đợt thi với một bài thi và một khung giờ cố định.
+              Each group is an exam session with one assessment and a fixed time slot.
             </p>
           </div>
           {hasPermission("ASSESSMENT_CREATE") && (
             <Button onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" /> Tạo nhóm
+              <Plus className="h-4 w-4" /> Create group
             </Button>
           )}
         </div>
@@ -78,11 +78,11 @@ export default function CandidateGroupListPage() {
         <Card className="flex min-h-0 flex-1 flex-col">
           <CardHeader className="gap-4 border-b">
             <div>
-              <CardTitle>Danh sách nhóm</CardTitle>
+              <CardTitle>Groups</CardTitle>
               <CardDescription>
                 {groupsQuery.data
-                  ? groupsQuery.data.length + " nhóm"
-                  : "Đang tải..."}
+                  ? groupsQuery.data.length + " groups"
+                  : "Loading..."}
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -91,8 +91,8 @@ export default function CandidateGroupListPage() {
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Tìm theo tên nhóm hoặc bài thi..."
-                  aria-label="Tìm nhóm"
+                  placeholder="Search by group or assessment..."
+                  aria-label="Search groups"
                   className="pl-9"
                 />
               </div>
@@ -101,10 +101,10 @@ export default function CandidateGroupListPage() {
                 onChange={(event) =>
                   setPhase(event.target.value as GroupPhase | "ALL")
                 }
-                aria-label="Lọc theo trạng thái"
+                aria-label="Filter by status"
                 className="h-9 rounded-md border border-input bg-background px-3 text-sm"
               >
-                <option value="ALL">Tất cả trạng thái</option>
+                <option value="ALL">All statuses</option>
                 <option value="UPCOMING">{PHASE_LABEL.UPCOMING}</option>
                 <option value="ONGOING">{PHASE_LABEL.ONGOING}</option>
                 <option value="ENDED">{PHASE_LABEL.ENDED}</option>
@@ -115,37 +115,37 @@ export default function CandidateGroupListPage() {
           <CardContent className="flex min-h-0 flex-1 flex-col p-0">
             {groupsQuery.isLoading ? (
               <p className="p-6 text-sm text-muted-foreground">
-                Đang tải danh sách nhóm...
+                Loading groups...
               </p>
             ) : groupsQuery.isError ? (
               <div className="space-y-3 p-6">
                 <p className="text-sm text-destructive">
                   {getAssessmentErrorMessage(
                     groupsQuery.error,
-                    "Không tải được danh sách nhóm.",
+                    "Unable to load groups.",
                   )}
                 </p>
                 <Button variant="outline" onClick={() => groupsQuery.refetch()}>
-                  Thử lại
+                  Retry
                 </Button>
               </div>
             ) : rows.length === 0 ? (
               <p className="p-8 text-center text-sm text-muted-foreground">
                 {groupsQuery.data?.length
-                  ? "Không có nhóm phù hợp."
-                  : 'Chưa có nhóm nào. Bấm "Tạo nhóm" để bắt đầu.'}
+                  ? "No matching groups."
+                  : 'No groups yet. Select "Create group" to get started.'}
               </p>
             ) : (
               <Table>
                 <TableHeader className="bg-muted/40">
                   <TableRow>
-                    <TableHead className="min-w-64 pl-5">Tên nhóm</TableHead>
-                    <TableHead>Bài thi</TableHead>
-                    <TableHead>Thời gian thi</TableHead>
-                    <TableHead className="text-center">Thí sinh</TableHead>
-                    <TableHead className="text-center">Đã nộp</TableHead>
-                    <TableHead className="text-center">Điểm TB</TableHead>
-                    <TableHead className="pr-5">Trạng thái</TableHead>
+                    <TableHead className="min-w-64 pl-5">Group name</TableHead>
+                    <TableHead>Assessment</TableHead>
+                    <TableHead>Exam time</TableHead>
+                    <TableHead className="text-center">Candidates</TableHead>
+                    <TableHead className="text-center">Submitted</TableHead>
+                    <TableHead className="text-center">Average score</TableHead>
+                    <TableHead className="pr-5">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -194,7 +194,7 @@ export default function CandidateGroupListPage() {
         onOpenChange={setCreating}
         onCreated={async (group) => {
           setCreating(false);
-          toast.success("Đã tạo nhóm " + group.name);
+          toast.success("Created group " + group.name);
           await queryClient.invalidateQueries({
             queryKey: ["candidate-groups"],
           });

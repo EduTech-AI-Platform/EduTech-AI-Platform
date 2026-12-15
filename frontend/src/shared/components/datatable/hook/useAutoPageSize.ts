@@ -25,39 +25,49 @@ export function useAutoPageSize(options: UseAutoPageSizeOptions = {}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [calculatedSize, setCalculatedSize] = useState<number>(10);
   const lastSizeRef = useRef<number>(10);
+  const onSizeChangeRef = useRef(onSizeChange);
+
+  useEffect(() => {
+    onSizeChangeRef.current = onSizeChange;
+  }, [onSizeChange]);
 
   const calculatePageSize = useCallback(() => {
     if (!containerRef.current) return;
 
     const containerHeight = containerRef.current.clientHeight;
     const availableHeight = containerHeight - headerHeight;
-    
+
+    if (availableHeight < minSize * rowHeight) return;
+
     let size = Math.floor(availableHeight / rowHeight);
-    
+
     // Clamp between min and max
     size = Math.max(minSize, Math.min(maxSize, size));
-    
+
     if (size !== lastSizeRef.current) {
       lastSizeRef.current = size;
       setCalculatedSize(size);
-      onSizeChange?.(size);
+      onSizeChangeRef.current?.(size);
     }
-  }, [headerHeight, rowHeight, minSize, maxSize, onSizeChange]);
+  }, [headerHeight, rowHeight, minSize, maxSize]);
 
   useEffect(() => {
-    // Initial calculation with a small delay to ensure DOM is ready
-    const timeoutId = setTimeout(calculatePageSize, 100);
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const scheduleCalculation = () => {
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(calculatePageSize, 120);
+    };
 
-    const resizeObserver = new ResizeObserver(() => {
-      calculatePageSize();
-    });
+    scheduleCalculation();
+
+    const resizeObserver = new ResizeObserver(scheduleCalculation);
 
     if (containerRef.current) {
       resizeObserver.observe(containerRef.current);
     }
 
     return () => {
-      clearTimeout(timeoutId);
+      if (timeoutId) clearTimeout(timeoutId);
       resizeObserver.disconnect();
     };
   }, [calculatePageSize]);

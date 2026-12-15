@@ -9,9 +9,9 @@ import {
 import {
   isAnswerable,
   isAnswered,
-  type ExamSection,
 } from "@/features/testmanagement/utils/examSections";
 import { Button } from "@/shared/components/ui/button";
+import type { ReactNode } from "react";
 import {
   Card,
   CardContent,
@@ -21,36 +21,32 @@ import {
 import { cn } from "@/shared/lib/utils";
 
 interface ExamSidebarProps {
-  sections: ExamSection[];
   questions: AttemptQuestionDTO[];
   picked: PickedAnswers;
   texts: TextAnswers;
   flagged: ReadonlySet<string>;
   currentIndex: number;
-  activeSection: string | null;
   answered: number;
   total: number;
   percent: number;
   draftStatus: DraftStatus;
+  monitoringPanel?: ReactNode;
   onGoTo: (index: number) => void;
-  onSection: (type: string) => void;
   onReview: () => void;
 }
 
 export function ExamSidebar({
-  sections,
   questions,
   picked,
   texts,
   flagged,
   currentIndex,
-  activeSection,
   answered,
   total,
   percent,
   draftStatus,
+  monitoringPanel,
   onGoTo,
-  onSection,
   onReview,
 }: ExamSidebarProps) {
   const current = questions[currentIndex];
@@ -90,34 +86,6 @@ export function ExamSidebar({
           </div>
         </CardHeader>
         <CardContent className="px-5 pb-5 pt-4">
-          {sections.length > 1 && (
-            <nav aria-label="Jump to section" className="mb-4 space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#71808C]">
-                Sections
-              </p>
-              {sections.map((section) => (
-                <Button
-                  key={section.type}
-                  type="button"
-                  variant="outline"
-                  aria-current={
-                    activeSection === section.type ? "location" : undefined
-                  }
-                  onClick={() => onSection(section.type)}
-                  className={cn(
-                    "h-8 w-full justify-between border-[#E1E8F0] px-2.5 text-left text-[11px]",
-                    activeSection === section.type &&
-                      "border-[#0E817B] bg-[#E6F7F4] text-[#08796F]",
-                  )}
-                >
-                  <span className="truncate">{section.label}</span>
-                  <span className="ml-2 shrink-0 text-[10px] opacity-75">
-                    {section.questions.length}
-                  </span>
-                </Button>
-              ))}
-            </nav>
-          )}
           <div className="mb-4 grid grid-cols-2 gap-x-3 gap-y-2 text-[10px] text-[#536575]">
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#BDEFE9]" /> Answered
@@ -199,6 +167,8 @@ export function ExamSidebar({
           </Button>
         </CardContent>
       </Card>
+
+      {monitoringPanel}
 
       <Card className="gap-0 rounded-xl border-[#E1E8F0] bg-white py-0 shadow-[0_2px_8px_rgba(20,36,59,0.04)]">
         <CardContent className="flex gap-3 px-4 py-4">

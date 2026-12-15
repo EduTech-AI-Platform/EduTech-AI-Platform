@@ -11,7 +11,7 @@ const baseDeliveryTypeService = createBaseApiService<
   DeliveryTypeSummaryDTO,
   DeliveryTypeFilterDTO
 >({
-  path: "/delivery-types",
+  path: "/v1/delivery-types",
 });
 
 export const deliveryTypeApi = {
@@ -19,7 +19,7 @@ export const deliveryTypeApi = {
 
   getById: async (id: number | string): Promise<DeliveryTypeDetailDTO> => {
     const response = await axiosInstance.get<DeliveryTypeDetailDTO>(
-      `/delivery-types/${id}`,
+      `/v1/delivery-types/${id}`,
     );
     return response.data;
   },
@@ -28,7 +28,7 @@ export const deliveryTypeApi = {
     payload: DeliveryTypeRequestDTO,
   ): Promise<DeliveryTypeDetailDTO> => {
     const response = await axiosInstance.post<DeliveryTypeDetailDTO>(
-      "/delivery-types",
+      "/v1/delivery-types",
       payload,
     );
     return response.data;
@@ -39,7 +39,7 @@ export const deliveryTypeApi = {
     payload: DeliveryTypeRequestDTO,
   ): Promise<DeliveryTypeDetailDTO> => {
     const response = await axiosInstance.put<DeliveryTypeDetailDTO>(
-      `/delivery-types/${id}`,
+      `/v1/delivery-types/${id}`,
       payload,
     );
     return response.data;

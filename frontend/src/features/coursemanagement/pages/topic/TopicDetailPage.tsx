@@ -261,6 +261,8 @@ export function TopicDetailPage() {
     }
   };
 
+  const { hasPermission } = usePermissions();
+
   if (!isValidTopicId) {
     return (
       <MainLayout pathName={{ topics: "Topic Detail", detail: "Detail" }}>
@@ -278,7 +280,6 @@ export function TopicDetailPage() {
     );
   }
 
-  const { hasPermission } = usePermissions();
   const isDraft = !topic || topic.status === "DRAFT";
   const canEditTopic = hasPermission("TOPIC_UPDATE") || hasPermission("TOPIC_CREATE");
   const isAiPreviewDisabled = !topic || topic.status !== "DRAFT" || !canEditTopic;

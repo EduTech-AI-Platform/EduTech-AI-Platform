@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import { useCurrentAccess } from "@/shared/hooks/useCurrentAccess";
+import { usePermissions } from "@/shared/hooks/usePermissions";
+import { ADMIN_ROLE, normalizeRole } from "@/shared/utils/rbac.utils";
 import type { AccessMenuGroupDTO } from "@/shared/types";
 
 export type SidebarModule = AccessMenuGroupDTO["modules"][number] & { name?: string };
@@ -12,7 +14,7 @@ const HIDDEN_LEGACY_PROFILE_PATHS = new Set(["/trainees", "/instructors"]);
 export const devModuleGroups: SidebarModuleGroup[] = [
   {
     id: -1,
-    name: "Tổng quan",
+    name: "Overview",
     modules: [
       { id: -1, title: "Dashboard", url: "/dashboard", icon: "dashboard" },
     ],
@@ -33,6 +35,8 @@ export const devModuleGroups: SidebarModuleGroup[] = [
 
 export function useActiveModuleGroups(enabled = true) {
   const accessQuery = useCurrentAccess(enabled);
+  const { activeRole } = usePermissions();
+  const isAdmin = normalizeRole(activeRole) === ADMIN_ROLE;
   const data = useMemo(() => (accessQuery.data?.menuGroups ?? []).map((group) => {
       const seenUrls = new Set<string>();
       const modules = group.modules
@@ -98,12 +102,36 @@ export function useActiveModuleGroups(enabled = true) {
             icon: "users",
           });
         }
+
+        if (isAdmin && !modules.some((m) => m.url === "/course-categories")) {
+          modules.push({
+            id: 9996,
+            title: "Course Categories",
+            name: "Course Categories",
+            url: "/course-categories",
+            icon: "folder",
+          });
+        }
+      }
+
+      const isSystemGroup = (group.name || "").toLowerCase().includes("system");
+      if (isSystemGroup) {
+        const hasAiKeys = modules.some((m) => m.url === "/ai-keys");
+        if (!hasAiKeys) {
+          modules.push({
+            id: 9997,
+            title: "Gemini AI Keys",
+            name: "Gemini AI Keys",
+            url: "/ai-keys",
+            icon: "key-round",
+          });
+        }
       }
 
       return {
         ...group,
         modules,
       };
-    }), [accessQuery.data?.menuGroups]);
+    }), [accessQuery.data?.menuGroups, isAdmin]);
   return { ...accessQuery, data };
 }

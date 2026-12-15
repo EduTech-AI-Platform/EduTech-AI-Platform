@@ -1,3 +1,6 @@
+import { appendDraftPageKeys } from "./ai-question-pagination";
+import { AiQuestionDialog } from "@/features/testmanagement/components/AiQuestionDialog";
+import { hasPendingQuestionMediaUploads } from "@/features/testmanagement/api/questionMedia.api";
 import { questionBankApi, questionTagApi, questionTagGroupApi, questionApi } from "@/features/testmanagement/api";
 import type { CodingTestCaseDTO, QuestionBankDTO, QuestionBankStatus, QuestionDTO, QuestionOptionDTO, QuestionTagDTO, QuestionTagGroupDTO } from "@/features/testmanagement/types";
 import { MainLayout } from "@/shared/components/layout/MainLayout";
@@ -10,22 +13,34 @@ import { Label } from "@/shared/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, BookOpen, ChevronLeft, Download, FileQuestion, FolderTree, Import, Plus, Pencil, Trash2, Search, X, Code2, LoaderCircle, Check, ArrowDown, ArrowUp, Clock3, Cpu, Layers3, ChevronDown, ChevronUp, LayoutList, List, RotateCcw } from "lucide-react";
+import { Archive, BookOpen, ChevronLeft, Download, Eye, FileQuestion, FolderTree, Import, Plus, Pencil, Trash2, Search, X, Code2, LoaderCircle, Check, ArrowDown, ArrowUp, Clock3, Cpu, Layers3, ChevronDown, ChevronUp, LayoutList, List, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { ListCardHeader } from "@/shared/components/datatable/table/ListCardHeader";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 import { Switch } from "@/shared/components/ui/switch";
 import { QuestionContentEditor } from "@/features/testmanagement/components/QuestionContentEditor";
+import { QuestionExplanationField } from "@/features/testmanagement/components/QuestionExplanationField";
+import { SearchableQuestionBankSelect } from "@/features/testmanagement/components/SearchableQuestionBankSelect";
 import { usePermissions } from "@/shared/hooks/usePermissions";
 
 type EditableQuestion = QuestionDTO & { localKey: string };
 
 function questionDraftSignature(question: EditableQuestion): string {
-  const ignoredFields = new Set(["localKey", "lockVersion", "expectedLockVersion", "revisionNumber", "createdAt", "updatedAt", "createdBy", "updatedBy"]);
+  const ignoredFields = new Set(["localKey", "updatedAt", "expectedUpdatedAt", "revisionNumber", "createdAt", "updatedAt", "createdBy", "updatedBy"]);
   return JSON.stringify(Object.fromEntries(Object.entries(question).filter(([key]) => !ignoredFields.has(key))));
+}
+
+function indexQuestionPages(questions: EditableQuestion[], pageSize = 10): Record<number, string[]> {
+  const pages: Record<number, string[]> = {};
+  questions.forEach((question, index) => {
+    const page = Math.floor(index / pageSize);
+    pages[page] ??= [];
+    pages[page].push(question.localKey);
+  });
+  return pages;
 }
 
 function inferQuizType(question: Pick<QuestionDTO, "quizType" | "options">): QuestionDTO["quizType"] {
@@ -46,12 +61,12 @@ function getDifficultyBadgeClass(difficulty?: QuestionDTO["difficulty"]): string
 }
 
 const demoBanks: any[] = [
-  { id: "demo-bank-1", name: "FTF_JPE_Quiz_04", description: "Japanese quiz set", questionType: "QUIZ", status: "PUBLISHED", shared: true, tagIds: ["demo-tag-java"], lockVersion: 1 },
-  { id: "demo-bank-2", name: "FTF_JPE_Theory_01", description: "Japanese theory questions", questionType: "ESSAY", status: "DRAFT", shared: true, tagIds: ["demo-tag-java"], lockVersion: 1 },
-  { id: "demo-bank-3", name: "FTF_JPE_Quiz_Array_01", description: "Array practice", questionType: "CODING", status: "DRAFT", shared: false, tagIds: ["demo-tag-java", "demo-tag-data"], lockVersion: 1 },
-  { id: "demo-bank-4", name: "FTF_JPE_Basics_01", description: "Programming basics", questionType: "QUIZ", status: "PUBLISHED", shared: true, tagIds: ["demo-tag-java"], lockVersion: 1 },
-  { id: "demo-bank-5", name: "FTF_JPE_AdvancedOOP_01", description: "Advanced object oriented programming", questionType: "QUIZ", status: "PUBLISHED", shared: true, tagIds: ["demo-tag-java"], lockVersion: 1 },
-  { id: "demo-bank-6", name: "SQL.E1.Opt2", description: "SQL fundamentals", questionType: "QUIZ", status: "DRAFT", shared: false, tagIds: ["demo-tag-data", "demo-tag-science", "demo-tag-java"], lockVersion: 1 },
+  { id: "demo-bank-1", name: "FTF_JPE_Quiz_04", description: "Japanese quiz set", questionType: "QUIZ", status: "PUBLISHED", shared: true, tagIds: ["demo-tag-java"], updatedAt: "2026-01-01T00:00:00" },
+  { id: "demo-bank-2", name: "FTF_JPE_Theory_01", description: "Japanese theory questions", questionType: "ESSAY", status: "DRAFT", shared: true, tagIds: ["demo-tag-java"], updatedAt: "2026-01-01T00:00:00" },
+  { id: "demo-bank-3", name: "FTF_JPE_Quiz_Array_01", description: "Array practice", questionType: "CODING", status: "DRAFT", shared: false, tagIds: ["demo-tag-java", "demo-tag-data"], updatedAt: "2026-01-01T00:00:00" },
+  { id: "demo-bank-4", name: "FTF_JPE_Basics_01", description: "Programming basics", questionType: "QUIZ", status: "PUBLISHED", shared: true, tagIds: ["demo-tag-java"], updatedAt: "2026-01-01T00:00:00" },
+  { id: "demo-bank-5", name: "FTF_JPE_AdvancedOOP_01", description: "Advanced object oriented programming", questionType: "QUIZ", status: "PUBLISHED", shared: true, tagIds: ["demo-tag-java"], updatedAt: "2026-01-01T00:00:00" },
+  { id: "demo-bank-6", name: "SQL.E1.Opt2", description: "SQL fundamentals", questionType: "QUIZ", status: "DRAFT", shared: false, tagIds: ["demo-tag-data", "demo-tag-science", "demo-tag-java"], updatedAt: "2026-01-01T00:00:00" },
 ];
 const demoTags: any[] = [
   { id: "demo-tag-java", name: "Java", groupId: "demo-group-programming", groupName: "Programming", status: "ACTIVE" },
@@ -62,7 +77,7 @@ const demoTagGroups: any[] = [
   { id: "demo-group-programming", name: "Programming", status: "ACTIVE" },
   { id: "demo-group-data", name: "Data", status: "ACTIVE" },
 ];
-const demoQuestions: any[] = demoBanks.map((bank, index) => ({ id: `demo-question-${index + 1}`, bankId: bank.id, type: "QUIZ", quizType: "SINGLE_CHOICE", difficulty: "EASY", content: `Sample question ${index + 1}`, points: 1, options: [{ content: "Option A", isCorrect: true }, { content: "Option B", isCorrect: false }], status: "ACTIVE", lockVersion: 1 }));
+const demoQuestions: any[] = demoBanks.map((bank, index) => ({ id: `demo-question-${index + 1}`, bankId: bank.id, type: "QUIZ", quizType: "SINGLE_CHOICE", difficulty: "EASY", content: `Sample question ${index + 1}`, points: 1, options: [{ content: "Option A", isCorrect: true }, { content: "Option B", isCorrect: false }], status: "ACTIVE", updatedAt: "2026-01-01T00:00:00" }));
 
 function createPreviewApi(records: any[], entityName: string) {
   return {
@@ -80,29 +95,29 @@ function createPreviewApi(records: any[], entityName: string) {
       const content = matching.slice(page * size, (page + 1) * size);
       return { content, items: content, page, size, totalElements: matching.length, totalPages: Math.max(1, Math.ceil(matching.length / size)) };
     },
-    create: async (data: any) => { const record = { ...data, id: crypto.randomUUID(), status: "ACTIVE", lockVersion: 1 }; records.unshift(record); return record; },
-    update: async (id: string, data: any) => { const index = records.findIndex((record) => String(record.id) === id); if (index < 0) throw new Error(`${entityName} not found.`); records[index] = { ...records[index], ...data, lockVersion: (records[index].lockVersion ?? 0) + 1 }; return records[index]; },
+    create: async (data: any) => { const record = { ...data, id: crypto.randomUUID(), status: "ACTIVE", updatedAt: new Date().toISOString().slice(0, -1) }; records.unshift(record); return record; },
+    update: async (id: string, data: any) => { const index = records.findIndex((record) => String(record.id) === id); if (index < 0) throw new Error(`${entityName} not found.`); records[index] = { ...records[index], ...data, updatedAt: new Date().toISOString().slice(0, -1) }; return records[index]; },
     delete: async (id: string) => { const index = records.findIndex((record) => String(record.id) === id); if (index >= 0) records.splice(index, 1); },
-    createBatch: async (batch: any[]) => { const created = batch.map((data) => ({ ...data, id: crypto.randomUUID(), status: "ACTIVE", lockVersion: 1 })); records.push(...created); return created; },
+    createBatch: async (batch: any[]) => { const created = batch.map((data) => ({ ...data, id: crypto.randomUUID(), status: "ACTIVE", updatedAt: new Date().toISOString().slice(0, -1) })); records.push(...created); return created; },
     updateBatch: async (batch: any[]) => batch.map((data) => {
       const index = records.findIndex((record) => String(record.id) === String(data.id));
       if (index < 0) throw new Error(`${entityName} not found.`);
-      records[index] = { ...records[index], ...data, lockVersion: (records[index].lockVersion ?? 0) + 1 };
+      records[index] = { ...records[index], ...data, updatedAt: new Date().toISOString().slice(0, -1) };
       return records[index];
     }),
   };
 }
 const previewBankApi = Object.assign(createPreviewApi(demoBanks, "Question Bank"), {
   create: async (data: any) => {
-    const record = { ...data, id: crypto.randomUUID(), status: "DRAFT", shared: false, lockVersion: 1 };
+    const record = { ...data, id: crypto.randomUUID(), status: "DRAFT", shared: false, updatedAt: new Date().toISOString().slice(0, -1) };
     demoBanks.unshift(record);
     return record;
   },
-  archive: async (id: string, _command: { expectedLockVersion?: number }) => {
+  archive: async (id: string, _command: { expectedUpdatedAt?: string }) => {
     const record = demoBanks.find((bank) => String(bank.id) === id);
     if (!record) throw new Error("Question Bank not found.");
     record.status = "ARCHIVED";
-    record.lockVersion = (record.lockVersion ?? 0) + 1;
+    record.updatedAt = new Date().toISOString().slice(0, -1);
     return record;
   },
   restore: async (id: string) => updatePreviewBankStatus(id, "PUBLISHED"),
@@ -110,7 +125,7 @@ const previewBankApi = Object.assign(createPreviewApi(demoBanks, "Question Bank"
     const record = demoBanks.find((bank) => String(bank.id) === id);
     if (!record || record.status !== "ARCHIVED") throw new Error("Only Archived Question Banks can be deleted.");
     record.status = "DELETED";
-    record.lockVersion = (record.lockVersion ?? 0) + 1;
+    record.updatedAt = new Date().toISOString().slice(0, -1);
   },
   publish: async (id: string) => updatePreviewBankStatus(id, "PUBLISHED"),
   moveToDraft: async (id: string) => updatePreviewBankStatus(id, "DRAFT"),
@@ -119,7 +134,7 @@ function updatePreviewBankStatus(id: string, status: QuestionBankStatus) {
   const record = demoBanks.find((bank) => String(bank.id) === id);
   if (!record) throw new Error("Question Bank not found.");
   record.status = status;
-  record.lockVersion = (record.lockVersion ?? 0) + 1;
+  record.updatedAt = new Date().toISOString().slice(0, -1);
   return Promise.resolve(record);
 }
 const previewTagApi = createPreviewApi(demoTags, "Tag");
@@ -136,7 +151,7 @@ function updatePreviewQuestionStatus(id: string, status: "ACTIVE" | "ARCHIVED") 
   const question = demoQuestions.find((record) => String(record.id) === id);
   if (!question) throw new Error("Question not found.");
   question.status = status;
-  question.lockVersion = (question.lockVersion ?? 0) + 1;
+  question.updatedAt = new Date().toISOString().slice(0, -1);
   return Promise.resolve(question);
 }
 
@@ -237,22 +252,26 @@ function downloadBlob(blob: Blob, fileName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function QuestionBanksPage({ previewMode = false }: { previewMode?: boolean }) {
-  const { activeRole } = usePermissions();
+export default function QuestionBanksPage({ previewMode = false, bankType }: { previewMode?: boolean; bankType?: "ESSAY" }) {
+  const { activeRole, hasPermission } = usePermissions();
+  const location = useLocation();
   const navigate = useNavigate();
+  const { bankId: routeBankId } = useParams();
+  const listPath = previewMode ? "/preview/question-banks" : "/question-banks";
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const bankApi = previewMode ? previewBankApi : questionBankApi;
   const tagApi = previewMode ? previewTagApi : questionTagApi;
   const tagGroupApi = previewMode ? previewTagGroupApi : questionTagGroupApi;
   const questionsApi = previewMode ? previewQuestionApi : questionApi;
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
-  const isTeacher = !previewMode && activeRole?.toUpperCase() === "TEACHER";
+  const restoredList = (location.state as { restoreQuestionBankList?: { page?: number; search?: string; library?: "MY" | "FA" } } | null)?.restoreQuestionBankList;
+  const [search, setSearch] = useState(restoredList?.search ?? "");
+  const [page, setPage] = useState(restoredList?.page ?? 0);
+  const isTeacher = !previewMode && ["TEACHER", "INSTRUCTOR"].includes(activeRole?.toUpperCase() ?? "");
   const isAdmin = !previewMode && activeRole?.toUpperCase() === "ADMIN";
-  const [teacherLibrary, setTeacherLibrary] = useState<"MY" | "FA">("MY");
+  const [teacherLibrary, setTeacherLibrary] = useState<"MY" | "FA">(restoredList?.library ?? "MY");
   const libraryScope = isTeacher ? teacherLibrary : isAdmin ? "FA" : undefined;
-  const initialQuestionType = searchParams.get("questionType");
+  const initialQuestionType = bankType ?? (previewMode ? searchParams.get("questionType") : "QUIZ");
   const [questionTypeFilter, setQuestionTypeFilter] = useState<NonNullable<QuestionBankDTO["questionType"]>[]>(
     initialQuestionType && ["QUIZ", "ESSAY", "CODING"].includes(initialQuestionType) ? [initialQuestionType as NonNullable<QuestionBankDTO["questionType"]>] : [],
   );
@@ -264,11 +283,18 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
   const [bankForm, setBankForm] = useState<QuestionBankDTO>({ name: "", description: "", questionType: "QUIZ", tagIds: [] });
   const [debouncedBankTitle, setDebouncedBankTitle] = useState("");
   const [questions, setQuestions] = useState<EditableQuestion[]>([blankQuestion()]);
+  const [questionPage, setQuestionPage] = useState(0);
+  const [questionTotalPages, setQuestionTotalPages] = useState(1);
+  const [questionTotalElements, setQuestionTotalElements] = useState(0);
+  const [questionPageKeys, setQuestionPageKeys] = useState<Record<number, string[]>>({});
+  const [questionsLoading, setQuestionsLoading] = useState(false);
+  const questionNumberOffset = editingBank ? questionPage * 10 : 0;
   const [questionViewMode, setQuestionViewMode] = useState<"DETAIL" | "COMPACT">("DETAIL");
   const [expandedQuestionKeys, setExpandedQuestionKeys] = useState<Set<string>>(() => new Set());
   const [originalQuestionSignatures, setOriginalQuestionSignatures] = useState<Record<string, string>>({});
   const [importOpen, setImportOpen] = useState(false);
   const [importBankId, setImportBankId] = useState("");
+  const [importBankLocked, setImportBankLocked] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -277,7 +303,8 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
     const timeout = window.setTimeout(() => setDebouncedBankTitle(bankTitle), 350);
     return () => window.clearTimeout(timeout);
   }, [bankTitle]);
-  const shouldCheckBankTitle = !previewMode && editorOpen && bankTitle.length > 0 && bankTitle.length <= 200;
+  const bankTitleChanged = !editingBank || bankTitle !== (editingBank.name ?? "").trim();
+  const shouldCheckBankTitle = !previewMode && editorOpen && !viewOnly && bankTitleChanged && bankTitle.length > 0 && bankTitle.length <= 200;
   const titleCheckQuery = useQuery({
     queryKey: ["questionBankTitleAvailable", debouncedBankTitle, editingBank?.id],
     queryFn: () => questionBankApi.checkTitleAvailable(debouncedBankTitle, editingBank ? String(editingBank.id) : undefined),
@@ -294,25 +321,63 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
       questionTypes: questionTypeFilter.length ? questionTypeFilter : undefined,
       tagId: tagFilter === "ALL" ? undefined : tagFilter,
       libraryScope,
+      status: isTeacher && teacherLibrary === "FA" ? "PUBLISHED" : undefined,
     }) : questionBankApi.getVisiblePage({ page, size: 10 }, search, {
       ids: [],
       questionTypes: questionTypeFilter.length ? questionTypeFilter : undefined,
       tagId: tagFilter === "ALL" ? undefined : tagFilter,
       libraryScope,
+      status: isTeacher && teacherLibrary === "FA" ? "PUBLISHED" : undefined,
     }),
+  });
+  const detailQuery = useQuery({
+    queryKey: ["questionBankDetail", routeBankId, previewMode],
+    queryFn: async () => {
+      if (previewMode) {
+        const bank = demoBanks.find((item) => String(item.id) === routeBankId);
+        if (!bank) throw new Error("Question Bank not found");
+        return bank as QuestionBankDTO;
+      }
+      return questionBankApi.getById(routeBankId!);
+    },
+    enabled: Boolean(routeBankId),
+    retry: false,
+  });
+  const importQuestionType = bankType ?? "QUIZ";
+  const importBanksQuery = useQuery({
+    queryKey: ["questionBanks", "question-import", importQuestionType, libraryScope],
+    queryFn: () => questionBankApi.getVisiblePage({ page: 0, size: 100 }, undefined, {
+      ids: [],
+      questionTypes: [importQuestionType],
+      status: "DRAFT",
+      libraryScope,
+    }),
+    enabled: !previewMode,
   });
   const tagsQuery = useQuery({ queryKey: ["questionTags", "questionSetEditor", previewMode], queryFn: () => tagApi.getPage({ page: 0, size: 100 }, undefined, { ids: [] }) });
   const tagGroupsQuery = useQuery({ queryKey: ["questionTagGroups", "questionSetEditor", previewMode], queryFn: () => tagGroupApi.getPage({ page: 0, size: 100 }) });
   const tags = (tagsQuery.data?.content ?? tagsQuery.data?.items ?? []) as QuestionTagDTO[];
   const tagGroups = (tagGroupsQuery.data?.content ?? tagGroupsQuery.data?.items ?? []) as QuestionTagGroupDTO[];
   const banks = banksQuery.data?.content ?? banksQuery.data?.items ?? [];
+  const importBanks = previewMode
+    ? banks.filter((bank) => bank.status === "DRAFT" && bank.questionType === importQuestionType)
+    : importBanksQuery.data?.content ?? importBanksQuery.data?.items ?? [];
   const totalPages = Math.max(1, banksQuery.data?.totalPages ?? 1);
   const totalBanks = banksQuery.data?.totalElements ?? banks.length;
+  const listSnapshot = { page, search, library: teacherLibrary };
+  const listNavigationState = { questionBankList: listSnapshot, codingBankList: listSnapshot, listPath: location.pathname };
   const activeTags = useMemo(() => tags.filter((tag) => tag.status !== "ARCHIVED"), [tags]);
   const activeTagGroups = useMemo(() => tagGroups.filter((group) => group.status !== "ARCHIVED"), [tagGroups]);
+  const visibleQuestions = editingBank
+    ? questions.filter((question) => (questionPageKeys[questionPage] ?? []).includes(question.localKey))
+    : questions;
 
   const openCreate = useCallback(() => {
     if (isTeacher) setTeacherLibrary("MY");
+    if (!previewMode && questionTypeFilter.length === 1 && questionTypeFilter[0] === "ESSAY") {
+      navigate("/essay-question-banks/create");
+      return;
+    }
     if (!previewMode && questionTypeFilter.length === 1 && questionTypeFilter[0] === "CODING") {
       navigate("/coding-problems/banks/create");
       return;
@@ -321,6 +386,10 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
     setViewOnly(false);
     setBankForm({ name: "", description: "", questionType: questionTypeFilter.length === 1 ? questionTypeFilter[0] : "QUIZ", tagIds: [] });
     setQuestions([blankQuestion()]);
+    setQuestionPage(0);
+    setQuestionTotalPages(1);
+    setQuestionTotalElements(0);
+    setQuestionPageKeys({});
     setQuestionViewMode("DETAIL");
     setExpandedQuestionKeys(new Set());
     setOriginalQuestionSignatures({});
@@ -338,35 +407,111 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
     setSearchParams(nextSearchParams, { replace: true });
   }, [autoCreateRequested, openCreate, previewMode, searchParams, setSearchParams]);
 
-  const openBank = async (bank: QuestionBankDTO, readOnly = false) => {
-    setViewOnly(readOnly);
-    setEditingBank(bank);
-    setBankForm({ ...bank, questionType: bank.questionType ?? "QUIZ" });
-    setQuestions([]);
-    setQuestionViewMode("DETAIL");
-    setExpandedQuestionKeys(new Set());
-    setOriginalQuestionSignatures({});
-    setEditorOpen(true);
-    if (bank.questionType === "CODING") return;
+  const loadBankQuestionPage = async (bank: QuestionBankDTO, targetPage: number, readOnly: boolean) => {
+    setQuestionsLoading(true);
     try {
-      const response = await questionsApi.getPage({ page: 0, size: 100 }, undefined, { ids: [], bankId: String(bank.id) });
+      const response = await questionsApi.getPage({ page: targetPage, size: 10, sort: ["createdAt,asc", "id,asc"] }, undefined, { ids: [], bankId: String(bank.id) });
       const loadedQuestions = (response.content ?? response.items ?? []).map((question) => ({
         ...question,
         localKey: String(question.id),
         essayConfig: question.type === "ESSAY" ? question.essayConfig ?? { allowedSubmissionModes: ["TEXT"] } : question.essayConfig,
       }));
-      setQuestions(loadedQuestions);
-      setOriginalQuestionSignatures(Object.fromEntries(loadedQuestions.map((question) => [String(question.id), questionDraftSignature(question)])));
+      setQuestions((current) => {
+        if (readOnly) return loadedQuestions;
+        const knownKeys = new Set(current.map((question) => question.localKey));
+        return [...current, ...loadedQuestions.filter((question) => !knownKeys.has(question.localKey))];
+      });
+      setQuestionPage(targetPage);
+      const inferredPages = Math.ceil((response.totalElements ?? loadedQuestions.length) / 10);
+      setQuestionTotalPages(Math.max(1, response.totalPages ?? 1, inferredPages));
+      setQuestionTotalElements(response.totalElements ?? loadedQuestions.length);
+      const pageKeys = loadedQuestions.length > 10
+        ? indexQuestionPages(loadedQuestions)
+        : { [targetPage]: loadedQuestions.map((question) => question.localKey) };
+      setQuestionPageKeys((current) => readOnly ? pageKeys : { ...current, ...pageKeys });
+      setOriginalQuestionSignatures((current) => ({
+        ...current,
+        ...Object.fromEntries(loadedQuestions.filter((question) => current[String(question.id)] === undefined).map((question) => [String(question.id), questionDraftSignature(question)])),
+      }));
+      return true;
     } catch (error) {
       toast.error(errorMessage(error, "Unable to load questions in this set."));
-      setQuestions([blankQuestion()]);
+      setQuestions((current) => current.length ? current : readOnly ? [] : [blankQuestion()]);
+      return false;
+    } finally {
+      setQuestionsLoading(false);
     }
   };
 
-  const openEdit = (bank: QuestionBankDTO) => openBank(bank, false);
-  const canManageBank = (bank: QuestionBankDTO) => isAdmin
+  const openBank = async (bank: QuestionBankDTO, readOnly = false) => {
+    if (String(bank.id) !== routeBankId) {
+      navigate(`${listPath}/${bank.id}${readOnly ? "" : "/edit"}`, { state: { restoreQuestionBankList: listSnapshot } });
+      return;
+    }
+    setViewOnly(readOnly);
+    setEditingBank(bank);
+    setBankForm({ ...bank, questionType: bank.questionType ?? "QUIZ" });
+    setQuestions([]);
+    setQuestionPage(0);
+    setQuestionTotalPages(1);
+    setQuestionTotalElements(0);
+    setQuestionPageKeys({});
+    setQuestionViewMode("DETAIL");
+    setExpandedQuestionKeys(new Set());
+    setOriginalQuestionSignatures({});
+    setEditorOpen(true);
+    if (bank.questionType === "CODING") return;
+    await loadBankQuestionPage(bank, 0, readOnly);
+  };
+
+  const openEdit = (bank: QuestionBankDTO) => {
+    if (!previewMode && bank.questionType === "ESSAY") {
+      navigate(`/essay-question-banks/${bank.id}/edit`);
+      return;
+    }
+    return openBank(bank, false);
+  };
+  const changeQuestionPage = (bank: QuestionBankDTO, targetPage: number) => {
+    if (questionsLoading || targetPage < 0 || targetPage >= questionTotalPages) return;
+    if (questionPageKeys[targetPage]) {
+      setQuestionPage(targetPage);
+      return;
+    }
+    void loadBankQuestionPage(bank, targetPage, viewOnly);
+  };
+  const autoOpenBankId = searchParams.get("openBank");
+  const handledAutoOpenBankId = useRef("");
+  useEffect(() => {
+    if (previewMode || !autoOpenBankId || banksQuery.isLoading || handledAutoOpenBankId.current === autoOpenBankId) return;
+    const bank = banks.find((item) => String(item.id) === autoOpenBankId);
+    if (!bank) return;
+    handledAutoOpenBankId.current = autoOpenBankId;
+    openEdit(bank);
+
+  }, [autoOpenBankId, banks, banksQuery.isLoading, openEdit, previewMode, searchParams, setSearchParams]);
+  const canManageBank = (bank: QuestionBankDTO) => previewMode || (hasPermission("QUESTION_BANK_UPDATE") && (isAdmin
     ? bank.shared === true || bank.createdBy == null
-    : isTeacher ? bank.shared !== true : false;
+    : isTeacher ? bank.shared !== true : false));
+
+  const loadedDetailKey = useRef("");
+  const openBankRef = useRef(openBank);
+  useEffect(() => { openBankRef.current = openBank; });
+  const canEditDetail = Boolean(detailQuery.data && canManageBank(detailQuery.data) && detailQuery.data.status === "DRAFT");
+  useEffect(() => {
+    if (!routeBankId) { loadedDetailKey.current = ""; return; }
+    if (!detailQuery.data || detailQuery.isFetching || detailQuery.isError) return;
+    const wantsEdit = location.pathname.endsWith("/edit");
+    const readOnly = !wantsEdit || !canEditDetail;
+    const key = `${routeBankId}:${location.pathname}:${readOnly}`;
+    if (loadedDetailKey.current === key) return;
+    loadedDetailKey.current = key;
+    void openBankRef.current(detailQuery.data, readOnly);
+  }, [routeBankId, detailQuery.data, detailQuery.isFetching, detailQuery.isError, location.pathname, canEditDetail]);
+
+  const closeEditor = () => {
+    setEditorOpen(false);
+    if (routeBankId) navigate(listPath, { state: { restoreQuestionBankList: restoredList } });
+  };
 
   const saveMutation = useMutation({
     mutationFn: async (publishAfterSave: boolean) => {
@@ -382,8 +527,9 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
       if (draftedQuestions.some((question) => question.type !== bankType)) {
         throw new Error("Every question in this set must match the Question Bank type.");
       }
-      const payload: QuestionBankDTO = { ...bankForm, name, questionType: bankType, expectedLockVersion: editingBank?.lockVersion };
-      if (!previewMode && !await questionBankApi.checkTitleAvailable(name, editingBank ? String(editingBank.id) : undefined)) {
+      const payload: QuestionBankDTO = { ...bankForm, name, questionType: bankType, expectedUpdatedAt: editingBank?.updatedAt };
+      const bankNameChanged = !editingBank || name !== (editingBank.name ?? "").trim();
+      if (!previewMode && bankNameChanged && !await questionBankApi.checkTitleAvailable(name, editingBank ? String(editingBank.id) : undefined)) {
         throw new Error("This Question Bank title is already in use. Choose a different title.");
       }
       const bank = editingBank
@@ -394,7 +540,7 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
         try {
           const publishedBank = previewMode
             ? await previewBankApi.publish(String(savedBank.id))
-            : await questionBankApi.publish(String(savedBank.id), { expectedLockVersion: savedBank.lockVersion });
+            : await questionBankApi.publish(String(savedBank.id), { expectedUpdatedAt: savedBank.updatedAt });
           return { bank: publishedBank, published: true };
         } catch (publishError) {
           return { bank: savedBank, published: false, publishError };
@@ -406,7 +552,7 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
         quizType: question.type === "QUIZ" ? inferQuizType(question) : question.quizType,
         bankId: String(bank.id),
         options: question.type === "QUIZ" ? question.options?.filter((option) => option.content?.trim()) : [],
-        expectedLockVersion: question.lockVersion,
+        expectedUpdatedAt: question.updatedAt,
       }));
       const changedQuestionIds = new Set(questions
         .filter((question) => question.id && question.content?.trim()
@@ -422,10 +568,11 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
     onSuccess: async (result) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["questionBanks"] }),
+        queryClient.invalidateQueries({ queryKey: ["questionBankDetail"] }),
         queryClient.invalidateQueries({ queryKey: ["questionSetCounts"] }),
         queryClient.invalidateQueries({ queryKey: ["questions"] }),
       ]);
-      setEditorOpen(false);
+      closeEditor();
       if (result.publishError) {
         toast.error(`Question Bank saved as Draft, but could not be published: ${errorMessage(result.publishError, "Check that it contains an active question.")}`);
       } else {
@@ -438,7 +585,7 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
   const deleteMutation = useMutation({
     mutationFn: (bank: QuestionBankDTO) => bank.status === "ARCHIVED"
       ? previewMode ? previewBankApi.delete(String(bank.id)) : questionBankApi.delete(String(bank.id))
-      : previewMode ? previewBankApi.archive(String(bank.id), { expectedLockVersion: bank.lockVersion }) : questionBankApi.archive(String(bank.id), { expectedLockVersion: bank.lockVersion }),
+      : previewMode ? previewBankApi.archive(String(bank.id), { expectedUpdatedAt: bank.updatedAt }) : questionBankApi.archive(String(bank.id), { expectedUpdatedAt: bank.updatedAt }),
     onSuccess: async (_result, bank) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["questionBanks"] }),
@@ -451,7 +598,7 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
 
   const publicationMutation = useMutation({
     mutationFn: ({ bank, action }: { bank: QuestionBankDTO; action: "PUBLISH" | "DRAFT" | "RESTORE"; openEditorAfterMove?: boolean }) => {
-      const command = { expectedLockVersion: bank.lockVersion };
+      const command = { expectedUpdatedAt: bank.updatedAt };
       if (previewMode) return action === "PUBLISH"
         ? previewBankApi.publish(String(bank.id))
         : action === "RESTORE" ? previewBankApi.restore(String(bank.id)) : previewBankApi.moveToDraft(String(bank.id));
@@ -469,7 +616,7 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
         void openBank(updated, false);
       } else if ((action === "DRAFT" || action === "RESTORE") && editorOpen) {
         setEditingBank(updated);
-        setBankForm((current) => ({ ...current, status: updated.status, lockVersion: updated.lockVersion }));
+        setBankForm((current) => ({ ...current, status: updated.status, updatedAt: updated.updatedAt }));
         if (action === "DRAFT") setViewOnly(false);
       }
       toast.success(action === "PUBLISH" || action === "RESTORE" ? "Question Bank published." : "Question Bank moved to Draft. You can edit it now.");
@@ -482,14 +629,14 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
       if (previewMode) return active
         ? previewQuestionApi.restore(String(question.id))
         : previewQuestionApi.archive(String(question.id));
-      const command = { expectedLockVersion: question.lockVersion };
+      const command = { expectedUpdatedAt: question.updatedAt };
       return active
         ? questionApi.restore(String(question.id), command)
         : questionApi.archive(String(question.id), command);
     },
     onSuccess: async (updated, variables) => {
       setQuestions((current) => current.map((item) => String(item.id) === String(updated.id)
-        ? { ...item, status: updated.status, lockVersion: updated.lockVersion }
+        ? { ...item, status: updated.status, updatedAt: updated.updatedAt }
         : item));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["questions"] }),
@@ -504,10 +651,11 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
   const deleteQuestionMutation = useMutation({
     mutationFn: async (question: EditableQuestion) => {
       if (previewMode) return previewQuestionApi.delete(String(question.id));
-      return questionApi.deleteVersioned(String(question.id), question.lockVersion);
+      return questionApi.deleteVersioned(String(question.id), question.updatedAt);
     },
     onSuccess: async (_, question) => {
       setQuestions((current) => current.filter((item) => item.localKey !== question.localKey));
+      setQuestionPageKeys((current) => Object.fromEntries(Object.entries(current).map(([page, keys]) => [page, keys.filter((key) => key !== question.localKey)])));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["questions"] }),
         queryClient.invalidateQueries({ queryKey: ["questionSetCounts"] }),
@@ -523,8 +671,19 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["questionBanks"] }),
         queryClient.invalidateQueries({ queryKey: ["questions"] }),
+        queryClient.invalidateQueries({ queryKey: ["questionSetCounts"] }),
       ]);
+      if (editingBank && String(editingBank.id) === importBankId && editingBank.questionType !== "CODING") {
+        setQuestions([]);
+        setQuestionPage(0);
+        setQuestionTotalPages(1);
+        setQuestionTotalElements(0);
+        setQuestionPageKeys({});
+        setOriginalQuestionSignatures({});
+        await loadBankQuestionPage(editingBank, 0, viewOnly);
+      }
       setImportOpen(false);
+      setImportBankLocked(false);
       setImportFile(null);
       toast.success(`Imported ${result.importedCount} questions.`);
     },
@@ -532,7 +691,7 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
   });
 
   const importTemplate = async () => {
-    try { downloadBlob(previewMode ? new Blob(["Question content,Answer A,Answer B,Correct answer"], { type: "text/csv" }) : await questionApi.getImportTemplate(), "question-template.xlsx"); }
+    try { downloadBlob(previewMode ? new Blob(["Question,Answer A,Answer B,Correct answers"], { type: "text/csv" }) : await questionApi.getImportTemplate(bankType ?? "QUIZ"), `${(bankType ?? "QUIZ").toLowerCase()}-question-template.xlsx`); }
     catch (error) { toast.error(errorMessage(error, "Unable to download the import template.")); }
   };
 
@@ -555,11 +714,42 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
     }));
   };
 
+  const appendQuestionAndReveal = async (question: EditableQuestion) => {
+    let targetPage = questionPage;
+    if (editingBank) {
+      targetPage = Math.floor(questionTotalElements / 10);
+      if (targetPage < questionTotalPages && !questionPageKeys[targetPage]) {
+        await loadBankQuestionPage(editingBank, targetPage, false);
+      }
+      if (targetPage >= questionTotalPages) setQuestionTotalPages(targetPage + 1);
+      setQuestionPage(targetPage);
+      setQuestionTotalElements((current) => current + 1);
+      setQuestionPageKeys((current) => ({
+        ...current,
+        [targetPage]: [...(current[targetPage] ?? []), question.localKey],
+      }));
+    }
+    setQuestions((current) => [...current, question]);
+    window.setTimeout(() => {
+      document.getElementById(`question-item-${question.localKey}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 0);
+  };
+
   const addQuizQuestion = (kind: "MULTIPLE" | "SHORT_ANSWER") => {
     const question = withQuestionKind(blankQuestion(), bankForm.questionType ?? "QUIZ");
     if (kind === "SHORT_ANSWER") { question.quizType = "SHORT_ANSWER"; question.options = []; question.answer = ""; }
     else question.quizType = "MULTIPLE_CHOICE";
-    setQuestions((current) => [...current, question]);
+    appendQuestionAndReveal(question);
+  };
+
+  const addQuestion = () => {
+    if (bankForm.questionType === "ESSAY" && editingBank?.id) {
+      setEditorOpen(false);
+      navigate(`/question-banks/${editingBank.id}/questions/create`);
+      return;
+    }
+    const question = withQuestionKind(blankQuestion(), bankForm.questionType ?? "QUIZ");
+    appendQuestionAndReveal(question);
   };
 
   const withQuestionKind = (question: EditableQuestion, value: NonNullable<QuestionDTO["type"]>): EditableQuestion => ({
@@ -579,11 +769,6 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
         } : undefined,
       });
 
-  const changeBankQuestionType = (value: NonNullable<QuestionBankDTO["questionType"]>) => {
-    setBankForm((current) => ({ ...current, questionType: value }));
-    setQuestions((current) => current.map((question) => question.id || question.type === value ? question : withQuestionKind(question, value)));
-  };
-
   const removeOption = (localKey: string, index: number) => {
     setQuestions((current) => current.map((question) => question.localKey !== localKey ? question : {
       ...question,
@@ -597,7 +782,17 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
     setBankForm((current) => ({ ...current, tagIds: [...selected] }));
   };
 
-  const submitQuestionBank = (publishAfterSave: boolean) => { const name = bankForm.name?.trim() ?? ""; if (!name || name.length > 200) { toast.error("Question Bank name is required and must be at most 200 characters."); return; } if ((bankForm.description?.length ?? 0) > 2000) { toast.error("Question Bank description must be at most 2000 characters."); return; } saveMutation.mutate(publishAfterSave); };
+  const submitQuestionBank = (publishAfterSave: boolean) => { if (hasPendingQuestionMediaUploads()) { toast.error("Finish or dismiss media uploads before saving."); return; } const name = bankForm.name?.trim() ?? ""; if (!name || name.length > 200) { toast.error("Question Bank name is required and must be at most 200 characters."); return; } if ((bankForm.description?.length ?? 0) > 2000) { toast.error("Question Bank description must be at most 2000 characters."); return; } saveMutation.mutate(publishAfterSave); };
+
+  const exportBankQuestions = async (bank: QuestionBankDTO) => {
+    try {
+      const blob = await questionApi.exportQuestions({ ids: [], bankId: String(bank.id), type: bank.questionType ?? "QUIZ" });
+      const safeName = (bank.name || "question-bank").replace(/[<>:"/\\|?*]/g, "_");
+      downloadBlob(blob, `${safeName}-questions.xlsx`);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || "Unable to export this Question Bank.");
+    }
+  };
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); submitQuestionBank(false); };
 
   const renderQuestionEditor = (question: EditableQuestion, questionIndex: number, showActiveControl = true, readOnly = false) => <div id={`question-item-${question.localKey}`} key={question.localKey}>
@@ -625,95 +820,120 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
       onToggleActive={(active) => questionStatusMutation.mutate({ question, active })}
       statusPending={questionStatusMutation.isPending}
       showActiveControl={showActiveControl}
+      onEditEssay={() => {
+        if (!editingBank?.id || !question.id) return;
+        setEditorOpen(false);
+        navigate(`/question-banks/${editingBank.id}/questions/${question.id}/edit`);
+      }}
     />
   </div>;
 
-  return <MainLayout pathName={{ "question-banks": "Question Banks" }}>
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+  return <MainLayout pathName={{ "question-banks": bankType === "ESSAY" ? "Essay Question Banks" : "Quiz Question Banks" }}>
+    {!editorOpen && !routeBankId && <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div><div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground"><BookOpen className="h-4 w-4 text-primary" /> Question workspace</div><h1 className="text-3xl font-semibold tracking-tight">Question Banks</h1><p className="mt-1 text-muted-foreground">Organize questions by topic and tags to prepare assessments.</p></div>
-        <div className="flex flex-wrap gap-2">{(!isTeacher || teacherLibrary === "MY") && <Button variant="outline" onClick={() => setImportOpen(true)}><Import className="mr-2 h-4 w-4" /> Import</Button>}<Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" /> Add new</Button></div>
+        <div><div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground"><BookOpen className="h-4 w-4 text-primary" /> Question workspace</div><h1 className="text-3xl font-semibold tracking-tight">{bankType === "ESSAY" ? "Essay Question Banks" : "Quiz Question Banks"}</h1><p className="mt-1 text-muted-foreground">{bankType === "ESSAY" ? "Organize essay questions with their grading rubrics." : "Organize quiz question banks by topic and tags."}</p></div>
+        <div className="flex flex-wrap gap-2">{!previewMode && hasPermission("QUESTION_READ") && <Button variant="outline" onClick={() => navigate("/interview-questions")}>AI interview questions</Button>}{(previewMode || hasPermission("QUESTION_BANK_IMPORT")) && (!isTeacher || teacherLibrary === "MY" || isAdmin) && <Button variant="outline" onClick={() => bankType === "ESSAY" ? navigate("/essay-question-banks/import", { state: listNavigationState }) : setImportOpen(true)}><Import className="mr-2 h-4 w-4" /> Import</Button>}{(previewMode || hasPermission("QUESTION_BANK_CREATE")) && <Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" /> Add new</Button>}</div>
       </div>
       {previewMode && <div className="flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"><p><strong>Local preview</strong> Ã¢â‚¬â€ changes are kept in memory and reset when this page reloads.</p><nav className="flex flex-wrap gap-2">{[{ path: "/preview/question-tag-groups", label: "Groups" }, { path: "/preview/question-tags", label: "Tags" }, { path: "/preview/question-banks", label: "Question Banks" }].map((item) => <Button key={item.path} asChild size="sm" variant="outline"><Link to={item.path}>{item.label}</Link></Button>)}</nav></div>}
 
       {(isTeacher || isAdmin) && <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-1.5 shadow-sm">{isTeacher && <Button type="button" variant={teacherLibrary === "MY" ? "default" : "ghost"} onClick={() => { setPage(0); setTeacherLibrary("MY"); }}>My library</Button>}<Button type="button" variant={!isTeacher || teacherLibrary === "FA" ? "default" : "ghost"} onClick={() => { setPage(0); if (isTeacher) setTeacherLibrary("FA"); }}>FA library</Button></div>}
 
-      <Card className="overflow-hidden py-0"><ListCardHeader summary={totalBanks > 0 ? `Showing ${banks.length} of ${totalBanks} question banks` : undefined}><div className="grid w-full grid-cols-1 items-stretch gap-2 sm:max-w-[620px] sm:grid-cols-[minmax(0,1.25fr)_minmax(140px,0.9fr)_minmax(200px,1.25fr)]"><div className="relative min-w-0"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => { setPage(0); setSearch(event.target.value); }} placeholder="Search..." className="!h-10 pl-9" /></div><Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="!h-10 w-full justify-between bg-white font-normal"><span className="truncate">{questionTypeFilter.length ? questionTypeFilter.map((type) => ({ QUIZ: "Quiz", CODING: "Coding", ESSAY: "Essay" })[type]).join(", ") : "All types"}</span><ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></PopoverTrigger><PopoverContent align="start" className="w-52 p-1">{([ ["QUIZ", "Quiz"], ["CODING", "Coding"], ["ESSAY", "Essay"] ] as const).map(([type, label]) => { const selected = questionTypeFilter.includes(type); return <button key={type} type="button" className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-muted" onClick={() => { setPage(0); setQuestionTypeFilter((current) => selected ? current.filter((item) => item !== type) : [...current, type]); }}><span className={`flex h-4 w-4 items-center justify-center rounded-sm border ${selected ? "border-primary bg-primary text-primary-foreground" : "border-input"}`}>{selected && <Check className="h-3 w-3" />}</span>{label}</button>; })}<button type="button" className="mt-1 w-full rounded-sm border-t px-2 py-2 text-left text-xs text-muted-foreground hover:bg-muted" onClick={() => { setPage(0); setQuestionTypeFilter([]); }}>Clear filters</button></PopoverContent></Popover><GroupedTagPicker groups={activeTagGroups} tags={activeTags} selectedIds={tagFilter === "ALL" ? [] : [tagFilter]} multiple={false} triggerClassName="!h-10 w-full" placeholder={tagFilter === "ALL" ? "All tags" : activeTags.find((tag) => String(tag.id) === tagFilter)?.name ?? "Filter by tag"} onChange={(ids) => { setPage(0); setTagFilter(ids[0] ?? "ALL"); }} /></div></ListCardHeader>
+      <Card className="overflow-hidden py-0"><ListCardHeader summary={totalBanks > 0 ? `Showing ${banks.length} of ${totalBanks} question banks` : undefined}><div className="grid w-full grid-cols-1 items-stretch gap-2 sm:max-w-[620px] sm:grid-cols-[minmax(0,1.25fr)_minmax(200px,1.25fr)]"><div className="relative min-w-0"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => { setPage(0); setSearch(event.target.value); }} placeholder="Search..." className="!h-10 pl-9" /></div>{previewMode && <Popover><PopoverTrigger asChild><Button type="button" variant="outline" className="!h-10 w-full justify-between bg-white font-normal"><span className="truncate">{questionTypeFilter.length ? questionTypeFilter.map((type) => ({ QUIZ: "Quiz", CODING: "Coding", ESSAY: "Essay" })[type]).join(", ") : "All types"}</span><ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button></PopoverTrigger><PopoverContent align="start" className="w-52 p-1">{([ ["QUIZ", "Quiz"], ["CODING", "Coding"], ["ESSAY", "Essay"] ] as const).map(([type, label]) => { const selected = questionTypeFilter.includes(type); return <button key={type} type="button" className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-muted" onClick={() => { setPage(0); setQuestionTypeFilter((current) => selected ? current.filter((item) => item !== type) : [...current, type]); }}><span className={`flex h-4 w-4 items-center justify-center rounded-sm border ${selected ? "border-primary bg-primary text-primary-foreground" : "border-input"}`}>{selected && <Check className="h-3 w-3" />}</span>{label}</button>; })}<button type="button" className="mt-1 w-full rounded-sm border-t px-2 py-2 text-left text-xs text-muted-foreground hover:bg-muted" onClick={() => { setPage(0); setQuestionTypeFilter([]); }}>Clear filters</button></PopoverContent></Popover>}<GroupedTagPicker groups={activeTagGroups} tags={activeTags} selectedIds={tagFilter === "ALL" ? [] : [tagFilter]} multiple={false} triggerClassName="!h-10 w-full" placeholder={tagFilter === "ALL" ? "All tags" : activeTags.find((tag) => String(tag.id) === tagFilter)?.name ?? "Filter by tag"} onChange={(ids) => { setPage(0); setTagFilter(ids[0] ?? "ALL"); }} /></div></ListCardHeader>
         <CardContent className="p-0">
         {banksQuery.isLoading ? <div className="flex h-48 items-center justify-center text-muted-foreground"><LoaderCircle className="h-5 w-5 animate-spin" /></div> : banksQuery.isError ? <div className="p-10 text-center text-sm text-destructive">Unable to load Question Banks.</div> : banks.length === 0 ? <div className="flex flex-col items-center px-6 py-14 text-center"><div className="mb-4 rounded-2xl bg-muted p-4 text-muted-foreground"><FileQuestion className="h-7 w-7" /></div><p className="font-medium">No Question Banks found</p><p className="mt-1 max-w-sm text-sm text-muted-foreground">Create a Question Bank to start organizing your questions.</p><Button variant="outline" className="mt-5" onClick={openCreate}><Plus className="mr-2 h-4 w-4" /> Create the first set</Button></div> : <div className="overflow-x-auto"><table className="w-full min-w-[920px] text-left text-sm"><thead className="bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-3 font-medium">#</th><th className="px-5 py-3 font-medium">Name</th><th className="px-4 py-3 font-medium">Type</th><th className="px-4 py-3 font-medium">Status</th><th className="px-4 py-3 font-medium">Question count</th><th className="px-4 py-3 font-medium">Tags</th><th className="px-5 py-3 text-right font-medium">Actions</th></tr></thead><tbody className="divide-y">{banks.map((bank) => {
           const bankTags = tags.filter((tag) => bank.tagIds?.includes(String(tag.id)));
           const count = bank.questionCount;
           
+          const rowBankType = bank.questionType ?? "QUIZ";
           const bankTypeLabel = ({ QUIZ: "Quiz", ESSAY: "Essay", CODING: "Coding" } as const)[(bank.questionType ?? "QUIZ") as NonNullable<QuestionBankDTO["questionType"]>];
-          return <tr key={String(bank.id)} className="hover:bg-slate-50"><td className="px-3 py-4 text-muted-foreground">{page * 10 + banks.indexOf(bank) + 1}</td><td className="max-w-[360px] cursor-pointer px-5 py-4 font-medium text-slate-700 hover:underline" onClick={() => openBank(bank, true)}>{bank.name}</td><td className="px-4 py-4"><Badge variant="outline" className="font-medium">{bankTypeLabel}</Badge></td><td className="px-4 py-4"><Badge variant={bank.status === "PUBLISHED" ? "default" : "secondary"}>{bank.status ?? "DRAFT"}</Badge></td><td className="px-4 py-4 text-slate-500">{count === undefined ? "â€”" : `${count} questions`}</td><td className="px-4 py-4"><div className="flex max-w-64 flex-wrap gap-1.5">{bankTags.slice(0, 2).map((tag) => <Badge key={String(tag.id)} variant="secondary" className="rounded-sm bg-slate-100 font-normal text-slate-500">{tag.name}</Badge>)}{bankTags.length > 2 && <Badge variant="secondary" className="rounded-sm bg-slate-100 font-normal text-slate-500">+{bankTags.length - 2}</Badge>}</div></td><td className="px-5 py-4"><div className="flex justify-end gap-1">{canManageBank(bank) && <>
-            {bank.status === "DRAFT" ? <Button variant="ghost" size="icon" title="Publish Question Bank" aria-label="Publish Question Bank" disabled={publicationMutation.isPending} onClick={() => publicationMutation.mutate({ bank, action: "PUBLISH" })}><Check className="h-4 w-4 text-emerald-600" /></Button> : bank.status === "PUBLISHED" ? <Button variant="ghost" size="icon" title="Edit Question Bank" aria-label="Edit Question Bank" disabled={publicationMutation.isPending} onClick={() => setPendingBankEdit(bank)}><Pencil className="h-4 w-4" /></Button> : bank.status === "ARCHIVED" ? <Button variant="ghost" size="icon" title="Restore and Publish Question Bank" aria-label="Restore and Publish Question Bank" disabled={publicationMutation.isPending} onClick={() => publicationMutation.mutate({ bank, action: "RESTORE" })}><RotateCcw className="h-4 w-4 text-emerald-600" /></Button> : null}
-            {bank.status === "DRAFT" && <Button variant="ghost" size="icon" title="Edit Question Bank" aria-label="Edit Question Bank" onClick={() => openEdit(bank)}><Pencil className="h-4 w-4 text-slate-800" /></Button>}
+          return <tr key={String(bank.id)} className="hover:bg-slate-50"><td className="px-3 py-4 text-muted-foreground">{page * 10 + banks.indexOf(bank) + 1}</td><td className="max-w-[360px] cursor-pointer px-5 py-4 font-medium text-slate-700 hover:underline" onClick={() => bank.questionType === "ESSAY" && !previewMode ? navigate(`/essay-question-banks/${bank.id}`, { state: listNavigationState }) : bank.questionType === "CODING" && !previewMode ? navigate(`/coding-problems/banks/${bank.id}`, { state: listNavigationState }) : openBank(bank, true)}>{bank.name}</td><td className="px-4 py-4"><Badge variant="outline" className="font-medium">{bankTypeLabel}</Badge></td><td className="px-4 py-4"><Badge variant={bank.status === "PUBLISHED" ? "default" : "secondary"}>{bank.status ?? "DRAFT"}</Badge></td><td className="px-4 py-4 text-slate-500">{count === undefined ? "â€”" : `${count} questions`}</td><td className="px-4 py-4"><div className="flex max-w-64 flex-wrap gap-1.5">{bankTags.slice(0, 2).map((tag) => <Badge key={String(tag.id)} variant="secondary" className="rounded-sm bg-slate-100 font-normal text-slate-500">{tag.name}</Badge>)}{bankTags.length > 2 && <Badge variant="secondary" className="rounded-sm bg-slate-100 font-normal text-slate-500">+{bankTags.length - 2}</Badge>}</div></td><td className="px-5 py-4"><div className="flex justify-end gap-1">{!previewMode && hasPermission("QUESTION_BANK_EXPORT") && <Button variant="ghost" size="icon" title="Export Question Bank" aria-label="Export Question Bank" onClick={() => void exportBankQuestions(bank)}><Download className="h-4 w-4" /></Button>}{rowBankType === "ESSAY" && bank.status === "PUBLISHED" && !previewMode && hasPermission("QUESTION_BANK_READ") && <Button variant="ghost" size="icon" title="View Essay Question Bank" aria-label="View Essay Question Bank" onClick={() => navigate(`/essay-question-banks/${bank.id}`, { state: listNavigationState })}><Eye className="h-4 w-4" /></Button>}{rowBankType === "CODING" && bank.status === "PUBLISHED" && !previewMode && hasPermission("QUESTION_BANK_READ") && <Button variant="ghost" size="icon" title="View Coding Question Bank" aria-label="View Coding Question Bank" onClick={() => navigate(`/coding-problems/banks/${bank.id}`, { state: listNavigationState })}><Eye className="h-4 w-4" /></Button>}{rowBankType === "QUIZ" && bank.status === "PUBLISHED" && hasPermission("QUESTION_BANK_READ") && <Button variant="ghost" size="icon" title="View Question Bank" aria-label="View Question Bank" onClick={() => openBank(bank, true)}><Eye className="h-4 w-4" /></Button>}{canManageBank(bank) && <>
+            {bank.status === "ARCHIVED" ? <Button variant="ghost" size="icon" title="Restore and Publish Question Bank" aria-label="Restore and Publish Question Bank" disabled={publicationMutation.isPending} onClick={() => publicationMutation.mutate({ bank, action: "RESTORE" })}><RotateCcw className="h-4 w-4 text-emerald-600" /></Button> : null}
+            {bank.status === "DRAFT" && rowBankType === "ESSAY" && <Button variant="ghost" size="icon" title="Edit Essay Question Bank" aria-label="Edit Essay Question Bank" onClick={() => navigate(`/essay-question-banks/${bank.id}`, { state: listNavigationState })}><Pencil className="h-4 w-4 text-slate-800" /></Button>}{bank.status === "DRAFT" && rowBankType === "CODING" && <Button variant="ghost" size="icon" title="Edit Coding Question Bank" aria-label="Edit Coding Question Bank" onClick={() => navigate(`/coding-problems/banks/${bank.id}/edit`, { state: listNavigationState })}><Pencil className="h-4 w-4 text-slate-800" /></Button>}{bank.status === "DRAFT" && rowBankType !== "ESSAY" && rowBankType !== "CODING" && <Button variant="ghost" size="icon" title="Edit Question Bank" aria-label="Edit Question Bank" onClick={() => openEdit(bank)}><Pencil className="h-4 w-4 text-slate-800" /></Button>}
             {bank.status === "ARCHIVED" ? <Button variant="ghost" size="icon" title="Delete Question Bank" aria-label="Delete Question Bank" className="text-rose-600 hover:text-rose-700" disabled={deleteMutation.isPending} onClick={() => { if (window.confirm("Move this archived Question Bank to Deleted? It will no longer appear in the list.")) deleteMutation.mutate(bank); }}><Trash2 className="h-4 w-4" /></Button> : <Button variant="ghost" size="icon" title="Archive Question Bank" aria-label="Archive Question Bank" className="text-amber-700 hover:text-amber-800" disabled={deleteMutation.isPending} onClick={() => { if (window.confirm("Archive this Question Bank? It will remain visible but cannot be used.")) deleteMutation.mutate(bank); }}><Archive className="h-4 w-4" /></Button>}
           </>}</div></td></tr>;
         })}</tbody></table></div>}
         <PaginationFooter page={page} totalPages={totalPages} onPageChange={setPage} />
         </CardContent>
       </Card>
-    </div>
-
-    <Dialog open={editorOpen} onOpenChange={setEditorOpen}><DialogContent showCloseButton={false} className="flex h-[90vh] max-h-[90vh] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden border-0 p-0 sm:max-w-5xl">
-      <DialogHeader className="shrink-0 flex-row items-center justify-between bg-black px-6 py-4 text-white"><div><DialogTitle className="text-lg text-white">{viewOnly ? "View Question Bank" : editingBank ? "Edit Question Bank" : "New Question Bank"}</DialogTitle><DialogDescription className="sr-only">Create, view, or edit a Question Bank and its questions.</DialogDescription></div><Button variant="ghost" size="icon" className="text-white hover:bg-slate-800" onClick={() => setEditorOpen(false)}><X className="h-5 w-5" /></Button></DialogHeader>
+    </div>}
+    {routeBankId && !editorOpen && <div className="mx-auto max-w-5xl p-6">{detailQuery.isError ? <div role="alert">Unable to load this Question Bank. <Button variant="link" onClick={closeEditor}>Back to Question Banks</Button></div> : <p>Loading Question Bank...</p>}</div>}
+    {editorOpen && <section className="mx-auto flex w-full max-w-5xl shrink-0 flex-col rounded-lg border bg-white shadow-sm">
+      <header className="flex items-center justify-between rounded-t-lg bg-blue-800 px-6 py-4 text-white"><h1 className="text-lg font-semibold">{viewOnly ? "View Question Bank" : editingBank ? "Edit Question Bank" : "New Question Bank"}</h1><Button type="button" variant="ghost" className="text-white hover:bg-blue-900 hover:text-white" onClick={closeEditor}><ChevronLeft className="mr-1 h-4 w-4" /> Back</Button></header>
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto bg-slate-50 p-6 sm:p-8">
+        <div className="min-h-0 flex-1 space-y-6 bg-slate-50 p-6 sm:p-8">
           <fieldset disabled={viewOnly} className="m-0 block min-w-0 space-y-6 border-0 p-0">
           {editingBank?.updatedAt && <p className="text-xs italic text-slate-400">Last modified {new Date(editingBank.updatedAt).toLocaleString()}</p>}
           <div className="space-y-2">
             <Label htmlFor="set-name">Question Bank name <span className="text-destructive">*</span></Label>
             <Input id="set-name" autoFocus maxLength={200} value={bankForm.name ?? ""} onChange={(event) => setBankForm((current) => ({ ...current, name: event.target.value }))} placeholder="For example, DSA Array Basics" required className="h-11 bg-white" />
-            {isCheckingBankTitle && <p className="text-xs text-muted-foreground">Checking title availabilityÃ¢â‚¬Â¦</p>}
+            {isCheckingBankTitle && <p className="text-xs text-muted-foreground">Checking title availability...</p>}
             {!isCheckingBankTitle && isDuplicateBankTitle && <p className="text-xs text-destructive">This Question Bank title is already in use.</p>}
             {!isCheckingBankTitle && shouldCheckBankTitle && titleCheckQuery.isError && <p className="text-xs text-amber-700">Unable to check title right now. The server will validate it when saving.</p>}
           </div>
           <section className="rounded-xl border bg-white p-4 shadow-sm sm:p-5">
-            <div className="mb-5"><h3 className="text-sm font-semibold text-slate-900">Question Bank details</h3><p className="mt-1 text-sm text-slate-500">Set the question format and organize this bank.</p></div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-5">
-              <div className="min-w-0 space-y-1.5"><Label htmlFor="set-question-type" className="text-sm font-medium text-slate-700">Question type</Label><Select value={bankForm.questionType ?? "QUIZ"} disabled={Boolean(editingBank)} onValueChange={(value) => changeBankQuestionType(value as NonNullable<QuestionBankDTO["questionType"]>)}><SelectTrigger id="set-question-type" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="QUIZ">Quiz</SelectItem><SelectItem value="ESSAY">Essay</SelectItem>{editingBank?.questionType === "CODING" && <SelectItem value="CODING">Coding (DSA)</SelectItem>}</SelectContent></Select>{editingBank && <p className="text-xs text-slate-500">Type is fixed after creation.</p>}{!editingBank && <p className="text-xs text-slate-500">Create coding banks from the Coding Problems page.</p>}</div>
-              <div className="min-w-0 space-y-1.5 border-t pt-4 md:col-span-2"><Label className="text-sm font-medium text-slate-700">Tags</Label><div className="flex min-w-0 flex-wrap items-center gap-2"><GroupedTagPicker groups={activeTagGroups} tags={activeTags} selectedIds={bankForm.tagIds ?? []} multiple placeholder="Choose a tag group" triggerClassName="w-full sm:max-w-md" onChange={(ids) => setBankForm((current) => ({ ...current, tagIds: ids }))} />{(bankForm.tagIds ?? []).map((tagId) => { const tag = activeTags.find((item) => String(item.id) === tagId); return <Badge key={tagId} variant="secondary" className="flex items-center gap-1 rounded-sm bg-sky-50 font-normal text-sky-700">{tag?.name ?? tagId}<button type="button" aria-label={`Remove ${tag?.name ?? "tag"}`} onClick={() => toggleTag(tagId)}><X className="h-3 w-3" /></button></Badge>; })}{activeTags.length === 0 && <span className="text-sm text-slate-400">No tags available</span>}</div></div>
-            </div>
+            <div className="mb-5"><h3 className="text-sm font-semibold text-slate-900">Question Bank details</h3><p className="mt-1 text-sm text-slate-500">Organize this bank and add tags.</p></div>
+            <div className="min-w-0 space-y-1.5"><Label className="text-sm font-medium text-slate-700">Tags</Label><div className="flex min-w-0 flex-wrap items-center gap-2"><GroupedTagPicker groups={activeTagGroups} tags={activeTags} selectedIds={bankForm.tagIds ?? []} multiple placeholder="Choose a tag group" triggerClassName="w-full sm:max-w-md" onChange={(ids) => setBankForm((current) => ({ ...current, tagIds: ids }))} />{(bankForm.tagIds ?? []).map((tagId) => { const tag = activeTags.find((item) => String(item.id) === tagId); return <Badge key={tagId} variant="secondary" className="flex items-center gap-1 rounded-sm bg-sky-50 font-normal text-sky-700">{tag?.name ?? tagId}<button type="button" aria-label={`Remove ${tag?.name ?? "tag"}`} onClick={() => toggleTag(tagId)}><X className="h-3 w-3" /></button></Badge>; })}{activeTags.length === 0 && <span className="text-sm text-slate-400">No tags available</span>}</div></div>
           </section>
           </fieldset>
 
           {bankForm.questionType === "CODING" ? <section className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50/50 p-5"><div><h3 className="text-base font-semibold text-slate-900">Coding problems are managed separately</h3><p className="mt-1 text-sm text-slate-600">Save this Question Bank, then use the Coding Problems page to create, edit, and review its problems and test cases.</p></div>{editingBank?.id && <Button asChild variant="outline"><Link to={`/coding-problems?bankId=${editingBank.id}`}>Open coding problems</Link></Button>}</section> : <>
           <section className="mt-4 space-y-3 border-b pb-4">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-semibold text-slate-900">Questions</h3><p className="text-sm text-slate-500">Choose a detailed editor or a compact question list with expandable details.</p></div><div className="flex shrink-0 gap-1 rounded-lg border bg-white p-1"><Button type="button" size="icon" className="h-8 w-8" variant={questionViewMode === "DETAIL" ? "default" : "ghost"} title="Detail view" aria-label="Detail view" onClick={() => { setQuestionViewMode("DETAIL"); setExpandedQuestionKeys(new Set()); }}><LayoutList className="h-4 w-4" /></Button><Button type="button" size="icon" className="h-8 w-8" variant={questionViewMode === "COMPACT" ? "default" : "ghost"} title="List view" aria-label="List view" onClick={() => { setQuestionViewMode("COMPACT"); setExpandedQuestionKeys(new Set()); }}><List className="h-4 w-4" /></Button></div></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-base font-semibold text-slate-900">Questions</h3><p className="text-sm text-slate-500">Choose a detailed editor or a compact question list with expandable details.</p></div><div className="flex items-center gap-2">{editingBank?.status === "DRAFT" && hasPermission("QUESTION_BANK_IMPORT") && <Button type="button" variant="outline" onClick={() => { setImportBankId(String(editingBank.id)); setImportBankLocked(true); setImportFile(null); setImportOpen(true); }}><Import className="mr-2 h-4 w-4" />Import questions</Button>}<div className="flex shrink-0 gap-1 rounded-lg border bg-white p-1"><Button type="button" size="icon" className={`h-8 w-8 ${questionViewMode === "DETAIL" ? "bg-blue-800 text-white hover:bg-blue-900" : ""}`} variant={questionViewMode === "DETAIL" ? "default" : "ghost"} title="Detail view" aria-label="Detail view" onClick={() => { setQuestionViewMode("DETAIL"); setExpandedQuestionKeys(new Set()); }}><LayoutList className="h-4 w-4" /></Button><Button type="button" size="icon" className={`h-8 w-8 ${questionViewMode === "COMPACT" ? "bg-blue-800 text-white hover:bg-blue-900" : ""}`} variant={questionViewMode === "COMPACT" ? "default" : "ghost"} title="List view" aria-label="List view" onClick={() => { setQuestionViewMode("COMPACT"); setExpandedQuestionKeys(new Set()); }}><List className="h-4 w-4" /></Button></div></div></div>
+            {questionsLoading && <p className="text-sm text-muted-foreground">Loading questions...</p>}
           </section>
           <div className="space-y-6">
-          {questionViewMode === "COMPACT" ? <div className="divide-y rounded-lg border bg-white">{questions.map((question, questionIndex) => {
+          {questionViewMode === "COMPACT" ? <div className="divide-y rounded-lg border bg-white">{visibleQuestions.map((question, questionIndex) => {
             const title = question.content?.split("\n").find((line) => line.trim())?.replace(/^#+\s*/, "") || "Untitled question";
             const saved = Boolean(question.id);
             const active = question.status === "ACTIVE";
             return <div key={question.localKey}>
               <div className="grid items-center gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_96px_36px_36px]">
-              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{question.type ?? "QUIZ"}</Badge>{question.difficulty && <Badge variant="outline" className={getDifficultyBadgeClass(question.difficulty)}>{question.difficulty.charAt(0) + question.difficulty.slice(1).toLowerCase()}</Badge>}<span className="text-xs text-muted-foreground">Question {questionIndex + 1}</span></div><p className="mt-2 line-clamp-2 text-sm font-medium">{title}</p></div>
+              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{question.type ?? "QUIZ"}</Badge>{question.difficulty && <Badge variant="outline" className={getDifficultyBadgeClass(question.difficulty)}>{question.difficulty.charAt(0) + question.difficulty.slice(1).toLowerCase()}</Badge>}<span className="text-xs text-muted-foreground">Question {questionNumberOffset + questionIndex + 1}</span></div><p className="mt-2 line-clamp-2 text-sm font-medium">{title}</p></div>
               {saved ? <div className="flex w-24 items-center justify-end gap-2"><Label htmlFor={`question-active-${question.localKey}`} className="text-sm">Active</Label><Switch id={`question-active-${question.localKey}`} checked={active} disabled={viewOnly || questionStatusMutation.isPending} onCheckedChange={(checked) => questionStatusMutation.mutate({ question, active: checked })} /></div> : <div className="w-24" aria-hidden="true" />}
               <Button type="button" size="icon" variant="ghost" className={question.status === "ARCHIVED" ? "text-destructive" : "invisible pointer-events-none"} title="Delete archived question" aria-label="Delete archived question" disabled={viewOnly || question.status !== "ARCHIVED" || deleteQuestionMutation.isPending} onClick={() => { if (window.confirm("Delete this archived question? Questions used in an assessment cannot be deleted.")) deleteQuestionMutation.mutate(question); }}><Trash2 className="h-4 w-4" /></Button>
               <Button type="button" size="icon" variant="outline" title={expandedQuestionKeys.has(question.localKey) ? "Hide details" : "View details"} aria-label={expandedQuestionKeys.has(question.localKey) ? "Hide details" : "View details"} aria-expanded={expandedQuestionKeys.has(question.localKey)} onClick={() => setExpandedQuestionKeys((current) => { const next = new Set(current); if (next.has(question.localKey)) next.delete(question.localKey); else next.add(question.localKey); return next; })}>{expandedQuestionKeys.has(question.localKey) ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
               </div>
-              {expandedQuestionKeys.has(question.localKey) && <fieldset disabled={viewOnly || question.status === "ARCHIVED"} className="m-0 border-0 border-t bg-slate-50 p-4">{renderQuestionEditor(question, questionIndex, false, viewOnly || question.status === "ARCHIVED")}</fieldset>}
+              {expandedQuestionKeys.has(question.localKey) && <fieldset disabled={viewOnly || question.status === "ARCHIVED"} className="m-0 border-0 border-t bg-slate-50 p-4">{renderQuestionEditor(question, questionNumberOffset + questionIndex, false, viewOnly || question.status === "ARCHIVED")}</fieldset>}
             </div>;
-          })}{questions.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No questions in this set.</p>}{bankForm.questionType !== "QUIZ" && <div className="border-t p-4"><Button type="button" variant="outline" className="w-full border-dashed bg-white" onClick={() => setQuestions((current) => [...current, withQuestionKind(blankQuestion(), bankForm.questionType ?? "QUIZ")])}><Plus className="mr-2 h-4 w-4" /> Add question</Button></div>}</div> : <>
+          })}{visibleQuestions.length === 0 && !questionsLoading && <p className="p-6 text-center text-sm text-muted-foreground">No questions in this set.</p>}{bankForm.questionType !== "QUIZ" && <div className="border-t p-4"><Button type="button" variant="outline" className="w-full border-dashed bg-white" onClick={addQuestion}><Plus className="mr-2 h-4 w-4" /> Add question</Button></div>}</div> : <>
           <fieldset disabled={viewOnly} className="m-0 block min-w-0 space-y-6 border-0 p-0">
-          <div className="space-y-4">{questions.filter((question) => question.status !== "ARCHIVED").map((question, questionIndex) => renderQuestionEditor(question, questionIndex, true, viewOnly))}</div>
-          {questions.some((question) => question.status === "ARCHIVED") && <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-100/50 p-4"><div><h4 className="font-medium">Archived questions</h4><p className="text-sm text-muted-foreground">Turn on Active to restore a question, or delete it if no assessment uses it.</p></div>{questions.filter((question) => question.status === "ARCHIVED").map((question) => <div key={question.localKey} className="flex flex-wrap items-center gap-3 rounded-md border bg-white p-3"><div className="min-w-0 flex-1"><Badge variant="outline">{question.type ?? "QUIZ"}</Badge><p className="mt-2 line-clamp-2 text-sm">{question.content?.split("\n").find((line) => line.trim())?.replace(/^#+\s*/, "") || "Untitled question"}</p></div><div className="flex items-center gap-2"><Label htmlFor={`question-active-${question.localKey}`} className="text-sm">Active</Label><Switch id={`question-active-${question.localKey}`} checked={false} disabled={questionStatusMutation.isPending} onCheckedChange={(active) => questionStatusMutation.mutate({ question, active })} /></div><Button type="button" size="icon" variant="ghost" title="Delete archived question" aria-label="Delete archived question" disabled={deleteQuestionMutation.isPending} onClick={() => { if (window.confirm("Delete this archived question? Questions used in an assessment cannot be deleted.")) deleteQuestionMutation.mutate(question); }}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</section>}
-          {bankForm.questionType !== "QUIZ" && <Button type="button" variant="outline" className="w-full border-dashed bg-white" onClick={() => setQuestions((current) => [...current, withQuestionKind(blankQuestion(), bankForm.questionType ?? "QUIZ")])}><Plus className="mr-2 h-4 w-4" /> Add question</Button>}
+          <div className="space-y-4">{visibleQuestions.filter((question) => question.status !== "ARCHIVED").map((question, questionIndex) => renderQuestionEditor(question, questionNumberOffset + questionIndex, true, viewOnly))}{visibleQuestions.length === 0 && !questionsLoading && <p className="p-6 text-center text-sm text-muted-foreground">No questions in this set.</p>}</div>
+          {visibleQuestions.some((question) => question.status === "ARCHIVED") && <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-100/50 p-4"><div><h4 className="font-medium">Archived questions</h4><p className="text-sm text-muted-foreground">Turn on Active to restore a question, or delete it if no assessment uses it.</p></div>{visibleQuestions.filter((question) => question.status === "ARCHIVED").map((question) => <div key={question.localKey} className="flex flex-wrap items-center gap-3 rounded-md border bg-white p-3"><div className="min-w-0 flex-1"><Badge variant="outline">{question.type ?? "QUIZ"}</Badge><p className="mt-2 line-clamp-2 text-sm">{question.content?.split("\n").find((line) => line.trim())?.replace(/^#+\s*/, "") || "Untitled question"}</p></div><div className="flex items-center gap-2"><Label htmlFor={`question-active-${question.localKey}`} className="text-sm">Active</Label><Switch id={`question-active-${question.localKey}`} checked={false} disabled={questionStatusMutation.isPending} onCheckedChange={(active) => questionStatusMutation.mutate({ question, active })} /></div><Button type="button" size="icon" variant="ghost" title="Delete archived question" aria-label="Delete archived question" disabled={deleteQuestionMutation.isPending} onClick={() => { if (window.confirm("Delete this archived question? Questions used in an assessment cannot be deleted.")) deleteQuestionMutation.mutate(question); }}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</section>}
+          {bankForm.questionType !== "QUIZ" && <Button type="button" variant="outline" className="w-full border-dashed bg-white" onClick={addQuestion}><Plus className="mr-2 h-4 w-4" /> Add question</Button>}
           </fieldset>
           </>}
           </div>
           </>}
         </div>
-        <DialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-between gap-3 border-t bg-white px-6 py-3">
-          {viewOnly ? <div className="ml-auto flex gap-3"><Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>Close</Button>{editingBank && canManageBank(editingBank) && (editingBank.status === "PUBLISHED" ? <Button type="button" disabled={publicationMutation.isPending} onClick={() => publicationMutation.mutate({ bank: editingBank, action: "DRAFT" })}><Pencil className="mr-2 h-4 w-4" /> Move to Draft</Button> : editingBank.status === "ARCHIVED" ? <Button type="button" disabled={publicationMutation.isPending} onClick={() => publicationMutation.mutate({ bank: editingBank, action: "RESTORE" })}><RotateCcw className="mr-2 h-4 w-4" /> Restore and Publish</Button> : editingBank.status === "DRAFT" ? <Button type="button" onClick={() => setViewOnly(false)}><Pencil className="mr-2 h-4 w-4" /> Edit</Button> : null)}</div> : <>
-            {bankForm.questionType === "QUIZ" ? <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={() => addQuizQuestion("MULTIPLE")}><Plus className="mr-2 h-4 w-4" /> Add multiple question</Button><Button type="button" variant="outline" onClick={() => addQuizQuestion("SHORT_ANSWER")}><Plus className="mr-2 h-4 w-4" /> Add Short Answer</Button></div> : <span />}
-            <div className="ml-auto flex gap-3"><Button type="button" variant="outline" onClick={() => setEditorOpen(false)} className="h-10 min-w-24 rounded-lg border-slate-300 bg-white px-5 font-medium hover:bg-slate-50">Cancel</Button><Button type="submit" disabled={saveMutation.isPending || isCheckingBankTitle || isDuplicateBankTitle} className="h-10 min-w-32 rounded-lg border border-slate-300 bg-white px-5 font-semibold text-slate-900 hover:bg-slate-50">{saveMutation.isPending ? "Saving..." : editingBank ? "Save changes" : "Save"}</Button><Button type="button" disabled={saveMutation.isPending || isCheckingBankTitle || isDuplicateBankTitle} onClick={() => submitQuestionBank(true)} className="h-10 min-w-36 rounded-lg bg-black px-5 font-semibold text-white shadow-sm hover:bg-slate-800">{saveMutation.isPending ? "Saving..." : "Save and Publish"}</Button></div>
+        <div className="sticky bottom-0 z-10 rounded-b-lg border-t bg-white shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        {editingBank && bankForm.questionType !== "CODING" && <PaginationFooter page={questionPage} totalPages={questionTotalPages} onPageChange={(targetPage) => changeQuestionPage(editingBank, targetPage)} />}
+        <div className="flex flex-col gap-3 border-t bg-white px-6 py-3">
+          {viewOnly ? <div className="ml-auto flex gap-3"><Button type="button" variant="outline" onClick={closeEditor}>Close</Button>{editingBank && canManageBank(editingBank) && (editingBank.status === "PUBLISHED" ? <Button type="button" className="bg-blue-800 text-white hover:bg-blue-900" disabled={publicationMutation.isPending} onClick={() => publicationMutation.mutate({ bank: editingBank, action: "DRAFT" })}><Pencil className="mr-2 h-4 w-4" /> Move to Draft</Button> : editingBank.status === "ARCHIVED" ? <Button type="button" className="bg-blue-800 text-white hover:bg-blue-900" disabled={publicationMutation.isPending} onClick={() => publicationMutation.mutate({ bank: editingBank, action: "RESTORE" })}><RotateCcw className="mr-2 h-4 w-4" /> Restore and Publish</Button> : editingBank.status === "DRAFT" ? <Button type="button" onClick={() => setViewOnly(false)}><Pencil className="mr-2 h-4 w-4" /> Edit</Button> : null)}</div> : <>
+            {bankForm.questionType === "QUIZ" && !previewMode && editingBank?.id && editingBank.status === "DRAFT" && hasPermission("QUESTION_CREATE") && <div className="flex"><AiQuestionDialog disabled={questionsLoading} bankId={String(editingBank.id)} bankName={bankForm.name ?? ""} tags={tags.filter((tag) => (bankForm.tagIds ?? []).includes(String(tag.id))).map((tag) => tag.name ?? "")} onGenerated={async (generated) => {
+              const firstPage = Math.floor(questionTotalElements / 10);
+              if (firstPage < questionTotalPages && !questionPageKeys[firstPage]) {
+                if (!await loadBankQuestionPage(editingBank, firstPage, false)) throw new Error("Unable to load question page");
+              }
+              const saved = await questionApi.createBatch(generated.map((question) => ({ ...question, bankId: String(editingBank.id) })));
+              const drafts = saved.map((question) => ({ ...question, localKey: String(question.id) }));
+              setQuestions((current) => [...current, ...drafts]);
+              setOriginalQuestionSignatures((current) => ({ ...current, ...Object.fromEntries(drafts.map((question) => [String(question.id), questionDraftSignature(question)])) }));
+              setQuestionPageKeys((current) => appendDraftPageKeys(current, questionTotalElements, drafts.map((draft) => draft.localKey)));
+              setQuestionTotalElements((current) => current + drafts.length);
+              void queryClient.invalidateQueries({ queryKey: ["questionSetCounts"] });
+              setQuestionTotalPages((current) => Math.max(current, Math.ceil((questionTotalElements + drafts.length) / 10)));
+              setQuestionPage(firstPage);
+              setQuestionViewMode("DETAIL");
+            }} /></div>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+            {bankForm.questionType === "QUIZ" ? <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" disabled={questionsLoading} onClick={() => addQuizQuestion("MULTIPLE")}><Plus className="mr-2 h-4 w-4" /> Add multiple question</Button><Button type="button" variant="outline" disabled={questionsLoading} onClick={() => addQuizQuestion("SHORT_ANSWER")}><Plus className="mr-2 h-4 w-4" /> Add Short Answer</Button></div> : <span />}
+            <div className="ml-auto flex flex-wrap justify-end gap-3"><Button type="submit" disabled={saveMutation.isPending || isCheckingBankTitle || isDuplicateBankTitle} className="h-10 min-w-32 rounded-lg border border-slate-300 bg-white px-5 font-semibold text-slate-900 hover:bg-slate-50">{saveMutation.isPending ? "Saving..." : editingBank ? "Save changes" : "Save"}</Button><Button type="button" disabled={saveMutation.isPending || isCheckingBankTitle || isDuplicateBankTitle} onClick={() => submitQuestionBank(true)} className="h-10 min-w-36 rounded-lg bg-blue-800 px-5 font-semibold text-white shadow-sm hover:bg-blue-900">{saveMutation.isPending ? "Saving..." : "Save and Publish"}</Button></div>
+            </div>
           </>}
-        </DialogFooter>
+        </div>
+        </div>
       </form>
-    </DialogContent></Dialog>
+    </section>}
 
     <Dialog open={Boolean(pendingBankEdit)} onOpenChange={(open) => { if (!open && !publicationMutation.isPending) setPendingBankEdit(null); }}>
       <DialogContent className="sm:max-w-md">
@@ -730,11 +950,11 @@ export default function QuestionBanksPage({ previewMode = false }: { previewMode
       </DialogContent>
     </Dialog>
 
-    <Dialog open={importOpen} onOpenChange={setImportOpen}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Import questions</DialogTitle><DialogDescription>Choose the Question Bank and file to import.</DialogDescription></DialogHeader><div className="grid gap-4"><div className="flex justify-end"><Button type="button" variant="link" className="h-auto p-0" onClick={importTemplate}><Download className="mr-1 h-4 w-4" /> Download template</Button></div><div className="grid gap-2"><Label htmlFor="import-bank">Question Bank</Label><Select value={importBankId} onValueChange={setImportBankId}><SelectTrigger id="import-bank"><SelectValue placeholder="Select a Question Bank" /></SelectTrigger><SelectContent>{banks.map((bank) => <SelectItem key={String(bank.id)} value={String(bank.id)}>{bank.name}</SelectItem>)}</SelectContent></Select></div><div className="grid gap-2"><Label htmlFor="import-file">Excel or CSV file</Label><Input id="import-file" ref={fileInputRef} type="file" accept=".xlsx,.csv" onChange={(event) => setImportFile(event.target.files?.[0] ?? null)} /></div>{importFile && <p className="text-sm text-slate-500">{importFile.name}</p>}</div><DialogFooter><Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button><Button disabled={!importBankId || !importFile || importMutation.isPending} onClick={() => importMutation.mutate()}>{importMutation.isPending ? "Importing..." : "Import"}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={importOpen} onOpenChange={(open) => { setImportOpen(open); if (!open) setImportBankLocked(false); }}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Import questions</DialogTitle><DialogDescription>Choose a Draft Question Bank and file to import.</DialogDescription></DialogHeader><div className="grid gap-4"><div className="flex justify-end"><Button type="button" variant="link" className="h-auto p-0" onClick={importTemplate}><Download className="mr-1 h-4 w-4" /> Download template</Button></div><div className="grid gap-2"><Label htmlFor="import-bank">Question Bank</Label><SearchableQuestionBankSelect value={importBankId} banks={importBanks} onChange={setImportBankId} placeholder={importBanksQuery.isLoading ? "Loading Draft banks..." : "Select a Question Bank"} disabled={importBankLocked || importBanksQuery.isLoading || importBanks.length === 0} /></div><div className="grid gap-2"><Label htmlFor="import-file">Excel or CSV file</Label><Input id="import-file" ref={fileInputRef} type="file" accept=".xlsx,.csv" onChange={(event) => setImportFile(event.target.files?.[0] ?? null)} /></div>{importFile && <p className="text-sm text-slate-500">{importFile.name}</p>}</div><DialogFooter><Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button><Button disabled={!importBankId || !importFile || importMutation.isPending} onClick={() => importMutation.mutate()}>{importMutation.isPending ? "Importing..." : "Import"}</Button></DialogFooter></DialogContent></Dialog>
   </MainLayout>;
 }
 
-function QuestionEditorCard({ question, index, showDifficulty, readOnly, onChange, onOptionChange, onAddOption, onRemoveOption, onAddTestCase, onRemoveTestCase, onMoveTestCase, onRemove, onToggleActive, statusPending, showActiveControl }: {
+function QuestionEditorCard({ question, index, showDifficulty, readOnly, onChange, onOptionChange, onAddOption, onRemoveOption, onAddTestCase, onRemoveTestCase, onMoveTestCase, onRemove, onToggleActive, statusPending, showActiveControl, onEditEssay }: {
   question: EditableQuestion;
   index: number;
   showDifficulty: boolean;
@@ -750,6 +970,7 @@ function QuestionEditorCard({ question, index, showDifficulty, readOnly, onChang
   onToggleActive: (active: boolean) => void;
   statusPending: boolean;
   showActiveControl: boolean;
+  onEditEssay: () => void;
 }) {
   const isTrueFalse = question.quizType === "TRUE_FALSE";
   const isShortAnswer = question.quizType === "SHORT_ANSWER";
@@ -805,14 +1026,15 @@ function QuestionEditorCard({ question, index, showDifficulty, readOnly, onChang
         
         {question.type !== "QUIZ" && <div className="flex items-center gap-1"><Clock3 className="h-4 w-4 text-slate-500" /><Label htmlFor={`question-time-${question.localKey}`} className="sr-only">Estimated time in seconds</Label><Input id={`question-time-${question.localKey}`} type="number" min="10" max="7200" value={question.estimatedDurationSeconds ?? 600} onChange={(event) => onChange({ estimatedDurationSeconds: Number(event.target.value) })} className="h-8 w-24" aria-label="Estimated time in seconds" /></div>}
         <div className="flex items-center gap-1"><Label htmlFor={`question-points-${question.localKey}`} className="text-xs text-slate-500">Points</Label><Input id={`question-points-${question.localKey}`} type="number" min="0.25" max="100" step="0.25" value={question.points ?? 1} onChange={(event) => onChange({ points: Number(event.target.value) })} className="h-8 w-20" /></div>
-      </div>{question.id ? showActiveControl && <div className="flex items-center gap-2"><Label htmlFor={`question-active-detail-${question.localKey}`} className="text-sm">Active</Label><Switch id={`question-active-detail-${question.localKey}`} checked={question.status === "ACTIVE"} disabled={statusPending} onCheckedChange={onToggleActive} /></div> : <Button type="button" size="icon" variant="ghost" title="Remove unsaved question" aria-label="Remove unsaved question" className="text-rose-600" onClick={onRemove}><Trash2 className="h-4 w-4" /></Button>}
+      </div>{question.id ? <div className="flex items-center gap-3">{question.type === "ESSAY" && !readOnly && <Button type="button" size="sm" variant="outline" onClick={onEditEssay}><Pencil className="mr-2 size-4" />Edit question and rubric</Button>}{showActiveControl && <div className="flex items-center gap-2"><Label htmlFor={`question-active-detail-${question.localKey}`} className="text-sm">Active</Label><Switch id={`question-active-detail-${question.localKey}`} checked={question.status === "ACTIVE"} disabled={statusPending} onCheckedChange={onToggleActive} /></div>}</div> : <Button type="button" size="icon" variant="ghost" title="Remove unsaved question" aria-label="Remove unsaved question" className="text-rose-600" onClick={onRemove}><Trash2 className="h-4 w-4" /></Button>}
     </div>
     <div className="space-y-2 rounded-lg border p-4">
       <div><Label htmlFor={`prompt-${question.localKey}`} className="font-semibold">{question.type === "CODING" ? "Problem statement" : "Question content"}</Label><p className="mt-1 text-xs text-slate-500">{question.type === "QUIZ" ? "Write the prompt. Add answer choices below." : "Use Markdown for headings, code blocks, lists, and examples."}</p></div>
-      <QuestionContentEditor id={`prompt-${question.localKey}`} maxLength={10000} value={question.content ?? ""} onChange={(content) => onChange({ content, contentFormat: "MARKDOWN" })} placeholder={question.type === "CODING" ? "Describe the DSA problem and include examples..." : "Write the question..."} rows={question.type === "CODING" ? 8 : 5} disabled={readOnly} className={question.type === "CODING" ? "font-mono" : ""} />
+      <QuestionContentEditor id={`prompt-${question.localKey}`} questionId={question.id ? String(question.id) : undefined} maxLength={10000} value={question.content ?? ""} onChange={(content) => onChange({ content, contentFormat: "MARKDOWN" })} placeholder={question.type === "CODING" ? "Describe the DSA problem and include examples..." : "Write the question..."} rows={question.type === "CODING" ? 8 : 5} disabled={readOnly} className={question.type === "CODING" ? "font-mono" : ""} />
     </div>
+    {question.type === "QUIZ" ? <QuestionExplanationField id={`explanation-${question.localKey}`} questionId={question.id ? String(question.id) : undefined} maxLength={10000} value={question.explanation ?? ""} onChange={(explanation) => onChange({ explanation })} disabled={readOnly} /> : <div className="space-y-2"><Label htmlFor={`explanation-${question.localKey}`}>Explanation</Label><QuestionContentEditor id={`explanation-${question.localKey}`} questionId={question.id ? String(question.id) : undefined} maxLength={10000} value={question.explanation ?? ""} onChange={(explanation) => onChange({ explanation })} placeholder="Explain the answer" rows={3} disabled={readOnly} /></div>}
     {question.type === "QUIZ" && <>
-      {isShortAnswer ? <div className="grid gap-2"><Label htmlFor={`answer-${question.localKey}`}>Correct answer</Label><Input id={`answer-${question.localKey}`} maxLength={2000} value={question.answer ?? ""} onChange={(event) => onChange({ answer: event.target.value })} placeholder="Enter expected answer" /></div> : <div className="space-y-2">{(question.options ?? []).map((option, optionIndex) => <div key={option.id ?? optionIndex} className="flex items-center gap-2"><span className="w-4 text-right text-xs text-slate-400">{String.fromCharCode(65 + optionIndex)}</span><button type="button" title="Mark as correct answer" onClick={() => onOptionChange(optionIndex, { isCorrect: isMultipleChoice ? !option.isCorrect : true })} className={`flex h-7 w-7 shrink-0 items-center justify-center border ${isMultipleChoice ? "rounded-sm" : "rounded-full"} ${option.isCorrect ? "border-emerald-400 bg-emerald-50 text-emerald-600" : "border-slate-300 text-transparent"}`}>{option.isCorrect && <Check className="h-4 w-4" />}</button>{isTrueFalse ? <div className="flex h-10 flex-1 items-center rounded-md border bg-slate-50 px-3 text-sm text-slate-700">{option.content}</div> : <Input maxLength={2000} value={option.content ?? ""} aria-invalid={duplicateOptionIndexes.has(optionIndex)} className={duplicateOptionIndexes.has(optionIndex) ? "border-destructive focus-visible:ring-destructive" : undefined} onChange={(event) => onOptionChange(optionIndex, { content: event.target.value })} placeholder={`Answer option ${optionIndex + 1}`} />}{!isTrueFalse && <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-slate-400" onClick={() => onRemoveOption(optionIndex)}><X className="h-4 w-4" /></Button>}</div>)}{duplicateOptionIndexes.size > 0 && <p className="text-xs text-destructive" role="alert">Answer choices {Array.from(duplicateOptionIndexes).sort((a, b) => a - b).map((optionIndex) => String.fromCharCode(65 + optionIndex)).join(", ")} contain duplicate text.</p>}</div>}
+      {isShortAnswer ? <div className="grid gap-2"><Label htmlFor={`answer-${question.localKey}`}>Correct answer</Label><Input id={`answer-${question.localKey}`} maxLength={2000} value={question.answer ?? ""} onChange={(event) => onChange({ answer: event.target.value })} placeholder="Enter expected answer" /></div> : <div className="space-y-2">{(question.options ?? []).map((option, optionIndex) => <div key={option.id ?? optionIndex} className="flex items-center gap-2"><span className="w-4 text-right text-xs text-slate-400">{String.fromCharCode(65 + optionIndex)}</span><button type="button" title="Mark as correct answer" onClick={() => onOptionChange(optionIndex, { isCorrect: isMultipleChoice ? !option.isCorrect : true })} className={`flex h-7 w-7 shrink-0 items-center justify-center border ${isMultipleChoice ? "rounded-sm" : "rounded-full"} ${option.isCorrect ? "border-emerald-400 bg-emerald-50 text-emerald-600" : "border-slate-300 text-transparent"}`}>{option.isCorrect && <Check className="h-4 w-4" />}</button>{isTrueFalse ? <div className="flex h-10 flex-1 items-center rounded-md border bg-slate-50 px-3 text-sm text-slate-700">{option.content}</div> : <QuestionContentEditor id={`option-${question.localKey}-${optionIndex}`} questionId={question.id ? String(question.id) : undefined} maxLength={2000} value={option.content ?? ""} onChange={(content) => onOptionChange(optionIndex, { content })} placeholder={`Answer option ${optionIndex + 1}`} rows={2} disabled={readOnly} toolbarMode="uploadOnly" invalid={duplicateOptionIndexes.has(optionIndex)} />}{!isTrueFalse && <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-slate-400" onClick={() => onRemoveOption(optionIndex)}><X className="h-4 w-4" /></Button>}</div>)}</div>}
       {!isShortAnswer && !isTrueFalse && <Button type="button" size="sm" variant="outline" onClick={onAddOption}><Plus className="mr-1 h-4 w-4" /> Add answer</Button>}
     </>}
     {question.type === "ESSAY" && <div className="grid gap-4 rounded-md border bg-amber-50/40 p-4 md:grid-cols-2">
@@ -836,7 +1058,7 @@ function QuestionEditorCard({ question, index, showDifficulty, readOnly, onChang
   </section>;
 }
 
-function GroupedTagPicker({
+export function GroupedTagPicker({
   groups,
   tags,
   selectedIds,
@@ -933,6 +1155,10 @@ function GroupedTagPicker({
       </PopoverContent>
     </Popover>
   );
+}
+
+export function EssayQuestionBanksPage() {
+  return <QuestionBanksPage bankType="ESSAY" />;
 }
 
 export function QuestionBanksPreviewPage() {

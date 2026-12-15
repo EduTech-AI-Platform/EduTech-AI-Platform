@@ -131,7 +131,7 @@ export function ClassTraineeRosterTab({
       setTemplateLoading(true);
       await trainingClassApi.downloadTraineeTemplate();
       toast.success("Trainee template downloaded.");
-    } catch (err: any) {
+    } catch (_err: any) {
       toast.error("Failed to download template");
     } finally {
       setTemplateLoading(false);

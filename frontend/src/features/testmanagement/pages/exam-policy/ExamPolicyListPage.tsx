@@ -17,6 +17,7 @@ import { examPolicyApi } from "../../api/exam-policy.api";
 import { TestManagementTabs } from "../../components/TestManagementTabs";
 import { formatAssessmentDate, getAssessmentErrorMessage } from "../../utils/assessment.utils";
 import type { ExamPolicy, PolicyScope } from "../../types/exam-policy";
+import { useDepartmentNames } from "../../hooks/useDepartmentNames";
 
 export default function ExamPolicyListPage() {
   const navigate = useNavigate();
@@ -30,6 +31,7 @@ export default function ExamPolicyListPage() {
   const [scope, setScope] = useState<PolicyScope | "">("");
   const query = useQuery({ queryKey: ["exam-policies", "list", view, page, search, scope],
     queryFn: () => (view === "archived" ? examPolicyApi.getArchived : examPolicyApi.getAll)({ page, size: 10, search: search || undefined, ownerScope: scope || undefined, sort: "updatedAt,desc" }) });
+  const { departmentName } = useDepartmentNames(!!query.data?.content.length);
   const restore = useMutation({ mutationFn: () => examPolicyApi.changeStatus(restoreTarget!.id, "restore", restoreTarget!.version),
     onSuccess: () => {
       setRestoreTarget(null);
@@ -41,9 +43,12 @@ export default function ExamPolicyListPage() {
       toast.error(getAssessmentErrorMessage(error, "Unable to restore the policy. Reload and try again."), policyToastOptions);
       void query.refetch();
     } });
-  return <MainLayout pathName={{ "exam-policies": "Exam Policies" }} footer={<Button variant="outline" size="sm" onClick={() => navigate("/assessments")}><ArrowLeft className="h-4 w-4" />Back</Button>}>
+  return <MainLayout pathName={{ "exam-policies": "Exam Policies" }} footer={
+    <Button type="button" variant="outline" size="sm" onClick={() => navigate("/assessments")}>
+      <ArrowLeft className="h-4 w-4" />Back
+    </Button>
+  }>
     <div className="space-y-5 pb-6 text-sm">
-
       <TestManagementTabs value="policies" />
       <div className="flex flex-wrap items-start justify-between gap-3"><div>
         <h1 className="text-2xl font-semibold tracking-tight">Exam Policies</h1>
@@ -62,10 +67,10 @@ export default function ExamPolicyListPage() {
         {query.isLoading ? <p className="p-6 text-sm text-muted-foreground">Loading policy...</p> : query.isError ? <div className="space-y-3 p-6" role="alert">
           <p className="text-sm text-destructive">{getAssessmentErrorMessage(query.error, "Unable to load policies.")}</p><Button variant="outline" onClick={() => query.refetch()}>Retry</Button>
         </div> : !query.data?.content.length ? <p className="p-8 text-center text-sm text-muted-foreground">{search || scope ? "No matching policies." : view === "archived" ? "No archived policies." : "No policies yet. Create your first policy to use with an assessment."}</p> : <div role="region" aria-label="Policy list" tabIndex={0} className="max-h-[55vh] overflow-y-auto"><Table>
-          <TableHeader className="bg-muted/40"><TableRow><TableHead className="pl-5">Policy name</TableHead><TableHead>Scope</TableHead><TableHead>Tenant</TableHead><TableHead>Status</TableHead><TableHead>Updated</TableHead><TableHead className="text-right pr-5">Actions</TableHead></TableRow></TableHeader>
+          <TableHeader className="bg-muted/40"><TableRow><TableHead className="pl-5">Policy name</TableHead><TableHead>Scope</TableHead><TableHead>Department</TableHead><TableHead>Status</TableHead><TableHead>Updated</TableHead><TableHead className="text-right pr-5">Actions</TableHead></TableRow></TableHeader>
           <TableBody>{query.data.content.map((policy) => <TableRow key={policy.id}>
-            <TableCell className="pl-5 max-w-80">{view === "archived" ? <span>{policy.name}</span> : <button className="text-left text-blue-700 underline-offset-4 hover:underline dark:text-blue-400" onClick={() => navigate(`/exam-policies/${policy.id}?view=summary`)}>{policy.name}</button>}<p className="mt-1 max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-sm text-muted-foreground">{policy.description || "No description"}</p></TableCell>
-            <TableCell>{policy.ownerScope === "PERSONAL" ? "Personal" : "Organization"}</TableCell><TableCell>{policy.tenantId}</TableCell>
+            <TableCell className="pl-5 max-w-80">{view === "archived" ? <span>{policy.name}</span> : <button className="text-left text-foreground underline-offset-4 hover:underline" onClick={() => navigate(`/exam-policies/${policy.id}?view=summary`)}>{policy.name}</button>}<p className="mt-1 max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-sm text-muted-foreground">{policy.description || "No description"}</p></TableCell>
+            <TableCell>{policy.ownerScope === "PERSONAL" ? "Personal" : "Organization"}</TableCell><TableCell>{departmentName(policy.departmentId)}</TableCell>
             <TableCell><Badge variant="outline" className={policy.status === "ACTIVE" ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : undefined}>{policy.status === "ACTIVE" ? "Active" : "Archived"}</Badge></TableCell>
             <TableCell>{formatAssessmentDate(policy.updatedAt)}</TableCell><TableCell className="text-right pr-5">{view === "archived" ? hasPermission("ASSESSMENT_UPDATE") && <Button variant="outline" size="sm" disabled={restore.isPending} onClick={() => setRestoreTarget(policy)}><RotateCcw className="h-4 w-4" />Restore policy</Button> : <Button variant="outline" size="sm" onClick={() => navigate(`/exam-policies/${policy.id}?view=summary`)}><Eye className="h-4 w-4" /> Details</Button>}</TableCell>
           </TableRow>)}</TableBody>

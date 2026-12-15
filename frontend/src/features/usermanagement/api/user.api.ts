@@ -1,5 +1,6 @@
 import axiosInstance from "@/shared/api/axios";
-import type { UserDTO, UserFilter } from "@/features/usermanagement/types";
+import type { RoleAssignmentOptionDTO, UserDTO, UserFilter, UserType } from "@/features/usermanagement/types";
+import type { UserVoiceFieldName } from "@/features/usermanagement/components/voice/user-voice-fields";
 import { createBaseApiService } from "@/shared/api/base-service.api";
 import type { Pagination } from "@/shared/types/common/pageable";
 
@@ -9,10 +10,26 @@ const base = createBaseApiService<UserDTO, UserFilter>({ path: path });
 
 export const userApi = {
   ...base,
-  checkAvailability: async (email?: string, userCode?: string): Promise<{ emailTaken: boolean; userCodeTaken: boolean }> => {
-    const response = await axiosInstance.get<{ emailTaken: boolean; userCodeTaken: boolean }>("/users/availability", {
-      params: { email, userCode },
+  checkAvailability: async (email?: string, account?: string): Promise<{ emailTaken: boolean; accountTaken: boolean }> => {
+    const response = await axiosInstance.get<{ emailTaken: boolean; accountTaken: boolean }>("/users/availability", {
+      params: { email, account },
     });
+    return response.data;
+  },
+  getAssignableRoles: async (): Promise<RoleAssignmentOptionDTO[]> => {
+    const response = await axiosInstance.get<RoleAssignmentOptionDTO[]>(`${path}/assignable-roles`);
+    return response.data;
+  },
+  extractVoiceSummary: async (request: {
+    transcript: string;
+    mode: "create" | "edit";
+    userType: UserType;
+    allowedFields: UserVoiceFieldName[];
+  }): Promise<{ suggestions: Array<{ field: UserVoiceFieldName; value: string; evidence: string }> }> => {
+    const response = await axiosInstance.post<{ suggestions: Array<{ field: UserVoiceFieldName; value: string; evidence: string }> }>(
+      "/users/voice-summary/extract",
+      request,
+    );
     return response.data;
   },
   create: (data: Partial<UserDTO>) => base.create({ isActive: false, ...data } as UserDTO),

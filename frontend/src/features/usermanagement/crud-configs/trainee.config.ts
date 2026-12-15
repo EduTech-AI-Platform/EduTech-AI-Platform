@@ -19,8 +19,8 @@ const traineeSchema: EntitySchema = {
   idField: "id",
   fields: [
     {
-      name: "traineeCode",
-      label: "Trainee Code",
+      name: "account",
+      label: "Account",
       type: "text",
       sortable: true,
       filterable: true,
@@ -99,16 +99,6 @@ const traineeSchema: EntitySchema = {
       sortable: true,
       filterable: true,
       filterType: "text",
-      editable: true,
-    },
-    {
-      name: "currentClass",
-      label: "Current Class",
-      type: "text",
-      sortable: true,
-      filterable: true,
-      filterType: "text",
-      visible: false,
       editable: true,
     },
     {

@@ -1,5 +1,5 @@
 export interface SecuritySettingDTO {
-  id?: number;
+  id?: string | number;
   rateLimitEnabled: boolean;
   rateLimitWindowSeconds: number;
   rateLimitWarningThreshold: number;

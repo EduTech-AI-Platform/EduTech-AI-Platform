@@ -1,6 +1,8 @@
+export type EntityId = string | number;
+
 export interface BaseDTO {
 
-  id?: number;
+  id?: EntityId;
 
   isActive?: boolean;
 
@@ -8,14 +10,14 @@ export interface BaseDTO {
 
   updatedAt?: string;
 
-  createdBy?: number;
+  createdBy?: EntityId;
 
-  updatedBy?: number;
+  updatedBy?: EntityId;
 }
 
 export interface BaseFilter {
 
-  ids?: number[];
+  ids?: EntityId[];
 
   isActive?: boolean;
 
@@ -23,7 +25,7 @@ export interface BaseFilter {
 
   updatedRange?: [string, string];
   
-  createdBy?: number;
+  createdBy?: EntityId;
 
-  updatedBy?: number;
+  updatedBy?: EntityId;
 }

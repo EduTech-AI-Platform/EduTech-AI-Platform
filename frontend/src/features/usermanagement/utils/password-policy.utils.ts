@@ -53,7 +53,7 @@ export function evaluatePassword(password: string, policy?: PasswordPolicyDTO | 
     results.push({
       id: "special",
       label: "At least one special character (!@#$%^&*...)",
-      met: /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password),
+      met: /[!@#$%^&*()_+\-=[\]{}|;:,.<>?]/.test(password),
     });
   }
 

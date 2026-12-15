@@ -15,7 +15,7 @@ export const courseDashboardApi = {
     if (params?.technicalGroupId) cleanParams.technicalGroupId = params.technicalGroupId;
     if (params?.year) cleanParams.year = params.year;
 
-    const response = await axiosInstance.get<CourseDashboardSummaryResponse>("/course-dashboard/summary", {
+    const response = await axiosInstance.get<CourseDashboardSummaryResponse>("/v1/course-dashboard/summary", {
       params: cleanParams,
     });
     return response.data;
@@ -27,7 +27,7 @@ export const courseDashboardApi = {
     if (params?.technicalGroupId) cleanParams.technicalGroupId = params.technicalGroupId;
     if (params?.year) cleanParams.year = params.year;
 
-    const response = await axiosInstance.get<ClassAnalyticsResponse>("/course-dashboard/class-analytics", {
+    const response = await axiosInstance.get<ClassAnalyticsResponse>("/v1/course-dashboard/class-analytics", {
       params: cleanParams,
     });
     return response.data;
@@ -37,7 +37,7 @@ export const courseDashboardApi = {
     const cleanParams: Record<string, any> = {};
     if (technicalGroupId) cleanParams.technicalGroupId = technicalGroupId;
 
-    const response = await axiosInstance.get<CurriculumAnalyticsResponse>("/course-dashboard/curriculum-analytics", {
+    const response = await axiosInstance.get<CurriculumAnalyticsResponse>("/v1/course-dashboard/curriculum-analytics", {
       params: cleanParams,
     });
     return response.data;
@@ -50,7 +50,7 @@ export const courseDashboardApi = {
     if (params?.classId) cleanParams.classId = params.classId;
     if (params?.year) cleanParams.year = params.year;
 
-    const response = await axiosInstance.get<TraineeAnalyticsResponse>("/course-dashboard/trainee-analytics", {
+    const response = await axiosInstance.get<TraineeAnalyticsResponse>("/v1/course-dashboard/trainee-analytics", {
       params: cleanParams,
     });
     return response.data;
@@ -60,7 +60,7 @@ export const courseDashboardApi = {
     const cleanParams: Record<string, any> = { limit };
     if (brandId) cleanParams.brandId = brandId;
 
-    const response = await axiosInstance.get<AlertsAndUpcomingResponse>("/course-dashboard/alerts-and-upcoming", {
+    const response = await axiosInstance.get<AlertsAndUpcomingResponse>("/v1/course-dashboard/alerts-and-upcoming", {
       params: cleanParams,
     });
     return response.data;

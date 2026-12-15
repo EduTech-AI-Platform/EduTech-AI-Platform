@@ -2,20 +2,17 @@ import { userApi } from "@/features/usermanagement/api";
 import { TraineeCourseEnrollmentSection } from "@/features/usermanagement/components/trainee/TraineeCourseEnrollmentSection";
 import type { UserDTO } from "@/features/usermanagement/types";
 import { Button } from "@/shared/components/ui/button";
-import { PermissionGate } from "@/shared/components/PermissionGate";
+import { usePermissions } from "@/shared/hooks/usePermissions";
+import { getApiErrorMessage } from "@/shared/utils/api-error.utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, LockKeyholeOpen, RotateCw, ShieldAlert } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
-
-export function isUserLocked(user: UserDTO): boolean {
-  if (!user || (user.status !== "ACTIVE" && user.status !== "LOCKED")) return false;
-  if (user.status === "LOCKED") return true;
-  if (user.failedAttempts && user.failedAttempts >= 5) return true;
-  if (user.lockoutUntil && new Date(user.lockoutUntil).getTime() > Date.now()) return true;
-  return false;
-}
+import { activeLockoutLabel, isUserLocked } from "./user-lock.utils";
 
 export function UserInvitationAction({ user, showLabel = false }: { user: UserDTO; showLabel?: boolean }) {
+  const { hasPermission } = usePermissions();
+  const canResendInvitation = hasPermission("USER_UPDATE");
   const queryClient = useQueryClient();
   const resend = useMutation({
     mutationFn: () => userApi.resendInvitation(Number(user.id)),
@@ -23,16 +20,14 @@ export function UserInvitationAction({ user, showLabel = false }: { user: UserDT
       await queryClient.invalidateQueries({ queryKey: ["user"] });
       toast.success("Invitation email queued.");
     },
-    onError: (error: any) =>
-      toast.error(error.response?.data?.message ?? "Could not queue the invitation."),
+    onError: (error: unknown) => toast.error(getApiErrorMessage(error, "Could not queue the invitation.")),
   });
 
-  if (user.status !== "INVITED" || user.isActive || user.invitationEmailStatus === "QUEUED") {
+  if (!canResendInvitation || user.status !== "INVITED" || user.isActive || user.invitationEmailStatus === "QUEUED") {
     return null;
   }
 
   return (
-    <PermissionGate permission="USER_UPDATE">
       <Button
         type="button"
         variant="ghost"
@@ -48,11 +43,12 @@ export function UserInvitationAction({ user, showLabel = false }: { user: UserDT
         <RotateCw className="h-3.5 w-3.5" />
         {showLabel && "Resend invitation"}
       </Button>
-    </PermissionGate>
   );
 }
 
 export function UserUnlockAction({ user, showLabel = false }: { user: UserDTO; showLabel?: boolean }) {
+  const { hasPermission } = usePermissions();
+  const canUnlock = hasPermission("USER_UPDATE");
   const queryClient = useQueryClient();
   const unlock = useMutation({
     mutationFn: () => userApi.unlock(Number(user.id)),
@@ -60,16 +56,14 @@ export function UserUnlockAction({ user, showLabel = false }: { user: UserDTO; s
       await queryClient.invalidateQueries({ queryKey: ["user"] });
       toast.success(`User ${user.email ?? ""} has been unlocked.`);
     },
-    onError: (error: any) =>
-      toast.error(error.response?.data?.message ?? "Could not unlock user account."),
+    onError: (error: unknown) => toast.error(getApiErrorMessage(error, "Could not unlock user account.")),
   });
 
-  if (!isUserLocked(user)) {
+  if (!canUnlock || !isUserLocked(user)) {
     return null;
   }
 
   return (
-    <PermissionGate permission="USER_UPDATE">
       <Button
         type="button"
         variant="ghost"
@@ -90,7 +84,6 @@ export function UserUnlockAction({ user, showLabel = false }: { user: UserDTO; s
         )}
         {showLabel && "Unlock account"}
       </Button>
-    </PermissionGate>
   );
 }
 
@@ -101,8 +94,11 @@ export function UserDetailLockBanner({
   user: UserDTO;
   onClose?: () => void;
 }) {
+  const { hasGlobalPermission } = usePermissions();
+  const canUnlock = hasGlobalPermission("USER_UPDATE");
   const queryClient = useQueryClient();
-  const isLocked = isUserLocked(user);
+  const [now] = useState(() => Date.now());
+  const isLocked = isUserLocked(user, now);
   const hasFailedAttempts = (user.failedAttempts ?? 0) > 0;
 
   const unlock = useMutation({
@@ -112,8 +108,7 @@ export function UserDetailLockBanner({
       toast.success(`User ${user.email ?? ""} has been unlocked successfully.`);
       onClose?.();
     },
-    onError: (error: any) =>
-      toast.error(error.response?.data?.message ?? "Could not unlock user account."),
+    onError: (error: unknown) => toast.error(getApiErrorMessage(error, "Could not unlock user account.")),
   });
 
   if ((user.status !== "ACTIVE" && user.status !== "LOCKED") || (!isLocked && !hasFailedAttempts)) {
@@ -145,14 +140,12 @@ export function UserDetailLockBanner({
               {isLocked
                 ? `This account has been temporarily locked due to entering incorrect passwords too many times (${user.failedAttempts || 5} attempts).`
                 : `This account currently has ${user.failedAttempts} failed login attempt(s).`}
-              {user.lockoutUntil &&
-                new Date(user.lockoutUntil).getTime() > Date.now() &&
-                ` Locked until ${new Date(user.lockoutUntil).toLocaleTimeString()}.`}
+              {activeLockoutLabel(user.lockoutUntil, now)}
             </p>
           </div>
         </div>
 
-        <PermissionGate permission="USER_UPDATE">
+        {canUnlock && (
           <Button
             type="button"
             size="sm"
@@ -168,7 +161,7 @@ export function UserDetailLockBanner({
             )}
             <span>{isLocked ? "Unlock Account" : "Reset Attempts"}</span>
           </Button>
-        </PermissionGate>
+        )}
       </div>
     </div>
   );
@@ -180,9 +173,7 @@ export function UserDetailExtraContent({
   user: UserDTO;
   onClose?: () => void;
 }) {
-  const isTrainee =
-    user?.userType === "TRAINEE" ||
-    (Array.isArray(user?.userTypes) && user.userTypes.includes("TRAINEE"));
+  const isTrainee = user?.userType === "TRAINEE";
 
   return (
     <div className="space-y-4 mb-4">
@@ -190,7 +181,6 @@ export function UserDetailExtraContent({
       {isTrainee && user?.id && (
         <TraineeCourseEnrollmentSection
           userId={user.id}
-          currentClassName={user.currentClass}
           defaultExpanded={false}
         />
       )}

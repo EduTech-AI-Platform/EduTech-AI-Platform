@@ -1,3 +1,4 @@
+import { reviewDisplayLabel } from "../../utils/review_display.utils";
 import { Clock3, ShieldCheck, ListChecks, LockKeyhole } from "lucide-react";
 import { Progress } from "@/shared/components/ui/progress";
 import { formatAssessmentDate } from "../../utils/assessment.utils";
@@ -10,7 +11,7 @@ export function ReviewConfigurationSummary({ rows }: { rows: ReviewAllocationPre
   const deadlines = [...new Set(rows.map(row => row.dueAt))];
   const cancelled = rows.every(row => row.status === "CANCELLED");
   const panels = [
-    { title: "Rubric standard", icon: ListChecks, content: first.rubricName, note: `Version ${first.versionNumber} · Immutable snapshot` },
+    { title: "Rubric standard", icon: ListChecks, content: reviewDisplayLabel(first.rubricName, "Assessment rubric"), note: `Version ${first.versionNumber} · Immutable snapshot` },
     { title: "Privacy settings", icon: ShieldCheck, content: first.anonymous ? "Double-blind review" : "Not anonymous", note: first.anonymous ? "Reviewer and author identities are protected" : "SELF reviews the student's own work; PEER follows the configured policy" },
     { title: "Deadline", icon: Clock3, content: deadlines.length > 1 ? "Per assignment" : first.dueAt ? formatAssessmentDate(first.dueAt) : "No deadline", note: cancelled ? "Request closed" : "See each assignment deadline in the table" },
   ];

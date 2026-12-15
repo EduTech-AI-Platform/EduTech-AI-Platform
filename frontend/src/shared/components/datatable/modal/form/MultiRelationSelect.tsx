@@ -300,7 +300,7 @@ export function MultiRelationSelect({
           {/* Select all / Clear */}
           <div className="px-2 py-1.5 border-b flex items-center justify-between bg-muted/20">
             <span className="text-xs text-muted-foreground font-medium">
-              {selectedValues.length}/{items.length} selected
+              {selectedItems.length}/{isHierarchical ? flattenedNodes.length : items.length} selected
             </span>
             <div className="flex gap-1">
               <Button

@@ -11,7 +11,7 @@ const baseTopicActivityService = createBaseApiService<
   TopicActivitySummaryDTO,
   TopicActivityFilterDTO
 >({
-  path: "/topic-activities",
+  path: "/v1/topic-activities",
 });
 
 function toRequest(payload: TopicActivityRequestDTO): TopicActivityRequestDTO {
@@ -33,7 +33,7 @@ export const topicActivityApi = {
 
   getById: async (id: number | string): Promise<TopicActivityDetailDTO> => {
     const response = await axiosInstance.get<TopicActivityDetailDTO>(
-      `/topic-activities/${id}`,
+      `/v1/topic-activities/${id}`,
     );
     return response.data;
   },
@@ -42,7 +42,7 @@ export const topicActivityApi = {
     payload: TopicActivityRequestDTO,
   ): Promise<TopicActivityDetailDTO> => {
     const response = await axiosInstance.post<TopicActivityDetailDTO>(
-      "/topic-activities",
+      "/v1/topic-activities",
       toRequest(payload),
     );
     return response.data;
@@ -53,7 +53,7 @@ export const topicActivityApi = {
     payload: TopicActivityRequestDTO,
   ): Promise<TopicActivityDetailDTO> => {
     const response = await axiosInstance.put<TopicActivityDetailDTO>(
-      `/topic-activities/${id}`,
+      `/v1/topic-activities/${id}`,
       toRequest(payload),
     );
     return response.data;

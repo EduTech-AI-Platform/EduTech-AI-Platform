@@ -1,6 +1,17 @@
+import { QuestionMediaContext } from "@/features/testmanagement/components/QuestionMediaContext";
+import { renderQuestionMediaText } from "@/features/testmanagement/components/renderQuestionMedia";
 import { useAssessment } from "@/features/testmanagement/hooks/useAssessment";
 import type { AssessmentContentType, AssessmentQuestionDTO } from "@/features/testmanagement/types";
+import { monitoringConfigApi } from "@/features/testmanagement/api/monitoring-config.api";
+import type { MonitoringConfigResponse } from "@/features/testmanagement/types/monitoring_config";
+import type { FaceFocusAnomalyType } from "@/features/testmanagement/types/monitoring_config";
 import { AssessmentExternalSubmissionPage } from "@/features/testmanagement/pages/assessment/AssessmentExternalSubmissionPage";
+import { ScreenExitWarning, type ScreenExitEvent } from "@/features/testmanagement/components/exam/ScreenExitWarning";
+import { CopyPasteViolationGuard } from "@/features/testmanagement/components/exam/CopyPasteViolationGuard";
+import { FaceFocusMonitor } from "@/features/testmanagement/components/exam/FaceFocusMonitor";
+import { FaceVerificationEnrollment, FaceVerificationMonitor } from "@/features/testmanagement/components/exam/FaceVerification";
+import { PauseReviewPage, type PauseReviewView } from "@/features/testmanagement/components/exam/PauseReviewPage";
+import { ViolationPreviewControls, type ViolationPreviewStage } from "@/features/testmanagement/components/exam/ViolationPreviewControls";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { cn } from "@/shared/lib/utils";
@@ -18,8 +29,51 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useParams } from "react-router-dom";
+import { usePermissions } from "@/shared/hooks/usePermissions";
+import { exitExamFullscreen } from "@/features/testmanagement/utils/examFullscreen";
+import type { FaceReferenceDTO } from "@/features/testmanagement/types/attempt";
+
+function getScreenExitPauseThreshold(config: MonitoringConfigResponse | null | undefined): number | null {
+  if (!config?.isActive || !config.enabled || !config.reviewEnabled || !config.pauseAtLevel) return null;
+  const rule = config.rules.find((item) => item.isActive && item.enabled && item.anomalyType === "SCREEN_EXIT");
+  if (!rule) return null;
+
+  const sharedThresholds = config.totalViolationLevelThresholds;
+  if (sharedThresholds) {
+    const threshold = Number(sharedThresholds[config.pauseAtLevel]);
+    return Number.isInteger(threshold) && threshold > 0 ? threshold : null;
+  }
+
+  if (config.totalViolationThreshold && config.incidentLevel) {
+    const levels = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+    if (levels.indexOf(config.incidentLevel) < levels.indexOf(config.pauseAtLevel)) return null;
+    return config.totalViolationThreshold;
+  }
+
+  if (rule.thresholdModel === "SINGLE_LEVEL_THRESHOLD") {
+    const configuredLevel = String(rule.parameters.level);
+    const levels = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+    if (levels.indexOf(configuredLevel) < levels.indexOf(config.pauseAtLevel)) return null;
+    const threshold = Number(rule.parameters.threshold);
+    return Number.isInteger(threshold) && threshold > 0 ? threshold : null;
+  }
+
+  const levelThresholds = rule.parameters.levelThresholds;
+  if (levelThresholds && typeof levelThresholds === "object") {
+    const threshold = Number((levelThresholds as Record<string, unknown>)[config.pauseAtLevel]);
+    return Number.isInteger(threshold) && threshold > 0 ? threshold : null;
+  }
+
+  if (rule.thresholdModel === "LEGACY_SINGLE_THRESHOLD") {
+    const threshold = Number(rule.parameters.switchCountThreshold);
+    return Number.isInteger(threshold) && threshold > 0 ? threshold : null;
+  }
+
+  return null;
+}
 
 function renderQuestionContent(content: string) {
   const lines = content.split("\n");
@@ -38,7 +92,7 @@ function renderQuestionContent(content: string) {
       if (image) return <img key={partIndex} src={image[2]} alt={image[1]} className="my-2 max-h-72 max-w-full rounded" />;
       const link = part.match(/^\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^)]+)\)$/);
       if (link) return <a key={partIndex} href={link[2]} target="_blank" rel="noreferrer" className="underline">{link[1]}</a>;
-      return <span key={partIndex}>{part}</span>;
+      return <span key={partIndex}>{renderQuestionMediaText(part)}</span>;
     });
     const contentNode = heading
       ? <strong className={heading[1].length === 1 ? "text-lg" : "font-semibold"}>{inline}</strong>
@@ -76,6 +130,17 @@ const errorMessage = (error: unknown) => {
     return "HTTP " + apiError.response.status + ": " + message;
   }
   return message || (error instanceof Error ? error.message : "Unable to load assessment content.");
+};
+
+const cameraErrorMessage = (error: unknown) => {
+  const name = (error as { name?: string } | null)?.name;
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "Allow camera access in your browser, then try again.";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "No camera was found on this device.";
+  }
+  return error instanceof Error ? error.message : "Face Verification could not access the camera.";
 };
 
 function QuestionAnswer({
@@ -168,7 +233,7 @@ function QuestionAnswer({
             >
               {letter}
             </span>
-            <span className="min-w-0 flex-1 text-sm leading-6 text-[#14243B]">{option.content}</span>
+            <span className="min-w-0 flex-1 text-sm leading-6 text-[#14243B]">{renderQuestionMediaText(option.content)}</span>
             <span
               aria-hidden="true"
               className={cn(
@@ -186,9 +251,59 @@ function QuestionAnswer({
 }
 
 export default function AssessmentTakingPage() {
+  const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
   const { id } = useParams<{ id: string }>();
   const assessmentQuery = useAssessment(id);
   const assessment = assessmentQuery.data;
+  const monitoringConfigQuery = useQuery({
+    queryKey: ["assessment-preview-anti-cheat", id],
+    queryFn: async () => {
+      const page = await monitoringConfigApi.getAll({ assessmentId: id, page: 0, size: 1 });
+      return page.content.find((config) => config.assessmentId.toLowerCase() === id!.toLowerCase()) ?? null;
+    },
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const previewMonitoringConfig = monitoringConfigQuery.data;
+  const faceVerificationRule = previewMonitoringConfig?.rules.find((rule) => rule.anomalyType === "FACE_MISMATCH");
+  const faceVerificationEnabled = Boolean(
+    previewMonitoringConfig?.isActive
+      && previewMonitoringConfig.enabled
+      && faceVerificationRule?.isActive
+      && faceVerificationRule.enabled,
+  );
+  const configuredFaceVerificationInterval = Number(faceVerificationRule?.parameters.verificationIntervalSeconds);
+  const faceVerificationIntervalSeconds = Number.isInteger(configuredFaceVerificationInterval)
+    && configuredFaceVerificationInterval > 0
+    ? configuredFaceVerificationInterval
+    : 5;
+  const faceFocusAnomalies = useMemo<FaceFocusAnomalyType[]>(() => {
+    if (!previewMonitoringConfig?.isActive || !previewMonitoringConfig.enabled) return [];
+    return previewMonitoringConfig.rules
+      .filter((rule) => rule.isActive && rule.enabled)
+      .map((rule) => rule.anomalyType)
+      .filter((anomalyType): anomalyType is FaceFocusAnomalyType =>
+        anomalyType === "MULTIPLE_FACES"
+        || anomalyType === "FACE_MISSING"
+        || anomalyType === "HEAD_TURN",
+      );
+  }, [previewMonitoringConfig]);
+  const antiCheatSetupRequired = hasPermission("ASSESSMENT_UPDATE")
+    && assessment?.status === "PUBLISHED"
+    && monitoringConfigQuery.isSuccess
+    && !(previewMonitoringConfig?.isActive && previewMonitoringConfig.enabled);
+  const hasScreenExitRule = Boolean(
+    previewMonitoringConfig?.isActive
+      && previewMonitoringConfig.enabled
+      && previewMonitoringConfig.rules.some((rule) => rule.isActive && rule.enabled && rule.anomalyType === "SCREEN_EXIT"),
+  );
+  const copyPastePreventionEnabled = Boolean(
+    previewMonitoringConfig?.isActive
+      && previewMonitoringConfig.enabled
+      && previewMonitoringConfig.rules.some((rule) => rule.isActive && rule.enabled && rule.anomalyType === "COPY_PASTE"),
+  );
+  const pauseThreshold = getScreenExitPauseThreshold(previewMonitoringConfig);
   const contentTypes = useMemo<AssessmentContentType[]>(() => {
     if (!assessment) return [];
     if (assessment.contentTypes?.length) return assessment.contentTypes;
@@ -218,6 +333,22 @@ export default function AssessmentTakingPage() {
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [reviewQuestionIds, setReviewQuestionIds] = useState<Set<string>>(new Set());
+  const [violationPreviewStage, setViolationPreviewStage] = useState<ViolationPreviewStage | null>(null);
+  const [previewScreenExitTrigger, setPreviewScreenExitTrigger] = useState(0);
+  const [reviewDeadlineAt, setReviewDeadlineAt] = useState<string | null>(null);
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+  const [previewRejoining, setPreviewRejoining] = useState(false);
+  const [faceVerificationPreviewOpen, setFaceVerificationPreviewOpen] = useState(false);
+  const [faceFocusCameraPreviewOpen, setFaceFocusCameraPreviewOpen] = useState(false);
+  const [previewCameraStream, setPreviewCameraStream] = useState<MediaStream | null>(null);
+  const [previewCameraError, setPreviewCameraError] = useState<string | null>(null);
+  const [previewCameraFacingMode, setPreviewCameraFacingMode] = useState<"user" | "environment">("user");
+  const [previewFaceReference, setPreviewFaceReference] = useState<FaceReferenceDTO | null>(null);
+  const previewScreenExitCountRef = useRef(0);
+  const previewCameraStreamRef = useRef<MediaStream | null>(null);
+  const previewCameraRequestRef = useRef(0);
+  const hasLivePreviewCamera = () => Boolean(previewCameraStreamRef.current?.getVideoTracks().some((track) => track.readyState === "live"));
+  const previewCameraReady = hasLivePreviewCamera();
   const questionElements = useRef(new Map<string, HTMLElement>());
   const activeSectionElement = useRef<HTMLElement | null>(null);
   const previousSection = useRef<AssessmentContentType | null>(null);
@@ -226,6 +357,161 @@ export default function AssessmentTakingPage() {
   const candidateQuestion = questions[currentIndex];
   const currentQuestion = candidateQuestion;
   const isTimeUp = remainingSeconds <= 0;
+  const reviewTimeLimitMinutes = previewMonitoringConfig?.reviewTimeLimitMinutes ?? 30;
+  const recordPreviewScreenExit = useCallback(async (_event: ScreenExitEvent): Promise<boolean> => {
+    const nextCount = previewScreenExitCountRef.current + 1;
+    previewScreenExitCountRef.current = nextCount;
+    const reachedPauseThreshold = hasScreenExitRule && pauseThreshold !== null && nextCount >= pauseThreshold;
+    if (reachedPauseThreshold) {
+      setReviewDeadlineAt(new Date(Date.now() + reviewTimeLimitMinutes * 60 * 1000).toISOString());
+      setViolationPreviewStage("PAUSE_NOTICE");
+    }
+    return reachedPauseThreshold;
+  }, [hasScreenExitRule, pauseThreshold, reviewTimeLimitMinutes]);
+  const recordPreviewCopyPaste = useCallback(async (): Promise<void> => {}, []);
+  const recordPreviewFaceMismatch = useCallback(async (): Promise<void> => {}, []);
+
+  const openPreviewCamera = useCallback(async (facingMode: "user" | "environment" = "user") => {
+    setPreviewCameraError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setPreviewCameraError("Camera access requires a supported browser and a secure connection (HTTPS or localhost).");
+      return null;
+    }
+
+    const requestId = ++previewCameraRequestRef.current;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: facingMode } },
+      });
+      if (requestId !== previewCameraRequestRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return null;
+      }
+      previewCameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+      previewCameraStreamRef.current = stream;
+      setPreviewCameraStream(stream);
+      return stream;
+    } catch (error) {
+      if (requestId === previewCameraRequestRef.current) setPreviewCameraError(cameraErrorMessage(error));
+      return null;
+    }
+  }, []);
+
+  const releasePreviewCamera = useCallback(() => {
+    previewCameraRequestRef.current += 1;
+    previewCameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    previewCameraStreamRef.current = null;
+    setPreviewCameraStream(null);
+    setPreviewCameraError(null);
+  }, []);
+
+  useEffect(() => () => {
+    previewCameraRequestRef.current += 1;
+    previewCameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    previewCameraStreamRef.current = null;
+  }, []);
+
+  const simulateCopyPaste = () => {
+    window.dispatchEvent(new Event("paste", { bubbles: true, cancelable: true }));
+  };
+
+  const activatePreviewExam = async () => {
+    setFullscreenError(null);
+    try {
+      if (faceVerificationEnabled && !previewFaceReference) {
+        setFaceVerificationPreviewOpen(true);
+        await openPreviewCamera(previewCameraFacingMode);
+        return;
+      }
+      if ((faceFocusAnomalies.length > 0 || faceVerificationEnabled) && !hasLivePreviewCamera()) {
+        setFaceFocusCameraPreviewOpen(true);
+        const stream = await openPreviewCamera(previewCameraFacingMode);
+        if (stream) {
+          setFaceFocusCameraPreviewOpen(false);
+          setViolationPreviewStage("EXAM");
+        }
+        return;
+      }
+      setFaceVerificationPreviewOpen(false);
+      setFaceFocusCameraPreviewOpen(false);
+      setViolationPreviewStage("EXAM");
+    } catch (error) {
+      setFullscreenError(error instanceof Error ? error.message : "Full-screen mode is required to preview the exam.");
+    }
+  };
+
+  const completePreviewFaceEnrollment = async (embedding: number[], modelVersion: string) => {
+    if (!assessment || !hasLivePreviewCamera()) {
+      setPreviewCameraError("Camera access is required to continue. Reconnect the camera and capture your face again.");
+      setFaceVerificationPreviewOpen(true);
+      return;
+    }
+    setPreviewFaceReference({
+      attemptId: `preview-${assessment.id}`,
+      embedding,
+      modelVersion,
+      capturedAt: new Date().toISOString(),
+    });
+    setFaceVerificationPreviewOpen(false);
+    setPreviewCameraError(null);
+    setViolationPreviewStage("EXAM");
+  };
+
+  const switchPreviewCamera = () => {
+    const nextFacingMode = previewCameraFacingMode === "user" ? "environment" : "user";
+    setPreviewCameraFacingMode(nextFacingMode);
+    void openPreviewCamera(nextFacingMode);
+  };
+
+  const closeViolationPreview = () => {
+    previewScreenExitCountRef.current = 0;
+    setReviewDeadlineAt(null);
+    setViolationPreviewStage(null);
+    setFaceVerificationPreviewOpen(false);
+      setFaceFocusCameraPreviewOpen(false);
+    setPreviewFaceReference(null);
+    setPreviewCameraFacingMode("user");
+    setFullscreenError(null);
+    releasePreviewCamera();
+    void exitExamFullscreen();
+  };
+
+  const changePreviewStage = (stage: ViolationPreviewStage) => {
+    if (stage === "EXAM") {
+      void activatePreviewExam();
+      return;
+    }
+    setFullscreenError(null);
+    if (stage === "PAUSE_NOTICE") {
+      setReviewDeadlineAt(new Date(Date.now() + reviewTimeLimitMinutes * 60 * 1000).toISOString());
+    }
+    setViolationPreviewStage(stage);
+  };
+
+  const rejoinPreview = async () => {
+    setFullscreenError(null);
+    setPreviewRejoining(true);
+    try {
+      if ((faceFocusAnomalies.length > 0 || faceVerificationEnabled) && !hasLivePreviewCamera()) {
+        setFaceFocusCameraPreviewOpen(true);
+        const stream = await openPreviewCamera(previewCameraFacingMode);
+        if (!stream) return;
+        setFaceFocusCameraPreviewOpen(false);
+      }
+      previewScreenExitCountRef.current = 0;
+      setReviewDeadlineAt(null);
+      setViolationPreviewStage("EXAM");
+    } catch (error) {
+      setFullscreenError(error instanceof Error ? error.message : "Full-screen mode is required to rejoin the preview.");
+    } finally {
+      setPreviewRejoining(false);
+    }
+  };
+
+  const pauseNoticeDismissed = () => {
+    setViolationPreviewStage((current) => current === "PAUSE_NOTICE" ? "WAITING" : current);
+  };
 
   const navigateToQuestion = (index: number) => {
     const nextQuestion = questions[index];
@@ -298,13 +584,15 @@ export default function AssessmentTakingPage() {
   }, [assessment?.id, assessment?.versionNumber, assessment?.durationMinutes, initialSection, questions]);
 
   useEffect(() => {
-    if (!assessment || remainingSeconds <= 0) return;
+    if (!assessment || remainingSeconds <= 0
+      || (violationPreviewStage !== null && violationPreviewStage !== "EXAM")) return;
     const timer = window.setInterval(() => setRemainingSeconds((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearInterval(timer);
-  }, [assessment, remainingSeconds > 0]);
+  }, [assessment, remainingSeconds > 0, violationPreviewStage]);
 
   useEffect(() => {
-    if (!currentQuestion || isTimeUp) return;
+    if (!currentQuestion || isTimeUp
+      || (violationPreviewStage !== null && violationPreviewStage !== "EXAM")) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.key === "Enter") {
@@ -344,7 +632,7 @@ export default function AssessmentTakingPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentQuestion, currentIndex, isTimeUp, questions.length]);
+  }, [currentQuestion, currentIndex, isTimeUp, questions.length, violationPreviewStage]);
 
   if (!id || assessmentQuery.isLoading || assessmentQuery.isError || !assessment) {
     const loading = Boolean(id) && assessmentQuery.isLoading;
@@ -377,14 +665,128 @@ export default function AssessmentTakingPage() {
     );
   }
 
+  const previewControls = (
+    <ViolationPreviewControls
+      stage={violationPreviewStage}
+      copyPastePreventionEnabled={copyPastePreventionEnabled}
+      antiCheatSetupRequired={antiCheatSetupRequired}
+      fullscreenError={fullscreenError}
+      onStart={() => void activatePreviewExam()}
+      onSetupAntiCheat={() => {
+        if (!assessment) return;
+        if (previewMonitoringConfig) {
+          navigate(`/monitoring-configs/${encodeURIComponent(previewMonitoringConfig.id)}/edit`);
+        } else {
+          navigate(`/monitoring-configs/create?assessmentId=${encodeURIComponent(assessment.id)}`);
+        }
+      }}
+      onSimulateTabSwitch={() => setPreviewScreenExitTrigger((count) => count + 1)}
+      onSimulateCopyPaste={simulateCopyPaste}
+      onChange={changePreviewStage}
+      onClose={closeViolationPreview}
+    />
+  );
+
+  if (faceVerificationPreviewOpen || faceFocusCameraPreviewOpen) {
+    return (
+      <div className="relative min-h-screen bg-white text-[#14243B]">
+        <Button type="button" variant="outline" onClick={closeViolationPreview} className="absolute right-4 top-4 z-10">Exit preview</Button>
+        {faceVerificationPreviewOpen ? (
+          <FaceVerificationEnrollment
+            stream={previewCameraStream}
+            reference={null}
+            error={previewCameraError}
+            onRetryCamera={() => void openPreviewCamera(previewCameraFacingMode)}
+            onSwitchCamera={switchPreviewCamera}
+            onRegister={completePreviewFaceEnrollment}
+          />
+        ) : (
+          <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col items-center justify-center px-5 text-center">
+            <h1 className="text-2xl font-bold text-slate-900">Camera access required</h1>
+            <p className="mt-3 text-sm leading-6 text-slate-600">This preview uses Face Focus Monitoring. Allow camera access before continuing to the exam preview.</p>
+            {previewCameraError && <p className="mt-4 text-sm text-red-700" role="alert">{previewCameraError}</p>}
+            {!previewCameraReady && (
+              <Button type="button" className="mt-6" onClick={() => {
+                void openPreviewCamera(previewCameraFacingMode).then((stream) => {
+                  if (stream) {
+                    setFaceFocusCameraPreviewOpen(false);
+                    setViolationPreviewStage("EXAM");
+                  }
+                });
+              }}>Try camera again</Button>
+            )}
+          </main>
+        )}
+      </div>
+    );
+  }
+
+  if (violationPreviewStage === "WAITING"
+    || violationPreviewStage === "APPROVED"
+    || violationPreviewStage === "CANCELLED") {
+    const view: PauseReviewView = violationPreviewStage;
+    return (
+      <div className="min-h-screen bg-[#F5F7FB]">
+        {previewControls}
+        <PauseReviewPage
+          view={view}
+          assessmentTitle={assessment.title}
+          candidateName="Preview Candidate"
+          remainingExamSeconds={remainingSeconds}
+          violationType="SCREEN_EXIT"
+          incidentLevel={previewMonitoringConfig?.pauseAtLevel ?? "CRITICAL"}
+          reviewDeadlineAt={reviewDeadlineAt}
+          cancellationReason={view === "CANCELLED" ? "The teacher did not approve this attempt." : null}
+          rejoining={previewRejoining}
+          rejoinError={fullscreenError}
+          onRejoin={() => void rejoinPreview()}
+        />
+      </div>
+    );
+  }
+
   if (contentTypes.length === 1 && (contentTypes[0] === "FILE_UPLOAD" || contentTypes[0] === "URL")) {
     return (
-      <AssessmentExternalSubmissionPage
-        key={assessment.id}
-        assessment={assessment}
-        isTimeUp={isTimeUp}
-        timeLabel={formatTime(remainingSeconds)}
-      />
+      <>
+        {previewControls}
+        <AssessmentExternalSubmissionPage
+          key={assessment.id}
+          assessment={assessment}
+          isTimeUp={isTimeUp}
+          timeLabel={formatTime(remainingSeconds)}
+        />
+        {(violationPreviewStage === "EXAM" || violationPreviewStage === "PAUSE_NOTICE") && (
+          <>
+            {violationPreviewStage === "EXAM" && faceFocusAnomalies.length > 0 && (
+              <FaceFocusMonitor
+                enabledAnomalies={faceFocusAnomalies}
+                cameraStream={previewCameraStream}
+                sharedCamera={faceFocusAnomalies.length > 0 || faceVerificationEnabled}
+              />
+            )}
+            {violationPreviewStage === "EXAM" && previewFaceReference && previewCameraStream && (
+              <FaceVerificationMonitor
+                stream={previewCameraStream}
+                reference={previewFaceReference}
+                intervalSeconds={faceVerificationIntervalSeconds}
+                faceMissingAnomalyEnabled={faceFocusAnomalies.includes("FACE_MISSING")}
+                onMismatch={recordPreviewFaceMismatch}
+              />
+            )}
+            <ScreenExitWarning
+              pauseNoticeVisible={violationPreviewStage === "PAUSE_NOTICE"}
+              onPauseNoticeDismissed={pauseNoticeDismissed}
+              simulatedScreenExit={previewScreenExitTrigger}
+              onScreenExit={recordPreviewScreenExit}
+            />
+            <CopyPasteViolationGuard
+              enabled={copyPastePreventionEnabled && violationPreviewStage === "EXAM"}
+              onViolation={recordPreviewCopyPaste}
+              successDescription="The action was blocked and logged locally for this preview."
+            />
+          </>
+        )}
+      </>
     );
   }
 
@@ -405,6 +807,8 @@ export default function AssessmentTakingPage() {
   };
 
   return (
+    <>
+    {previewControls}
     <main className="flex min-h-screen flex-col bg-[#F5F7FB] text-[#14243B]">
       <header className="sticky top-0 z-20 border-b border-[#E3E9F1] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex min-h-[62px] w-full max-w-[1480px] items-center gap-5 px-5 lg:px-7">
@@ -463,7 +867,9 @@ export default function AssessmentTakingPage() {
 
       <div className={cn(
         "mx-auto grid w-full max-w-[1480px] flex-1 grid-cols-1 items-start gap-4 px-5 py-5 lg:px-7 lg:py-6",
-        sectionGroups.length > 1 ? "lg:grid-cols-[190px_minmax(0,1fr)_350px]" : "lg:grid-cols-[minmax(0,1fr)_350px]",
+        sectionGroups.length > 1
+          ? "lg:grid-cols-[190px_minmax(0,1fr)_350px] xl:grid-cols-[190px_minmax(0,1fr)_350px]"
+          : "lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_350px]",
       )}>
         {sectionGroups.length > 1 && (
           <aside className="min-w-0 lg:sticky lg:top-[78px]">
@@ -553,6 +959,7 @@ export default function AssessmentTakingPage() {
                             <span className="hidden sm:inline">{marked ? "Flagged" : "Flag for review"}</span>
                           </Button>
                         </CardHeader>
+                        <QuestionMediaContext.Provider value={{ params: { questionId: question.id } }}>
                         <CardContent className="space-y-5 px-6 py-5 sm:px-7 sm:py-6">
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             {question.type !== "ESSAY" && (
@@ -573,6 +980,7 @@ export default function AssessmentTakingPage() {
                             onChange={(value) => setAnswers((previous) => ({ ...previous, [question.id]: value }))}
                           />
                         </CardContent>
+                        </QuestionMediaContext.Provider>
                       </Card>
                     );
                   }) : supported ? (
@@ -646,18 +1054,22 @@ export default function AssessmentTakingPage() {
                       aria-current={current ? "step" : undefined}
                       className={cn(
                         "relative aspect-[1.25] h-auto min-w-0 rounded-md border p-0 text-[11px] font-semibold shadow-none transition-colors",
-                        current
-                          ? "border-[#D95D12] bg-[#F37021] text-white hover:bg-[#D95D12]"
-                          : answered
-                            ? "border-[#BDEFE9] bg-[#DDF8F4] text-[#08796F] hover:bg-[#C9F2EC]"
-                            : "border-[#E1E8F0] bg-[#F2F6FB] text-[#52657D] hover:border-[#91ABC8] hover:bg-white",
+                        marked
+                          ? current
+                            ? "border-amber-600 bg-amber-300 text-amber-950 ring-2 ring-amber-500 hover:bg-amber-300"
+                            : "border-amber-300 bg-amber-100 text-amber-900 hover:border-amber-400 hover:bg-amber-200"
+                          : current
+                            ? "border-[#D95D12] bg-[#F37021] text-white hover:bg-[#D95D12]"
+                            : answered
+                              ? "border-[#BDEFE9] bg-[#DDF8F4] text-[#08796F] hover:bg-[#C9F2EC]"
+                              : "border-[#E1E8F0] bg-[#F2F6FB] text-[#52657D] hover:border-[#91ABC8] hover:bg-white",
                       )}
                     >
                       {String(index + 1).padStart(2, "0")}
                       {marked && (
                         <Flag className={cn(
-                          "absolute -right-1 -top-1 h-3.5 w-3.5 rounded-sm bg-white p-0.5 text-[#D95D12] shadow-sm",
-                          current && "text-[#F37021]",
+                          "absolute -right-1 -top-1 h-3.5 w-3.5 rounded-sm bg-white p-0.5 text-amber-700 shadow-sm",
+                          current && "text-amber-800",
                         )} />
                       )}
                     </Button>
@@ -679,6 +1091,24 @@ export default function AssessmentTakingPage() {
               </div>
             </CardContent>
           </Card>
+
+          {violationPreviewStage === "EXAM" && faceFocusAnomalies.length > 0 && (
+            <FaceFocusMonitor
+              enabledAnomalies={faceFocusAnomalies}
+              compact
+              cameraStream={previewCameraStream}
+              sharedCamera={faceFocusAnomalies.length > 0 || faceVerificationEnabled}
+            />
+          )}
+          {violationPreviewStage === "EXAM" && previewFaceReference && previewCameraStream && (
+            <FaceVerificationMonitor
+              stream={previewCameraStream}
+              reference={previewFaceReference}
+              intervalSeconds={faceVerificationIntervalSeconds}
+              faceMissingAnomalyEnabled={faceFocusAnomalies.includes("FACE_MISSING")}
+              onMismatch={recordPreviewFaceMismatch}
+            />
+          )}
         </aside>
       </div>
 
@@ -695,6 +1125,22 @@ export default function AssessmentTakingPage() {
         </div>
       </footer>
 
+      {(violationPreviewStage === "EXAM" || violationPreviewStage === "PAUSE_NOTICE") && (
+        <>
+          <ScreenExitWarning
+            pauseNoticeVisible={violationPreviewStage === "PAUSE_NOTICE"}
+            onPauseNoticeDismissed={pauseNoticeDismissed}
+            simulatedScreenExit={previewScreenExitTrigger}
+            onScreenExit={recordPreviewScreenExit}
+          />
+          <CopyPasteViolationGuard
+            enabled={copyPastePreventionEnabled && violationPreviewStage === "EXAM"}
+            onViolation={recordPreviewCopyPaste}
+            successDescription="The action was blocked and logged locally for this preview."
+          />
+        </>
+      )}
     </main>
+    </>
   );
 }

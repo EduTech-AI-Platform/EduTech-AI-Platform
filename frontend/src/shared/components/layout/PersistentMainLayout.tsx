@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { MainLayoutFrame } from "./MainLayout";
-import { LayoutTitlesContext, type LayoutPathTitles } from "./layout-context";
+import { LayoutTitlesContext, type LayoutPageOptions } from "./layout-context";
 
 export function PersistentMainLayout() {
-    const [titles, setTitles] = useState<LayoutPathTitles>({});
+    const [pageOptions, setPageOptions] = useState<LayoutPageOptions>({ pathName: {} });
     return (
-        <LayoutTitlesContext.Provider value={setTitles}>
-            <MainLayoutFrame pathName={titles}><Outlet /></MainLayoutFrame>
+        <LayoutTitlesContext.Provider value={setPageOptions}>
+            <MainLayoutFrame {...pageOptions}><Outlet /></MainLayoutFrame>
         </LayoutTitlesContext.Provider>
     );
 }

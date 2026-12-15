@@ -5,6 +5,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createOnlineCourseAxiosMock } from "@/features/coursemanagement/api/online-course.test-mock";
+
+const mockBackend = createOnlineCourseAxiosMock();
+
+vi.mock("@/shared/api/axios", () => ({
+  default: {
+    get: vi.fn((url: string, config?: { params?: Record<string, string> }) =>
+      mockBackend.get(url, config),
+    ),
+    post: vi.fn((url: string, body?: unknown) => mockBackend.post(url, body)),
+    put: vi.fn((url: string, body?: unknown) => mockBackend.put(url, body)),
+    patch: vi.fn((url: string, body?: unknown) => mockBackend.patch(url, body)),
+    delete: vi.fn((url: string) => mockBackend.delete(url)),
+  },
+}));
 
 vi.mock("@/shared/hooks/usePermissions", () => ({
   usePermissions: () => ({
@@ -22,6 +37,16 @@ vi.mock("@/shared/components/layout/MainLayout", () => ({
   MainLayout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="main-layout">{children}</div>
   ),
+}));
+
+vi.mock("@/shared/notification", () => ({
+  NotificationBell: () => <div data-testid="notification-bell" />,
+  useWebSocketNotification: () => ({
+    isConnected: false,
+    subscribeTopic: () => () => {},
+    subscribeToType: () => () => {},
+    publish: () => {},
+  }),
 }));
 
 function renderWithRouter(initialEntry: string) {
@@ -48,6 +73,7 @@ function renderWithRouter(initialEntry: string) {
 describe("Online Course Trainee UI Flow", () => {
   beforeEach(() => {
     localStorage.clear();
+    mockBackend.reset();
   });
 
   it("filters courses in the catalog and allows enrolling", async () => {

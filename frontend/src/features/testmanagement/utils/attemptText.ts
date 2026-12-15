@@ -29,6 +29,27 @@ export function wordCount(text: string): number {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
+export function truncateToWords(
+  text: string,
+  maxWords: number | null | undefined,
+): string {
+  if (!maxWords || maxWords < 1) return text;
+  const words = Array.from(text.matchAll(/\S+/g));
+  if (words.length <= maxWords) return text;
+  const last = words[maxWords - 1];
+  return text.slice(0, (last.index ?? 0) + last[0].length);
+}
+
+export function limitAnswerText(
+  question: AttemptQuestionDTO,
+  text: string,
+): string {
+  const capped = text.slice(0, charLimit(question));
+  return question.type === "ESSAY"
+    ? truncateToWords(capped, question.maxWords)
+    : capped;
+}
+
 export function startingTexts(attempt: AttemptDTO): TextAnswers {
   const texts: TextAnswers = {};
   for (const saved of attempt.answers) {
@@ -52,7 +73,7 @@ export function textAnswersToSend(
       questionId: question.id,
       selectedOptionIds: [],
       text: hasText(texts[question.id])
-        ? texts[question.id].slice(0, charLimit(question))
+        ? limitAnswerText(question, texts[question.id])
         : null,
     }));
 }

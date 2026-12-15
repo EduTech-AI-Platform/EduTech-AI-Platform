@@ -1,14 +1,26 @@
 import type { PageResponse } from "@/shared/types/common/pageable";
 
-// MONITOR_TAB_SWITCH is retained only to read historical API responses.
-export type PolicyRuleType = "ATTEMPT_LIMIT" | "RANDOMIZE_QUESTIONS" | "RANDOMIZE_OPTIONS" | "SCORING"
-  | "LATE_ENTRY" | "REQUIRE_FULLSCREEN" | "MONITOR_TAB_SWITCH" | "HANDLE_VIOLATION"
-  | "SCORE_VISIBILITY" | "ANSWER_VISIBILITY";
+export type PolicyRuleType =
+  | "ATTEMPT_LIMIT"
+  | "RANDOMIZE_QUESTIONS"
+  | "RANDOMIZE_OPTIONS"
+  | "LATE_ENTRY"
+  | "REQUIRE_FULLSCREEN"
+  | "SCORE_VISIBILITY"
+  | "ANSWER_VISIBILITY"
+  | "ENTRY_VERIFICATION"
+  | "SCORE_AGGREGATION"
+  | "INTERVIEW_RECORDING"
+  | "IP_RESTRICTION"
+  | "CANDIDATE_AGREEMENT";
 export type PolicyScope = "PERSONAL" | "ORGANIZATION";
 export interface PolicyRule {
-  type: PolicyRuleType;
-  config: Record<string, string | number | null> | null;
+  type: string;
+  config: Record<string, string | string[] | number | boolean | null> | null;
 }
+export type ConfigurablePolicyRule = Omit<PolicyRule, "type"> & {
+  type: PolicyRuleType;
+};
 export interface PolicyVersion {
   id: string;
   policyId: string;
@@ -19,7 +31,7 @@ export interface PolicyVersion {
 }
 export interface ExamPolicy {
   id: string;
-  tenantId: number;
+  departmentId: number;
   name: string;
   description?: string | null;
   ownerScope: PolicyScope;
@@ -30,24 +42,27 @@ export interface ExamPolicy {
   configuration?: PolicyVersion | null;
 }
 export interface PolicyCreateRequest {
-  tenantId: number;
+  departmentId: number;
   name: string;
   description: string;
   ownerScope: PolicyScope;
-  rules: PolicyRule[];
+  rules: ConfigurablePolicyRule[];
   allowDuplicate?: boolean;
 }
 export interface PolicyMatchRequest {
-  tenantId: number;
+  departmentId: number;
   ownerScope: PolicyScope;
-  rules: PolicyRule[];
+  rules: ConfigurablePolicyRule[];
   excludedPolicyId?: string;
 }
-export type PolicyPage = Pick<PageResponse<ExamPolicy>, "content" | "size" | "totalElements" | "totalPages">;
+export type PolicyPage = Pick<
+  PageResponse<ExamPolicy>,
+  "content" | "size" | "totalElements" | "totalPages"
+>;
 export interface PolicyRubricOption {
   id: string;
   title: string;
-  tenantId: number;
+  departmentId: number;
   isActive: boolean;
   deletedAt?: string | null;
 }
@@ -56,10 +71,13 @@ export interface PolicyRubricVersion {
   rubricId: string;
   versionNumber: number;
   title: string;
-  tenantId: number;
+  departmentId: number;
   criteria: { name: string; maxScore: number }[];
 }
-export type PolicyRubricPage<T> = Pick<PageResponse<T>, "content" | "totalPages">;
+export type PolicyRubricPage<T> = Pick<
+  PageResponse<T>,
+  "content" | "totalPages"
+>;
 export interface AssessmentPolicyLink {
   policyStatus?: "ACTIVE" | "ARCHIVED" | null;
   policyMetadataVersion?: number | null;

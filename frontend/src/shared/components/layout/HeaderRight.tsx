@@ -1,5 +1,6 @@
 import ToggleTheme from "@/shared/components/ToggleTheme";
 import { NotificationBell } from "@/shared/notification";
+import { AuditHistoryButton } from "@/shared/components/layout/AuditHistoryButton";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/shared/components/ui/badge.tsx";
 import type { RootState } from "@/shared/auth/store/store";
@@ -7,6 +8,7 @@ import { useSelector } from "react-redux";
 import { useRoleSwitch } from "@/shared/auth/context/RoleSwitchContext";
 import { ChevronDown, ShieldCheck, GraduationCap, User } from "lucide-react";
 import {
+  ADMIN_ROLE,
   formatRoleLabel,
   getHomePathByRole,
   normalizePermission,
@@ -29,6 +31,7 @@ export default function HeaderRight() {
   const assignedRoles = uniqueRoles(roles, primaryRole);
   const canSwitchRole = availableRoles.length > 1;
   const currentRole = activeRole ?? primaryRole;
+  const isAdminRole = currentRole === ADMIN_ROLE;
   const isStudentRole = currentRole === TRAINEE_ROLE || currentRole === STUDENT_ROLE;
 
   useEffect(() => {
@@ -46,7 +49,7 @@ export default function HeaderRight() {
 
   if (!role) {
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1 sm:gap-3">
         <ToggleTheme />
       </div>
     );
@@ -54,7 +57,7 @@ export default function HeaderRight() {
 
   if (!canSwitchRole) {
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
         <Badge
           variant="secondary"
           className="text-sm text-blue-500 bg-blue-100"
@@ -64,15 +67,16 @@ export default function HeaderRight() {
 
         <button
           onClick={() => navigate("/profile")}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border border-border bg-background hover:bg-muted transition-colors cursor-pointer"
+          className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-border bg-background px-2 py-1.5 text-sm font-medium transition-colors cursor-pointer hover:bg-muted sm:min-w-0 sm:justify-start sm:px-3"
           title="My Profile"
         >
           <User size={14} className="text-muted-foreground" />
           <span className="hidden sm:inline text-xs font-medium">Profile</span>
         </button>
 
+        {isAdminRole && <AuditHistoryButton />}
         <NotificationBell />
-        <ToggleTheme />
+        <ToggleTheme className="size-11 sm:size-9" />
       </div>
     );
   }
@@ -86,11 +90,12 @@ export default function HeaderRight() {
   };
 
   return (
-    <div className="flex items-center gap-3" ref={dropdownRef}>
+    <div className="flex shrink-0 items-center gap-1 sm:gap-3" ref={dropdownRef}>
       <div className="relative">
         <button
           onClick={() => setOpen((o) => !o)}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors cursor-pointer ${isStudentRole
+          aria-label={`${formatRoleLabel(currentRole)} View, switch role`}
+          className={`flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-sm font-medium transition-colors cursor-pointer sm:min-w-0 sm:justify-start sm:px-3 ${isStudentRole
             ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
             : "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
             }`}
@@ -100,10 +105,10 @@ export default function HeaderRight() {
           ) : (
             <ShieldCheck size={14} />
           )}
-          <span>{formatRoleLabel(currentRole)} View</span>
+          <span className="hidden sm:inline">{formatRoleLabel(currentRole)} View</span>
           <ChevronDown
             size={13}
-            className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+            className={`hidden transition-transform duration-200 sm:block ${open ? "rotate-180" : ""}`}
           />
         </button>
 
@@ -158,15 +163,16 @@ export default function HeaderRight() {
 
       <button
         onClick={() => navigate("/profile")}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border border-border bg-background hover:bg-muted transition-colors cursor-pointer"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-border bg-background px-2 py-1.5 text-sm font-medium transition-colors cursor-pointer hover:bg-muted sm:min-w-0 sm:justify-start sm:px-3"
         title="My Profile"
       >
         <User size={14} className="text-muted-foreground" />
         <span className="hidden sm:inline text-xs font-medium">Profile</span>
       </button>
 
+      {isAdminRole && <AuditHistoryButton />}
       <NotificationBell />
-      <ToggleTheme />
+      <ToggleTheme className="size-11 sm:size-9" />
     </div>
   );
 }

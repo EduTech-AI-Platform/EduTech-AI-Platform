@@ -48,6 +48,9 @@ export interface FieldSchema {
 
   type: FieldType;
 
+  /** Initial value when creating a new record. */
+  defaultValue?: string | number | boolean | null;
+
   sortable?: boolean;
 
   filterable?: boolean;
@@ -58,6 +61,9 @@ export interface FieldSchema {
 
   editable?: boolean;
 
+  /** Keep a field in create forms but make it immutable when editing an existing row. */
+  readOnlyOnEdit?: boolean;
+
   visible?: boolean;
 
   hideable?: boolean;
@@ -66,7 +72,8 @@ export interface FieldSchema {
 
   minWidth?: number;
 
-  options?: { label: string; value: any }[];
+  options?: { label: string; value: any; parentValue?: unknown; disabled?: boolean }[];
+  optionsDependsOn?: string;
 
   booleanLabels?: {
     true: string;
@@ -106,6 +113,9 @@ export interface RelationConfig {
   multiple?: boolean;
 
   showAllInTable?: boolean;
+
+  /** Whether a hierarchical parent relation may be cleared to make a root entity. */
+  allowRoot?: boolean;
 }
 
 export interface DynamicFieldBuilderOptions {

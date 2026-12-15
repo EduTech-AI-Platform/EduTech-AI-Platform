@@ -16,11 +16,81 @@ import {
     SidebarMenuSubItem
 } from "@/shared/components/ui/sidebar";
 
-type NavItem = {
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+
+export type NavLink = {
     title: string;
     url: string;
     icon: LucideIcon;
 };
+
+export type NavItem = {
+    title: string;
+    icon: LucideIcon;
+    url?: string;
+    children?: NavLink[];
+};
+
+function NestedNavItem({ item, activeUrl }: { item: NavItem; activeUrl?: string }) {
+    const children = item.children ?? [];
+    const selectedChildUrl = children.some((child) => child.url === activeUrl) ? activeUrl : undefined;
+    const [expansion, setExpansion] = useState({ activeUrl: selectedChildUrl, open: Boolean(selectedChildUrl) });
+    if (expansion.activeUrl !== selectedChildUrl) {
+        setExpansion({ activeUrl: selectedChildUrl, open: selectedChildUrl ? true : expansion.open });
+    }
+    const isActive = Boolean(selectedChildUrl);
+
+    return (
+        <Collapsible
+            asChild
+            open={expansion.open}
+            onOpenChange={(open) => setExpansion({ activeUrl: selectedChildUrl, open })}
+            className="group/monitoring"
+        >
+            <SidebarMenuSubItem>
+                <CollapsibleTrigger asChild>
+                    <SidebarMenuSubButton
+                        asChild
+                        isActive={isActive}
+                        className="data-[active=true]:bg-blue-800 data-[active=true]:text-white"
+                    >
+                        <button type="button" aria-expanded={expansion.open}>
+                            <item.icon />
+                            <span>{item.title}</span>
+                            <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/monitoring:rotate-90" />
+                        </button>
+                    </SidebarMenuSubButton>
+                </CollapsibleTrigger>
+
+                <CollapsibleContent>
+                    <SidebarMenuSub>
+                        {children.map((child) => (
+                            <SidebarMenuSubItem key={child.url}>
+                                <SidebarMenuSubButton
+                                    asChild
+                                    isActive={child.url === activeUrl}
+                                    className="group data-[active=true]:bg-blue-800 data-[active=true]:text-white"
+                                >
+                                    <Link to={child.url} aria-current={child.url === activeUrl ? "page" : undefined} className="flex items-center gap-2">
+                                        <child.icon className="group-data-[active=true]:text-white" />
+                                        <span>{child.title}</span>
+                                    </Link>
+                                </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                        ))}
+                    </SidebarMenuSub>
+                </CollapsibleContent>
+            </SidebarMenuSubItem>
+        </Collapsible>
+    );
+}
 
 export const NavMain = memo(function NavMain({
     title,
@@ -47,15 +117,43 @@ export const NavMain = memo(function NavMain({
         return (
             <>
                 {items.map((item) => (
-                    <SidebarMenuItem
-                        key={item.url}
-                        className="flex justify-center"
-                    >
-                        <SidebarMenuButton
-                            asChild
-                            tooltip={item.title}
-                            isActive={item.url === activeUrl}
-                            className="
+                    item.children?.length ? (
+                        <DropdownMenu key={item.title}>
+                            <SidebarMenuItem className="flex justify-center">
+                                <SidebarMenuButton
+                                    asChild
+                                    tooltip={item.title}
+                                    isActive={item.children.some((child) => child.url === activeUrl)}
+                                    className="!p-0 flex items-center justify-center data-[active=true]:!bg-blue-800 data-[active=true]:!text-white"
+                                >
+                                    <DropdownMenuTrigger asChild>
+                                        <button type="button" aria-label={item.title}>
+                                            <item.icon className="h-5 w-5" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                </SidebarMenuButton>
+                                <DropdownMenuContent side="right" align="start">
+                                    <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
+                                    <DropdownMenuGroup>
+                                        {item.children.map((child) => (
+                                            <DropdownMenuItem key={child.url} asChild>
+                                                <Link to={child.url} aria-current={child.url === activeUrl ? "page" : undefined}>
+                                                    <child.icon />
+                                                    <span>{child.title}</span>
+                                                </Link>
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuGroup>
+                                </DropdownMenuContent>
+                            </SidebarMenuItem>
+                        </DropdownMenu>
+                    ) : item.url ? (
+                        <SidebarMenuItem key={item.url} className="flex justify-center">
+                            <SidebarMenuButton
+                                asChild
+                                tooltip={item.title}
+                                isActive={item.url === activeUrl}
+                                className="
                             !p-0
                             flex
                             items-center
@@ -80,9 +178,10 @@ export const NavMain = memo(function NavMain({
                             >
                                 <item.icon className="h-5 w-5" />
                             </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                ))}
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    ) : null
+                        ))}
             </>
         );
     }
@@ -122,7 +221,9 @@ export const NavMain = memo(function NavMain({
 
                 <CollapsibleContent>
                     <SidebarMenuSub>
-                        {items.map((subItem) => (
+                        {items.map((subItem) => subItem.children?.length ? (
+                            <NestedNavItem key={subItem.title} item={subItem} activeUrl={activeUrl} />
+                        ) : subItem.url ? (
                             <SidebarMenuSubItem key={subItem.url}>
                                 <SidebarMenuSubButton
                                     asChild
@@ -143,7 +244,7 @@ export const NavMain = memo(function NavMain({
                                     </Link>
                                 </SidebarMenuSubButton>
                             </SidebarMenuSubItem>
-                        ))}
+                        ) : null)}
                     </SidebarMenuSub>
                 </CollapsibleContent>
             </SidebarMenuItem>

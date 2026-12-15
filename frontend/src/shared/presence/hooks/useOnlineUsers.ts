@@ -15,6 +15,7 @@ export function useOnlineUsers() {
         setUsers(data);
       }
     } catch {
+      /* ignore transient fetch failure */
     } finally {
       setIsLoading(false);
     }

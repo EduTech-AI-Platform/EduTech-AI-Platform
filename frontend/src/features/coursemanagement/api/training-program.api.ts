@@ -9,7 +9,7 @@ import type {
 } from "../types/training-program.types";
 
 const baseProgramService = createBaseApiService<TrainingProgramDetailDTO, TrainingProgramFilterDTO>({
-  path: "/training-programs",
+  path: "/v1/training-programs",
 });
 
 export const trainingProgramApi = {
@@ -37,7 +37,7 @@ export const trainingProgramApi = {
    * Get programs by status
    */
   getByStatus: async (status: string): Promise<TrainingProgramSummaryDTO[]> => {
-    const response = await axiosInstance.get<TrainingProgramSummaryDTO[]>("/training-programs/by-status", {
+    const response = await axiosInstance.get<TrainingProgramSummaryDTO[]>("/v1/training-programs/by-status", {
       params: { status },
     });
     return response.data;
@@ -48,7 +48,7 @@ export const trainingProgramApi = {
    */
   cloneProgram: async (id: number | string, newVersion: string): Promise<TrainingProgramDetailDTO> => {
     const response = await axiosInstance.post<TrainingProgramDetailDTO>(
-      `/training-programs/${id}/clone`,
+      `/v1/training-programs/${id}/clone`,
       null,
       { params: { newVersion } },
     );
@@ -60,7 +60,7 @@ export const trainingProgramApi = {
    */
   changeStatus: async (id: number | string, status: string): Promise<TrainingProgramDetailDTO> => {
     const response = await axiosInstance.patch<TrainingProgramDetailDTO>(
-      `/training-programs/${id}/status`,
+      `/v1/training-programs/${id}/status`,
       null,
       { params: { status } },
     );
@@ -75,7 +75,7 @@ export const trainingProgramApi = {
       ...payload,
       isActive: payload.isActive ?? true,
     };
-    const response = await axiosInstance.post<TrainingProgramDetailDTO>("/training-programs", finalPayload);
+    const response = await axiosInstance.post<TrainingProgramDetailDTO>("/v1/training-programs", finalPayload);
     return response.data;
   },
 
@@ -87,7 +87,7 @@ export const trainingProgramApi = {
       ...payload,
       isActive: payload.isActive ?? true,
     };
-    const response = await axiosInstance.put<TrainingProgramDetailDTO>(`/training-programs/${id}`, finalPayload);
+    const response = await axiosInstance.put<TrainingProgramDetailDTO>(`/v1/training-programs/${id}`, finalPayload);
     return response.data;
   },
 };

@@ -15,7 +15,7 @@ import { cn } from "@/shared/lib/utils";
 import { iconMap } from "@/shared/components/datatable/iconMap";
 import { getHomePathByRole } from "@/shared/utils/rbac.utils";
 import { usePermissions } from "@/shared/hooks/usePermissions";
-import { BookOpen, ChevronDown, Compass, LogOutIcon, Menu } from "lucide-react";
+import { BookOpen, ChevronDown, ClipboardCheck, Compass, LogOutIcon, Menu } from "lucide-react";
 import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -24,12 +24,18 @@ const normalizePath = (path?: string) => {
   return trimmed || "/";
 };
 
+const HIDDEN_STUDENT_PATHS = new Set(["/assessments", "/assessment", "/assessment-categories"]);
+const MY_ASSESSMENTS_PATH = "/my-assessments";
+const ASSESSMENT_TAKE_PERMISSION = "ASSESSMENT_TAKE";
+
 export function StudentNavbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { activeRole, hasPermission } = usePermissions();
   const { data: moduleGroups = [] } = useActiveModuleGroups();
   const pathname = normalizePath(location.pathname);
+  const canTakeAssessments = hasPermission(ASSESSMENT_TAKE_PERMISSION);
+  const isMyAssessmentsActive = pathname === MY_ASSESSMENTS_PATH;
 
   const navGroups = useMemo(() => {
     const resolveIcon = (iconName?: string) => {
@@ -44,7 +50,7 @@ export function StudentNavbar() {
         id: group.id ?? group.name ?? "group",
         name: group.name ?? "Menu",
         items: group.modules
-          .filter((module) => !!module.url)
+          .filter((module) => !!module.url && !HIDDEN_STUDENT_PATHS.has(normalizePath(module.url)))
           .map((module) => ({
             id: module.id ?? `${group.id ?? group.name}-module`,
             title: module.title ?? "Untitled",
@@ -108,6 +114,22 @@ export function StudentNavbar() {
             <Compass className="h-4 w-4" />
             <span>Explore Courses</span>
           </Button>
+          {canTakeAssessments && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(MY_ASSESSMENTS_PATH)}
+              className={cn(
+                "h-9 rounded-[10px] border border-transparent px-3 text-sm",
+                "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                isMyAssessmentsActive && "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100",
+              )}
+            >
+              <ClipboardCheck className="h-4 w-4" />
+              <span>My Assessments</span>
+            </Button>
+          )}
 
           {hasMenuItems ? (
             navGroups.map((group) => {
@@ -198,6 +220,18 @@ export function StudentNavbar() {
                 <Compass className="h-4 w-4" />
                 <span>Explore Courses</span>
               </DropdownMenuItem>
+              {canTakeAssessments && (
+                <DropdownMenuItem
+                  onClick={() => navigate(MY_ASSESSMENTS_PATH)}
+                  className={cn(
+                    "gap-2",
+                    isMyAssessmentsActive && "bg-blue-50 text-blue-800 focus:bg-blue-100 focus:text-blue-800",
+                  )}
+                >
+                  <ClipboardCheck className="h-4 w-4" />
+                  <span>My Assessments</span>
+                </DropdownMenuItem>
+              )}
               {hasMenuItems && <DropdownMenuSeparator />}
               {hasMenuItems ? (
                 navGroups.map((group, groupIndex) => (

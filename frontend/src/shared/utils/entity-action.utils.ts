@@ -17,7 +17,7 @@ export function normalizeEntityActionPath(entityPath: string, actionPath: string
 
 export function resolveEntityActionPath(
     pathTemplate: string,
-    row: Record<string, any> | null | undefined,
+    row: Record<string, unknown> | null | undefined,
     idField: string,
 ): string | null {
     if (!row) {

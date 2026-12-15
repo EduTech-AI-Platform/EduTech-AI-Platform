@@ -32,6 +32,24 @@ describe("Learner review HTTP gateway", () => {
     expect(data.assignments[0].readonlyAnswers).toHaveLength(1);
     expect(http.get).not.toHaveBeenCalledWith(expect.stringContaining("management"), expect.anything());
   });
+  it("loads at most three scoped forms concurrently and preserves list order", async () => {
+    const ids = ["one", "two", "three", "four"];
+    const releases = new Map<string, () => void>();
+    vi.mocked(http.get).mockImplementation(async url => {
+      if (url.endsWith("/assignments")) return { data: { totalPages: 1, content: ids.map(assignmentId => ({ assignmentId })) } };
+      const id = ids.find(value => url.includes(`/${value}/`))!;
+      await new Promise<void>(resolve => releases.set(id, resolve));
+      return { data: form({ assignmentId: id }) };
+    });
+    const pending = createLearnerReviewHttpGateway().load();
+    await vi.waitFor(() => expect([...releases.keys()]).toEqual(ids.slice(0, 3)));
+    releases.get("three")!();
+    releases.get("two")!();
+    releases.get("one")!();
+    await vi.waitFor(() => expect(releases.has("four")).toBe(true));
+    releases.get("four")!();
+    expect((await pending).assignments.map(item => item.id)).toEqual(ids);
+  });
   it("maps zero scores, public aliases and persisted request IDs without guessing a version", async () => {
     vi.mocked(http.get).mockResolvedValueOnce({ data: form({ versionNumber: null, progress: { status: "PARTIALLY_SUBMITTED", totalAnswers: 1, reviewedAnswers: 1 }, reviewRequestIds: { "public-answer": "original-request" } }) }).mockResolvedValueOnce({ data: saved });
     const data = await createLearnerReviewHttpGateway().getForm("assignment");
@@ -70,10 +88,10 @@ describe("Learner review HTTP gateway", () => {
     expect((await createLearnerReviewHttpGateway().getForm("assignment")).canSubmit).toBe(false);
   });
   it("builds a SELF batch with saved request IDs and the rubric snapshot criterion IDs", async () => {
-    vi.mocked(http.get).mockResolvedValueOnce({ data: form({ type: "SELF", reviewRequestIds: { "public-answer": "persisted-id" } }) }).mockResolvedValueOnce({ data: saved });
+    vi.mocked(http.get).mockResolvedValueOnce({ data: form({ type: "SELF", reviewRequestIds: { "public-answer": "persisted-id" } }) }).mockResolvedValueOnce({ data: saved.map(result => ({ ...result, criteria: result.criteria.map(criterion => ({ ...criterion, comment: "Reasoned review feedback" })) })) });
     const data = await createLearnerReviewHttpGateway().getForm("assignment");
     const batch = buildScoreBatch(data.assignment, {}, data.results);
-    expect(batch.answers[0]).toMatchObject({ type: "SELF", answerId: "public-answer", requestId: "persisted-id", criteria: [{ criterionId: "snapshot-criterion", score: 0, comment: null }] });
+    expect(batch.answers[0]).toMatchObject({ type: "SELF", answerId: "public-answer", requestId: "persisted-id", criteria: [{ criterionId: "snapshot-criterion", score: 0, comment: "Reasoned review feedback" }] });
   });
 
 });

@@ -10,7 +10,7 @@ export async function getTopicChapterTree(
   topicId: number,
 ): Promise<TopicChapterTreeDTO[]> {
   const response = await axiosInstance.get<TopicChapterTreeDTO[]>(
-    `/topic-chapter/tree/${topicId}`,
+    `/v1/topic-chapter/tree/${topicId}`,
   );
   return response.data;
 }
@@ -59,7 +59,7 @@ export async function reorderOutline(
   payload: TopicOutlineReorderPayload,
 ): Promise<TopicChapterTreeDTO[]> {
   const response = await axiosInstance.put<TopicChapterTreeDTO[]>(
-    `/topics/${topicId}/outline/order`,
+    `/v1/topics/${topicId}/outline/order`,
     payload,
   );
   return response.data;

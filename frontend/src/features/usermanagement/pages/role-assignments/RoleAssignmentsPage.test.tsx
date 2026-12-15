@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { departmentApi, userRoleAssignmentApi } from "@/features/usermanagement/api";
 import { currentAccessApi } from "@/shared/auth/api/access.api";
 import RoleAssignmentsPage from "@/features/usermanagement/pages/role-assignments/RoleAssignmentsPage";
+import { isDepartmentAdminPath } from "@/shared/utils/admin-workspace.utils";
+import { validateAssignments } from "@/features/usermanagement/validation/rbac.validation";
 import { RoleSwitchProvider } from "@/shared/auth/context/RoleSwitchContext";
 import authReducer, { setLogin } from "@/shared/auth/store/authSlice";
 
@@ -35,7 +37,7 @@ describe("RoleAssignmentsPage", () => {
     vi.mocked(userRoleAssignmentApi.getUsers).mockResolvedValue({
       content: [{ id: 101, email: "learner@example.test", firstName: "Learner" }],
     } as never);
-    vi.mocked(userRoleAssignmentApi.getRoleOptions).mockResolvedValue([{ id: 5, name: "TRAINER" }]);
+    vi.mocked(userRoleAssignmentApi.getRoleOptions).mockResolvedValue([{ id: 5, name: "TRAINEE" }]);
     vi.mocked(userRoleAssignmentApi.get).mockResolvedValue([]);
     vi.mocked(userRoleAssignmentApi.replace).mockResolvedValue([]);
     vi.mocked(departmentApi.getTree).mockResolvedValue([{
@@ -46,7 +48,15 @@ describe("RoleAssignmentsPage", () => {
     }]);
   });
 
-  it("submits a department-scoped role assignment with the selected department", async () => {
+  it("routes department admins to scoped role assignments and keeps standard roles global", async () => {
+    expect(isDepartmentAdminPath("/user-role-assignments")).toBe(true);
+    expect(validateAssignments(
+      [{ roleId: 5, scopeType: "GLOBAL", departmentId: null }],
+      [5],
+      [10, 11],
+      false,
+    )).toEqual({});
+
     const store = configureStore({ reducer: { auth: authReducer } });
     store.dispatch(setLogin({
       token: "token",
@@ -71,11 +81,13 @@ describe("RoleAssignmentsPage", () => {
     expect(userRoleAssignmentApi.getRoleOptions).toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: "Add role" }));
     await screen.findByRole("combobox", { name: "Role 1" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Department 1" }), { target: { value: "11" } });
+    expect(await screen.findByText(/Standard role.*Global/i)).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Scope 1" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Department 1" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save assignments" }));
 
     await waitFor(() => expect(userRoleAssignmentApi.replace).toHaveBeenCalledWith("101", [
-      { roleId: 5, scopeType: "DEPARTMENT", departmentId: 11 },
+      { roleId: 5, scopeType: "GLOBAL", departmentId: null },
     ]));
   });
 });

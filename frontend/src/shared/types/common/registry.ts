@@ -43,6 +43,7 @@ export interface EntityConfig {
     api: any;
     auditUserApi?: { getPage: (pagination: Pagination) => Promise<PageResponse<unknown>> };
     schema: EntitySchema;
+    voiceSearch?: boolean;
     actionPages?: EntityActionPagesConfig;
     extraHeaderActions?: ReactNode;
     extraRowActions?: (row: any) => ReactNode;

@@ -6,6 +6,13 @@ import {
 } from "@/features/coursemanagement/hooks/useOnlineCourses";
 import type { CourseLevel } from "@/features/coursemanagement/types/online-course.types";
 import { MainLayout } from "@/shared/components/layout/MainLayout";
+import { usePermissions } from "@/shared/hooks/usePermissions";
+import {
+  INSTRUCTOR_DASHBOARD_PERMISSION,
+  normalizeRole,
+  STUDENT_ROLE,
+  TRAINEE_ROLE,
+} from "@/shared/utils/rbac.utils";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -16,6 +23,10 @@ import { toast } from "sonner";
 const LEVELS: Array<CourseLevel | "ALL"> = ["ALL", "BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
 export default function OnlineCourseCatalogPage() {
+  const { activeRole, hasPermission } = usePermissions();
+  const isMentorOrStaff =
+    ![TRAINEE_ROLE, STUDENT_ROLE].includes(normalizeRole(activeRole)) &&
+    (hasPermission(INSTRUCTOR_DASHBOARD_PERMISSION) || hasPermission("CERTIFICATE_READ"));
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedLevel, setSelectedLevel] = useState<CourseLevel | "ALL">("ALL");
@@ -183,6 +194,7 @@ export default function OnlineCourseCatalogPage() {
                 course={course}
                 onEnroll={handleEnroll}
                 isEnrolling={enrollMutation.isPending && enrollMutation.variables === course.id}
+                isMentorView={isMentorOrStaff}
               />
             ))}
           </div>

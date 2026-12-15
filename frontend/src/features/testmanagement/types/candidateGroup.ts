@@ -4,7 +4,9 @@ export type InvitationStatus = "NOT_INVITED" | "INVITED" | "REVOKED";
 
 export type MemberAttemptStatus = "IN_PROGRESS" | "SUBMITTED";
 
-export type AttemptSubmitReason = "USER" | "TIMEOUT";
+export type AttemptSubmitReason = "USER" | "TIMEOUT" | "SESSION_CLOSED";
+
+export type ScoreBand = "FAIL" | "BORDERLINE" | "PASS" | "HIGH";
 
 export type ScoreStatus =
   | "NOT_GRADED"
@@ -65,6 +67,7 @@ export interface CandidateMemberDTO {
   attemptSubmitReason?: AttemptSubmitReason | null;
   lastSubmittedAt?: string | null;
   scoreStatus?: ScoreStatus | null;
+  scoreBand?: ScoreBand | null;
   autoScore?: number | null;
   manualScore?: number | null;
   maxScore?: number | null;

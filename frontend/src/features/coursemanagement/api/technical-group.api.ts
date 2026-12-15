@@ -10,7 +10,7 @@ import type {
 import mockTechnicalGroups from "../data/technical-group.json";
 
 const baseTechnicalGroupService = createBaseApiService<TechnicalGroupDetailDTO, TechnicalGroupFilterDTO>({
-  path: "/technical-groups",
+  path: "/v1/technical-groups",
 });
 
 export const technicalGroupApi = {
@@ -88,7 +88,7 @@ export const technicalGroupApi = {
    * Create technical group
    */
   createTechnicalGroup: async (payload: TechnicalGroupRequestDTO): Promise<TechnicalGroupDetailDTO> => {
-    const response = await axiosInstance.post<TechnicalGroupDetailDTO>("/technical-groups", payload);
+    const response = await axiosInstance.post<TechnicalGroupDetailDTO>("/v1/technical-groups", payload);
     return response.data;
   },
 
@@ -99,7 +99,7 @@ export const technicalGroupApi = {
     id: number | string,
     payload: TechnicalGroupRequestDTO,
   ): Promise<TechnicalGroupDetailDTO> => {
-    const response = await axiosInstance.put<TechnicalGroupDetailDTO>(`/technical-groups/${id}`, payload);
+    const response = await axiosInstance.put<TechnicalGroupDetailDTO>(`/v1/technical-groups/${id}`, payload);
     return response.data;
   },
 };

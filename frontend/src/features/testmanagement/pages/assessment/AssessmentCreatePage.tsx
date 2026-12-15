@@ -1,12 +1,23 @@
 import { assessmentApi, type QuestionBankOption } from "@/features/testmanagement/api/assessment.api";
+import { AssessmentCourseTopicFields } from "@/features/testmanagement/components/AssessmentCourseTopicFields";
+import type { AssessmentCourseTopicSelection } from "@/features/testmanagement/types/course_topic";
 import { assessmentCategoryApi } from "@/features/testmanagement/api/assessment_category.api";
-import { departmentApi } from "@/features/usermanagement/api/department.api";
+import { useAssessmentDepartments } from "../../hooks/useAssessmentDepartments";
 import { NumericInput } from "@/features/testmanagement/components/NumericInput";
+import { AssessmentBankAvailability, AssessmentBankScoringDetails, AssessmentBankScoringFields, AssessmentBankWeightField, AssessmentScoringNotice } from "@/features/testmanagement/components/AssessmentBankScoringFields";
+import { validateBankScoring } from "@/features/testmanagement/utils/assessment-scoring.utils";
 import { AssessmentQuestionPicker } from "@/features/testmanagement/components/AssessmentQuestionPicker";
-import type { AssessmentBankQuestionStats, AssessmentContentType, AssessmentCreateRequest, AssessmentDTO, QuestionType } from "@/features/testmanagement/types";
+import type { AssessmentBankQuestionStats, AssessmentBankScoring, AssessmentContentType, AssessmentCreateRequest, AssessmentDTO, QuestionType } from "@/features/testmanagement/types";
 import { AssessmentPolicyPanel } from "@/features/testmanagement/components/AssessmentPolicyPanel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/shared/components/ui/tabs";
-import { getAssessmentErrorMessage, getAssessmentTypeLabel } from "@/features/testmanagement/utils/assessment.utils";
+import {
+  DURATION_RANGE_MESSAGE,
+  MAX_ASSESSMENT_DURATION_MINUTES,
+  MIN_ASSESSMENT_DURATION_MINUTES,
+  getAssessmentErrorMessage,
+  getAssessmentTypeLabel,
+  isValidDuration,
+} from "@/features/testmanagement/utils/assessment.utils";
 import { MainLayout } from "@/shared/components/layout/MainLayout";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -21,23 +32,22 @@ import { ArrowLeft, Check, ChevronsUpDown, Plus, RefreshCw, Save, Trash2 } from 
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { usePermissions } from "@/shared/hooks/usePermissions";
-import { normalizeRole } from "@/shared/utils/rbac.utils";
+import { usePolicyUnsavedChanges } from "@/features/testmanagement/hooks/usePolicyUnsavedChanges";
 
-type SelectedBank = { bankId: string; bankName: string; questionCount: number; easyCount: number; mediumCount: number; hardCount: number };
+type SelectedBank = AssessmentBankScoring & { bankId: string; bankName: string; questionCount: number; easyCount: number; mediumCount: number; hardCount: number };
 type AvailabilityWarningDialog = {
   payload: AssessmentCreateRequest;
   checked: boolean;
   warnings: string[];
 };
 type NewAssessmentForm = {
-  tenantId: string;
+  courseLink: AssessmentCourseTopicSelection | null;
+  departmentId: string;
   title: string;
   description: string;
   categoryId: string;
   contentTypes: AssessmentContentType[];
   durationMinutes: number;
-  maxAttempts: number;
   easyCount: number;
   mediumCount: number;
   hardCount: number;
@@ -52,19 +62,32 @@ const defaultBankDifficultyCounts = (stats?: AssessmentBankQuestionStats) => ({
 });
 
 const initialForm: NewAssessmentForm = {
-  tenantId: "",
+  courseLink: null,
+  departmentId: "",
   title: "",
   description: "",
   categoryId: "",
   contentTypes: ["QUIZ"],
   durationMinutes: 30,
-  maxAttempts: 1,
   easyCount: 0,
   mediumCount: 0,
   hardCount: 0,
   isActive: true,
   banks: [],
 };
+
+function assessmentFormSnapshot(value: NewAssessmentForm | AssessmentCreateRequest): string {
+  const courseLink = "courseLink" in value ? value.courseLink
+    : value.topicId != null || value.courseAssessmentTypeId != null
+      ? { topicId: value.topicId ?? null, courseAssessmentTypeId: value.courseAssessmentTypeId ?? null } : null;
+  return JSON.stringify([
+    courseLink !== null, courseLink?.topicId ?? null, courseLink?.courseAssessmentTypeId ?? null,
+    String(value.departmentId), value.title.trim(), value.description.trim(), value.categoryId,
+    value.contentTypes, value.durationMinutes, value.isActive,
+    (value.banks ?? []).map((bank) => [bank.bankId, bank.easyCount, bank.mediumCount, bank.hardCount,
+      bank.easyPoints ?? null, bank.mediumPoints ?? null, bank.hardPoints ?? null, bank.weightPercent ?? null]),
+  ]);
+}
 
 const selectClassName = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 const contentTypeOptions: AssessmentContentType[] = ["QUIZ", "ESSAY", "CODING", "FILE_UPLOAD", "URL"];
@@ -197,16 +220,17 @@ export default function AssessmentCreatePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const draftId = searchParams.get("draftId");
   const queryClient = useQueryClient();
-  const { activeRole, access, isAccessLoading } = usePermissions();
-  const activeRoleCode = normalizeRole(activeRole);
-  const isAdmin = activeRoleCode === "ADMIN";
-  const isTeacher = activeRoleCode === "TEACHER";
+  const departmentPermission = createdAssessment ? "ASSESSMENT_UPDATE" : "ASSESSMENT_CREATE";
+  const { tenantOptions, departmentsQuery, canSaveInformation, isAccessLoading, isAccessError, refetchAccess }
+    = useAssessmentDepartments(departmentPermission);
   const [form, setForm] = useState<NewAssessmentForm>(initialForm);
+  const [savedFormSnapshot, setSavedFormSnapshot] = useState(() => assessmentFormSnapshot(initialForm));
   const [infoDirty, setInfoDirty] = useState(false);
   const [editingInfo, setEditingInfo] = useState(false);
   const [availabilityWarning, setAvailabilityWarning] = useState<AvailabilityWarningDialog | null>(null);
   const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
   const [isReloadingBanks, setIsReloadingBanks] = useState(false);
+  const [reloadWarningOpen, setReloadWarningOpen] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
   const [debouncedCategorySearch, setDebouncedCategorySearch] = useState("");
   const [categorySelectedLabel, setCategorySelectedLabel] = useState("");
@@ -217,6 +241,8 @@ export default function AssessmentCreatePage() {
   const hardCount = form.banks.reduce((sum, bank) => sum + bank.hardCount, 0);
   const questionTotal = easyCount + mediumCount + hardCount;
   const allocatedTotal = form.banks.reduce((sum, bank) => sum + bank.questionCount, 0);
+  const hasUnsavedChanges = assessmentFormSnapshot(form) !== savedFormSnapshot;
+  usePolicyUnsavedChanges(hasUnsavedChanges);
 
   const resumeQuery = useQuery({
     queryKey: ["assessment", "draft-setup", draftId],
@@ -230,26 +256,33 @@ export default function AssessmentCreatePage() {
     const contentTypes = draft.contentTypes?.length
       ? draft.contentTypes
       : draft.type === "MIXED" ? [] : [draft.type as AssessmentContentType];
-    setForm((current) => ({
-      ...current,
-      tenantId: draft.tenantId == null ? "" : String(draft.tenantId),
+    const restoredForm: NewAssessmentForm = {
+      ...initialForm,
+      departmentId: draft.departmentId == null ? "" : String(draft.departmentId),
       title: draft.title,
       description: draft.description ?? "",
       categoryId: draft.categoryId ?? "",
+      courseLink: draft.topicId != null || draft.courseAssessmentTypeId != null
+        ? { topicId: draft.topicId ?? null, courseAssessmentTypeId: draft.courseAssessmentTypeId ?? null } : null,
       contentTypes,
       durationMinutes: draft.durationMinutes,
-      maxAttempts: draft.maxAttempts,
       easyCount: draft.easyCount ?? 0,
       mediumCount: draft.mediumCount ?? 0,
       hardCount: draft.hardCount ?? 0,
       isActive: draft.isActive,
-      banks: (draft.banks ?? []).map(({ bankId, bankName, questionCount, easyCount, mediumCount, hardCount }) => ({
+      banks: (draft.banks ?? []).map(({ bankId, bankName, questionCount, easyCount, mediumCount, hardCount, easyPoints, mediumPoints, hardPoints, weightPercent }) => ({
         bankId, bankName, questionCount,
         easyCount: easyCount ?? 0,
         mediumCount: mediumCount ?? 0,
         hardCount: hardCount ?? 0,
+        easyPoints: easyPoints ?? null,
+        mediumPoints: mediumPoints ?? null,
+        hardPoints: hardPoints ?? null,
+        weightPercent: weightPercent ?? null,
       })),
-    }));
+    };
+    setForm(restoredForm);
+    setSavedFormSnapshot(assessmentFormSnapshot(restoredForm));
     setCreatedAssessment(draft);
     const hasBankQuestions = contentTypes.some(isQuestionBasedType);
     setQuestionPhaseComplete(!hasBankQuestions);
@@ -278,26 +311,6 @@ export default function AssessmentCreatePage() {
       value: String(category.id),
       label: category.name || category.code || String(category.id),
     })), [categoriesQuery.data?.content]);
-  const departmentsQuery = useQuery({
-    queryKey: ["assessment-departments", "options"],
-    queryFn: () => departmentApi.getPage({ page: 0, size: 1000, sort: "name,asc" }),
-    enabled: isAdmin,
-  });
-  const tenantOptions = useMemo(() => {
-    if (isAdmin) {
-      return (departmentsQuery.data?.content ?? [])
-        .filter((department) => department.id != null && department.isActive !== false)
-        .map((department) => ({ id: Number(department.id), name: department.name || department.code || `Department ${department.id}` }));
-    }
-    if (isTeacher) {
-      return (access?.roleAssignments ?? [])
-        .filter((assignment) => normalizeRole(assignment.roleCode) === activeRoleCode
-          && assignment.scopeType === "DEPARTMENT" && assignment.departmentId != null)
-        .map((assignment) => ({ id: Number(assignment.departmentId), name: assignment.departmentName || `Department ${assignment.departmentId}` }))
-        .filter((department, index, all) => all.findIndex((candidate) => candidate.id === department.id) === index);
-    }
-    return [];
-  }, [access?.roleAssignments, activeRoleCode, departmentsQuery.data?.content, isAdmin, isTeacher]);
   const bankOptionsQuery = useQuery({
     queryKey: bankOptionsQueryKey,
     queryFn: () => assessmentApi.getBankOptions(questionBankTypes),
@@ -338,10 +351,11 @@ export default function AssessmentCreatePage() {
 
   const createMutation = useMutation({
     mutationFn: (payload: AssessmentCreateRequest) => assessmentApi.create(payload),
-    onSuccess: async (created) => {
+    onSuccess: async (created, payload) => {
       await queryClient.invalidateQueries({ queryKey: ["assessments"] });
-      toast.success("Đã tạo bản nháp Assessment.");
+      toast.success("Assessment draft created.");
       setCreatedAssessment(created);
+      setSavedFormSnapshot(assessmentFormSnapshot(payload));
       setInfoDirty(false);
       setInformationReady(true);
       setSearchParams({ draftId: created.id }, { replace: true });
@@ -354,10 +368,11 @@ export default function AssessmentCreatePage() {
 
   const updateMutation = useMutation({
     mutationFn: (payload: AssessmentCreateRequest) => assessmentApi.update(createdAssessment!.id, payload),
-    onSuccess: async (updated) => {
+    onSuccess: async (updated, payload) => {
       await queryClient.invalidateQueries({ queryKey: ["assessments"] });
       queryClient.removeQueries({ queryKey: ["assessment", updated.id, "selected-questions"] });
       setCreatedAssessment(updated);
+      setSavedFormSnapshot(assessmentFormSnapshot(payload));
       setInfoDirty(false);
       setEditingInfo(false);
       setInformationReady(true);
@@ -430,6 +445,7 @@ export default function AssessmentCreatePage() {
       bankId: next.id,
       bankName: next.name,
       ...defaults,
+      weightPercent: form.banks.length === 0 ? 100 : 0,
       questionCount: defaults.easyCount + defaults.mediumCount + defaults.hardCount,
     }]);
   };
@@ -442,22 +458,34 @@ export default function AssessmentCreatePage() {
   };
 
   const validateInformation = (): boolean => {
-    const tenantId = form.tenantId.trim();
-    if (isAccessLoading || (isAdmin && departmentsQuery.isLoading)) {
+    if (form.courseLink && (!form.courseLink.topicId || !form.courseLink.courseAssessmentTypeId)) {
+      toast.error("Choose a Course topic and its assessment type, or turn off the Course link.");
+      return false;
+    }
+    if (!isAccessLoading && !isAccessError && !canSaveInformation) {
+      toast.error(`Missing permission: ${departmentPermission}`);
+      return false;
+    }
+    const departmentId = form.departmentId.trim();
+    if (isAccessLoading || departmentsQuery.isLoading) {
       toast.error("Wait for the available departments to load.");
       return false;
     }
-    if (isAdmin && departmentsQuery.isError) {
+    if (departmentsQuery.isError || isAccessError) {
       toast.error("Unable to load departments. Retry before saving.");
       return false;
     }
-    if (!/^-?\d+$/.test(tenantId) || !Number.isSafeInteger(Number(tenantId))
-      || !tenantOptions.some((department) => department.id === Number(tenantId))) {
-      toast.error("Select a department that is available to your role.");
+    if (!/^-?\d+$/.test(departmentId) || !Number.isSafeInteger(Number(departmentId))
+      || !tenantOptions.some((department) => department.id === Number(departmentId))) {
+      toast.error("Select a department permitted for this operation.");
       return false;
     }
-    if (!form.title.trim() || !form.categoryId || form.durationMinutes < 1 || form.maxAttempts < 1) {
-      toast.error("Enter a title, category, valid duration, and valid maximum attempts.");
+    if (!form.title.trim() || !form.categoryId) {
+      toast.error("Enter a title and category.");
+      return false;
+    }
+    if (!isValidDuration(form.durationMinutes)) {
+      toast.error(DURATION_RANGE_MESSAGE);
       return false;
     }
     if (form.contentTypes.length === 0) {
@@ -468,21 +496,24 @@ export default function AssessmentCreatePage() {
   };
 
   const buildPayload = (): AssessmentCreateRequest => ({
-    tenantId: Number(form.tenantId),
+    topicId: form.courseLink?.topicId ?? null,
+    courseAssessmentTypeId: form.courseLink?.courseAssessmentTypeId ?? null,
+    departmentId: Number(form.departmentId),
     title: form.title.trim(),
     description: form.description.trim(),
     categoryId: form.categoryId,
     type: form.contentTypes.length === 1 ? form.contentTypes[0] : "MIXED",
     contentTypes: form.contentTypes,
     durationMinutes: form.durationMinutes,
-    maxAttempts: form.maxAttempts,
     questionCount: questionBased ? questionTotal : null,
     easyCount: questionBased ? easyCount : null,
     mediumCount: questionBased ? mediumCount : null,
     hardCount: questionBased ? hardCount : null,
     isActive: form.isActive,
-    banks: questionBased ? form.banks.map(({ bankId, questionCount, easyCount, mediumCount, hardCount }) => ({
+    banks: questionBased ? form.banks.map(({ bankId, questionCount, easyCount, mediumCount, hardCount, easyPoints, mediumPoints, hardPoints, weightPercent }) => ({
       bankId, questionCount, easyCount, mediumCount, hardCount,
+      easyPoints: easyPoints ?? null, mediumPoints: mediumPoints ?? null,
+      hardPoints: hardPoints ?? null, weightPercent: weightPercent ?? null,
     })) : [],
   });
 
@@ -507,6 +538,11 @@ export default function AssessmentCreatePage() {
     }
     if (bankOptionsQuery.isLoading || bankOptionsQuery.isError || bankStatsQuery.isLoading || bankStatsQuery.isError) {
       toast.error("Unable to load question bank availability. Retry before saving.");
+      return;
+    }
+    const scoringError = validateBankScoring(form.banks);
+    if (scoringError) {
+      toast.error(scoringError);
       return;
     }
     if (questionTotal < 1 || questionTotal > 100) {
@@ -565,7 +601,7 @@ export default function AssessmentCreatePage() {
       setAvailabilityWarning({
         payload,
         checked: false,
-        warnings: ["Không thể kiểm tra số câu lúc này. Draft vẫn có thể được lưu và sẽ được kiểm tra lại khi publish."],
+        warnings: ["Unable to check the question count now. The draft can be saved and will be checked again on publication."],
       });
       return;
     } finally {
@@ -599,18 +635,18 @@ export default function AssessmentCreatePage() {
 
   return (
     <MainLayout pathName={{ assessments: "Assessments", create: "Create" }}>
-      <div className="max-w-5xl space-y-5 pb-6">
+      <div className="flex min-h-full w-full flex-col">
         <Tabs value={tab} onValueChange={(nextTab) => {
           if (nextTab === "questions" && infoDirty) setQuestionStage("configuration");
           setTab(nextTab);
-        }}>
-          <TabsList aria-label="Tạo Assessment">
-            <TabsTrigger value="information">1. Thông tin Assessment</TabsTrigger>
+        }} className="flex-1">
+          <TabsList aria-label="Create assessment">
+            <TabsTrigger value="information">1. Assessment information</TabsTrigger>
             {questionBased && <TabsTrigger value="questions" disabled={!informationReady}>2. Questions</TabsTrigger>}
             <TabsTrigger value="policy" disabled={!createdAssessment || infoDirty || !questionPhaseComplete}>{questionBased ? "3" : "2"}. Policy</TabsTrigger>
           </TabsList>
-          <TabsContent value="information" className="space-y-5 pt-3">
-          {createdAssessment && !editingInfo ? <Card><CardHeader><CardTitle>Đã tạo {createdAssessment.title}</CardTitle><CardDescription>Bản nháp đã được lưu. Tiếp tục chọn câu hỏi hoặc chỉnh sửa thông tin.</CardDescription></CardHeader><CardContent className="flex flex-wrap items-center justify-between gap-3"><Button variant="outline" onClick={() => navigate("/assessments")}><ArrowLeft className="h-4 w-4" /> Back</Button><div className="flex gap-3"><Button onClick={() => setTab(questionBased ? "questions" : "policy")}>Tiếp tục {questionBased ? "chọn câu hỏi" : "chọn Policy"}</Button><Button variant="outline" onClick={() => setEditingInfo(true)}>Sửa thông tin</Button></div></CardContent></Card> : <form onSubmit={handleInformationSubmit} className="space-y-5">
+          <TabsContent value="information" className="flex flex-col gap-5 pt-3">
+          {createdAssessment && !editingInfo ? <Card><CardHeader><CardTitle>Created {createdAssessment.title}</CardTitle><CardDescription>The draft has been saved. Continue selecting questions or edit its details.</CardDescription></CardHeader><CardContent className="flex flex-wrap items-center justify-between gap-3"><Button variant="outline" onClick={() => navigate("/assessments")}><ArrowLeft className="h-4 w-4" /> Back</Button><div className="flex gap-3"><Button onClick={() => setTab(questionBased ? "questions" : "policy")}>Continue to {questionBased ? "questions" : "policy"}</Button><Button variant="outline" onClick={() => setEditingInfo(true)}>Edit information</Button></div></CardContent></Card> : <form onSubmit={handleInformationSubmit} className="flex flex-1 flex-col gap-5">
           <Card>
             <CardHeader>
               <CardTitle>Create assessment</CardTitle>
@@ -618,15 +654,15 @@ export default function AssessmentCreatePage() {
             </CardHeader>
             <CardContent className="grid items-start gap-5 sm:grid-cols-2">
               <div className="grid gap-2 sm:col-span-2">
-                <Label htmlFor="new-assessment-tenant">Department / tenant</Label>
-                <select id="new-assessment-tenant" value={form.tenantId} onChange={(event) => updateForm("tenantId", event.target.value)} className={selectClassName} required>
+                <Label htmlFor="new-assessment-tenant">Department</Label>
+                <select id="new-assessment-tenant" value={form.departmentId} onChange={(event) => updateForm("departmentId", event.target.value)} className={selectClassName} disabled={isAccessLoading || isAccessError || !canSaveInformation || departmentsQuery.isLoading || departmentsQuery.isError} required>
                   <option value="">Select a department</option>
                   {tenantOptions.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
                 </select>
-                {isAdmin && departmentsQuery.isLoading && <p className="text-xs text-muted-foreground">Loading departments...</p>}
-                {isAdmin && departmentsQuery.isError && <div className="flex items-center gap-2 text-xs text-destructive">Unable to load departments.<Button type="button" variant="outline" size="sm" onClick={() => { void departmentsQuery.refetch(); }}>Retry</Button></div>}
-                {isTeacher && !isAccessLoading && tenantOptions.length === 0 && <p className="text-xs text-destructive">No department is assigned to your active role.</p>}
-                {!isAdmin && !isTeacher && <p className="text-xs text-destructive">Your active role cannot create assessments for a department.</p>}
+                {(isAccessLoading || (canSaveInformation && departmentsQuery.isLoading)) && <p className="text-xs text-muted-foreground">Loading departments...</p>}
+                {(departmentsQuery.isError || isAccessError) && <div className="flex items-center gap-2 text-xs text-destructive">Unable to load departments.<Button type="button" variant="outline" size="sm" onClick={() => { if (isAccessError) void refetchAccess(); else void departmentsQuery.refetch(); }}>Retry</Button></div>}
+                {canSaveInformation && !isAccessLoading && !isAccessError && departmentsQuery.isSuccess && tenantOptions.length === 0 && <p className="text-xs text-destructive">No active department is available for {departmentPermission}.</p>}
+                {!isAccessLoading && !isAccessError && !canSaveInformation && <p className="text-xs text-destructive">Missing permission: {departmentPermission}</p>}
               </div>
               <div className="grid gap-2 sm:col-span-2">
                 <Label htmlFor="new-assessment-title">Title</Label>
@@ -684,8 +720,9 @@ export default function AssessmentCreatePage() {
                   </div>
                 </fieldset>
               </div>
-              <NumberField id="new-assessment-duration" label="Duration (minutes)" value={form.durationMinutes} min={1} onChange={(value) => updateForm("durationMinutes", value)} />
-              <NumberField id="new-assessment-attempts" label="Maximum attempts" value={form.maxAttempts} min={1} onChange={(value) => updateForm("maxAttempts", value)} />
+              <AssessmentCourseTopicFields idPrefix="new-assessment-course" value={form.courseLink}
+                onChange={value => updateForm("courseLink", value)} />
+              <NumberField id="new-assessment-duration" label="Duration (minutes)" value={form.durationMinutes} min={MIN_ASSESSMENT_DURATION_MINUTES} max={MAX_ASSESSMENT_DURATION_MINUTES} onChange={(value) => updateForm("durationMinutes", value)} />
               <div className="flex items-center gap-3 sm:col-span-2">
                 <Switch id="new-assessment-active" checked={form.isActive} onCheckedChange={(value) => updateForm("isActive", value)} />
                 <Label htmlFor="new-assessment-active">Active</Label>
@@ -693,7 +730,7 @@ export default function AssessmentCreatePage() {
             </CardContent>
           </Card>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="sticky bottom-0 z-20 mt-auto flex flex-wrap items-center justify-between gap-3 py-3">
             <Button type="button" variant="outline" onClick={() => navigate("/assessments")}>
               <ArrowLeft className="h-4 w-4" /> Back
             </Button>
@@ -706,58 +743,52 @@ export default function AssessmentCreatePage() {
         </form>}
           </TabsContent>
           {questionBased && (
-            <TabsContent value="questions" className="space-y-5 pt-3">
+            <TabsContent value="questions" className="flex flex-col gap-5 pt-3">
               {questionStage === "configuration" ? (
-                <form onSubmit={handleConfigurationSubmit} className="space-y-5">
-                  <Card>
-                    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+                <form onSubmit={handleConfigurationSubmit} className="flex flex-1 flex-col gap-5">
+                  <Card className="w-full gap-3 py-4">
+                    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4">
                       <CardTitle>Select question banks</CardTitle>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isReloadingBanks || bankOptionsQuery.isFetching || bankStatsQuery.isFetching}
-                        onClick={() => { void reloadBankData(); }}
-                      >
-                        <RefreshCw className={`h-4 w-4 ${isReloadingBanks || bankOptionsQuery.isFetching || bankStatsQuery.isFetching ? "animate-spin" : ""}`} />
-                        Reload banks
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" variant="ghost" size="sm"
+                          disabled={isReloadingBanks || bankOptionsQuery.isFetching || bankStatsQuery.isFetching}
+                          onClick={() => {
+                            if (hasUnsavedChanges) setReloadWarningOpen(true);
+                            else void reloadBankData();
+                          }}>
+                          <RefreshCw className={`h-4 w-4 ${isReloadingBanks || bankOptionsQuery.isFetching || bankStatsQuery.isFetching ? "animate-spin" : ""}`} />
+                          Reload banks
+                        </Button>
+                        {questionTypes.map((type) => (
+                          <Button key={type} type="button" variant="outline" size="sm" onClick={() => openBankCreator(type)}>
+                            <Plus className="h-4 w-4" /> Create {getAssessmentTypeLabel(type)} bank
+                          </Button>
+                        ))}
+                        <Button type="button" variant="outline" size="sm" onClick={addBank}
+                          className="border-blue-800 bg-blue-800 font-semibold text-white hover:bg-blue-900 hover:text-white dark:border-blue-800 dark:bg-blue-800 dark:text-white dark:hover:bg-blue-900"
+                          disabled={bankStatsQuery.isLoading || bankStatsQuery.isError
+                            || !availableBanks.some((option) => bankStatsById.has(option.id) && !form.banks.some((bank) => bank.bankId === option.id))}>
+                          <Plus className="h-4 w-4" /> Add bank
+                        </Button>
+                      </div>
                     </CardHeader>
-                    <CardContent className="space-y-6">
+                    <CardContent className="px-4">
                       <div className="space-y-3">
-                        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start">
-                          <div>
-                            <h3 className="text-sm font-semibold">Assessment total: {questionTotal}/100 questions</h3>
-                            <p className="text-sm text-muted-foreground">Easy {easyCount} · Medium {mediumCount} · Hard {hardCount}</p>
-                          </div>
-                          <div className="flex flex-wrap justify-end gap-2">
-                            {questionTypes.map((type) => (
-                              <Button key={type} type="button" variant="outline" size="sm" onClick={() => openBankCreator(type)}>
-                                <Plus className="h-4 w-4" /> Create {getAssessmentTypeLabel(type)} bank
-                              </Button>
-                            ))}
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={addBank}
-                              disabled={bankStatsQuery.isLoading || bankStatsQuery.isError
-                                || !availableBanks.some((option) => bankStatsById.has(option.id) && !form.banks.some((bank) => bank.bankId === option.id))}
-                            >
-                              <Plus className="h-4 w-4" /> Add bank
-                            </Button>
-                          </div>
-                        </div>
+                        <AssessmentScoringNotice banks={form.banks} />
                         {form.banks.map((bank, index) => (
-                          <div key={index} className="space-y-4 rounded-lg border p-4">
+                          <div key={index} className="w-full min-w-0 space-y-3 rounded-xl border border-foreground/20 bg-card p-4 shadow-md">
                             {(() => {
                               const stats = bankStatsById.get(bank.bankId);
                               return <>
-                                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
                                   <div className="grid min-w-0 flex-1 gap-2">
-                                    <Label htmlFor={"new-assessment-bank-" + index}>Question bank</Label>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <Label htmlFor={"new-assessment-bank-" + index}>Question bank</Label>
+                                      <AssessmentBankAvailability bank={bank} stats={stats} />
+                                    </div>
                                     <SearchableSingleSelect
                                       id={"new-assessment-bank-" + index}
+                                      className="h-11 w-full justify-between bg-background font-semibold text-blue-800 hover:bg-blue-100/50 dark:text-blue-200"
                                       value={bank.bankId}
                                       options={availableBanks.map((option) => ({
                                         value: option.id,
@@ -772,6 +803,7 @@ export default function AssessmentCreatePage() {
                                           bankId: selected.id,
                                           bankName: selected.name,
                                           ...defaults,
+                                          easyPoints: null, mediumPoints: null, hardPoints: null,
                                         });
                                       }}
                                       placeholder="Select a question bank"
@@ -780,27 +812,17 @@ export default function AssessmentCreatePage() {
                                       selectedLabelFallback={bank.bankName}
                                     />
                                   </div>
-                                  <Button type="button" variant="outline" size="icon" className="sm:mb-px" title="Remove bank" aria-label="Remove bank" onClick={() => updateQuestionForm("banks", form.banks.filter((_, bankIndex) => bankIndex !== index))}>
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2 text-sm">
-                                  <span className="font-medium">Available: {stats?.availableQuestionCount ?? "—"} total</span>
-                                  {stats ? <>
-                                    <span className="rounded-full bg-emerald-100 px-3 py-1.5 font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Easy {stats.availableEasyCount}</span>
-                                    <span className="rounded-full bg-amber-100 px-3 py-1.5 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">Medium {stats.availableMediumCount}</span>
-                                    <span className="rounded-full bg-rose-100 px-3 py-1.5 font-medium text-rose-800 dark:bg-rose-950 dark:text-rose-200">Hard {stats.availableHardCount}</span>
-                                  </> : <span className="text-muted-foreground">Loading availability...</span>}
-                                </div>
-                                <div className="grid gap-3 sm:grid-cols-4">
-                                  <NumberField id={`new-assessment-bank-${index}-easy`} label="Easy" labelClassName="text-emerald-700 dark:text-emerald-300" value={bank.easyCount} min={0} max={stats?.availableEasyCount ?? 100} onChange={(value) => updateBank(index, { easyCount: value })} />
-                                  <NumberField id={`new-assessment-bank-${index}-medium`} label="Medium" labelClassName="text-amber-800 dark:text-amber-300" value={bank.mediumCount} min={0} max={stats?.availableMediumCount ?? 100} onChange={(value) => updateBank(index, { mediumCount: value })} />
-                                  <NumberField id={`new-assessment-bank-${index}-hard`} label="Hard" labelClassName="text-rose-700 dark:text-rose-300" value={bank.hardCount} min={0} max={stats?.availableHardCount ?? 100} onChange={(value) => updateBank(index, { hardCount: value })} />
-                                  <div className="grid content-start gap-2">
-                                    <Label htmlFor={`new-assessment-bank-${index}-total`}>Bank total</Label>
-                                    <Input id={`new-assessment-bank-${index}-total`} value={bank.questionCount} readOnly aria-readonly="true" className="bg-muted/40 font-semibold" />
+                                  <div className="col-start-1 row-start-2 w-40 sm:col-start-auto sm:row-start-auto sm:w-auto">
+                                    <AssessmentBankWeightField id={`new-assessment-bank-${index}`} bank={bank} onChange={(changes) => updateBank(index, changes)} />
+                                  </div>
+                                  <div className="col-start-2 row-start-1 flex gap-2 sm:col-start-auto sm:row-start-auto">
+                                    <AssessmentBankScoringDetails bank={bank} stats={stats} />
+                                    <Button type="button" variant="outline" size="icon" className="h-11 w-11 text-destructive hover:bg-destructive/10 hover:text-destructive" title="Remove bank" aria-label="Remove bank" onClick={() => updateQuestionForm("banks", form.banks.filter((_, bankIndex) => bankIndex !== index))}>
+                                      <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
                                   </div>
                                 </div>
+                                <AssessmentBankScoringFields id={`new-assessment-bank-${index}`} bank={bank} stats={stats} onChange={(changes) => updateBank(index, changes)} />
                               </>;
                             })()}
                           </div>
@@ -814,12 +836,11 @@ export default function AssessmentCreatePage() {
                         )}
                         {bankStatsQuery.isLoading && <p className="text-sm text-muted-foreground">Loading question availability...</p>}
                         {bankStatsQuery.isError && <div className="flex items-center gap-2 text-sm text-destructive">Unable to load question availability.<Button type="button" variant="outline" size="sm" onClick={() => bankStatsQuery.refetch()}>Retry</Button></div>}
-                        {form.banks.length === 0 && !bankOptionsQuery.isLoading && <p className="text-sm text-muted-foreground">Add at least one published question bank.</p>}
                       </div>
                     </CardContent>
                   </Card>
                   {createdAssessment && <p className="text-sm text-muted-foreground">Changing this configuration may require you to adjust questions already selected in the draft.</p>}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="sticky bottom-0 z-20 mt-auto flex flex-wrap items-center justify-between gap-3 py-3">
                     <Button type="button" variant="outline" onClick={() => setTab("information")}>Back</Button>
                     <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending || isCheckingAvailability}>
                       <Save className="h-4 w-4" />
@@ -843,11 +864,27 @@ export default function AssessmentCreatePage() {
             </TabsContent>
           )}
           <TabsContent value="policy" className="space-y-5 pt-3">
-            {createdAssessment ? <><AssessmentPolicyPanel key={createdAssessment.id} assessment={createdAssessment} /><div className="flex justify-end"><Button onClick={() => navigate(`/assessments/${createdAssessment.id}?tab=policy`)}>Hoàn tất và xem Assessment</Button></div></>
-              : <Card><CardHeader><CardTitle>Policy của Assessment</CardTitle><CardDescription>Lưu bản nháp ở tab thông tin trước để chọn và gắn Policy. Việc gắn Policy là tùy chọn.</CardDescription></CardHeader><CardContent><Button variant="outline" onClick={() => setTab("information")}>Nhập thông tin Assessment</Button></CardContent></Card>}
+            {createdAssessment ? <><AssessmentPolicyPanel key={createdAssessment.id} assessment={createdAssessment} /><div className="flex justify-end"><Button onClick={() => navigate(`/assessments/${createdAssessment.id}?tab=policy`)}>Finish and view assessment</Button></div></>
+              : <Card><CardHeader><CardTitle>Assessment policy</CardTitle><CardDescription>Save the draft in the information tab before selecting a policy. A policy is optional.</CardDescription></CardHeader><CardContent><Button variant="outline" onClick={() => setTab("information")}>Enter assessment information</Button></CardContent></Card>}
           </TabsContent>
         </Tabs>
       </div>
+      <Dialog open={reloadWarningOpen} onOpenChange={setReloadWarningOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reload banks?</DialogTitle>
+            <DialogDescription>You have unsaved changes. Updated bank data may affect available questions and default points.</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">Your entered counts, custom points and weights will be kept.</p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setReloadWarningOpen(false)}>Cancel</Button>
+            <Button type="button" onClick={() => {
+              setReloadWarningOpen(false);
+              void reloadBankData();
+            }}>Reload banks</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={availabilityWarning !== null}
         onOpenChange={(open) => { if (!open && !createMutation.isPending && !updateMutation.isPending) setAvailabilityWarning(null); }}

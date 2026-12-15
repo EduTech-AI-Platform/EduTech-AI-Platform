@@ -47,8 +47,8 @@ export const ImportResultContent = ({ result }: ImportResultContentProps) => {
 
       {errors.length > 0 && (
         <ScrollArea className="rounded-md border h-[250px]">
-          <table className="w-full text-sm table-fixed">
-            <thead className="bg-muted/50 sticky top-0 z-10">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
+            <thead className="sticky top-0 z-10 bg-muted">
               <tr>
                 <th className="px-4 py-2 text-left font-medium border-b w-20">
                   Row
@@ -62,14 +62,14 @@ export const ImportResultContent = ({ result }: ImportResultContentProps) => {
               {errors.map((err, index) => (
                 <tr
                   key={index}
-                  className="border-b hover:bg-muted/50 transition-colors"
+                  className="hover:bg-muted/50 transition-colors"
                 >
-                  <td className="px-4 py-3 border-r align-top">
+                  <td className="border-b border-r px-4 py-3 align-top">
                     <Badge variant="outline" className="font-mono">
                       #{err.rowNumber}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3 break-words overflow-hidden">
+                  <td className="overflow-hidden break-words border-b px-4 py-3">
                     <span className="text-red-600 dark:text-red-400">
                       {err.message}
                     </span>

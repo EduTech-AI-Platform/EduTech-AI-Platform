@@ -13,11 +13,11 @@ const questionTagBaseApi = createBaseApiService<QuestionTagDTO, QuestionTagFilte
 });
 
 export const questionTagApi = Object.assign({}, questionTagBaseApi, {
-  activate: async (id: string, command: { expectedLockVersion?: number }): Promise<QuestionTagDTO> => {
+  activate: async (id: string, command: { expectedUpdatedAt?: string }): Promise<QuestionTagDTO> => {
     const response = await axiosInstance.post<QuestionTagDTO>(`/v1/question-tags/${id}/activate`, command);
     return response.data;
   },
-  archive: async (id: string, command: { expectedLockVersion?: number }): Promise<QuestionTagDTO> => {
+  archive: async (id: string, command: { expectedUpdatedAt?: string }): Promise<QuestionTagDTO> => {
     const response = await axiosInstance.post<QuestionTagDTO>(`/v1/question-tags/${id}/archive`, command);
     return response.data;
   },
@@ -50,19 +50,19 @@ export const questionBankApi = Object.assign({}, questionBankBaseApi, {
     const response = await axiosInstance.get<PageResponse<QuestionBankDTO>>("/v1/question-banks/visible", { params });
     return response.data;
   },
-  archive: async (id: string, command: { expectedLockVersion?: number }): Promise<QuestionBankDTO> => {
+  archive: async (id: string, command: { expectedUpdatedAt?: string }): Promise<QuestionBankDTO> => {
     const response = await axiosInstance.post<QuestionBankDTO>(`/v1/question-banks/${id}/archive`, command);
     return response.data;
   },
-  restore: async (id: string, command: { expectedLockVersion?: number }): Promise<QuestionBankDTO> => {
+  restore: async (id: string, command: { expectedUpdatedAt?: string }): Promise<QuestionBankDTO> => {
     const response = await axiosInstance.post<QuestionBankDTO>(`/v1/question-banks/${id}/restore`, command);
     return response.data;
   },
-  publish: async (id: string, command: { expectedLockVersion?: number }): Promise<QuestionBankDTO> => {
+  publish: async (id: string, command: { expectedUpdatedAt?: string }): Promise<QuestionBankDTO> => {
     const response = await axiosInstance.post<QuestionBankDTO>(`/v1/question-banks/${id}/publish`, command);
     return response.data;
   },
-  moveToDraft: async (id: string, command: { expectedLockVersion?: number }): Promise<QuestionBankDTO> => {
+  moveToDraft: async (id: string, command: { expectedUpdatedAt?: string }): Promise<QuestionBankDTO> => {
     const response = await axiosInstance.post<QuestionBankDTO>(`/v1/question-banks/${id}/draft`, command);
     return response.data;
   },
@@ -73,12 +73,16 @@ const questionBaseApi = createBaseApiService<QuestionDTO, QuestionFilter>({
 });
 
 export const questionApi = Object.assign({}, questionBaseApi, {
+  generateWithAi: async (request: { bankId: string; topic: string; quizType: NonNullable<QuestionDTO["quizType"]>; difficulty: NonNullable<QuestionDTO["difficulty"]>; count: number; learnerLevel: string; language: string; instructions: string; referenceText: string }): Promise<QuestionDTO[]> => {
+    const response = await axiosInstance.post<QuestionDTO[]>("/v1/questions/ai-generate", request);
+    return response.data;
+  },
   countByBankIds: async (bankIds: string[]): Promise<Record<string, number>> => {
     const response = await axiosInstance.post<Record<string, number>>("/v1/questions/counts/by-bank", bankIds);
     return response.data;
   },
-  getImportTemplate: async (): Promise<Blob> => {
-    const response = await axiosInstance.get<Blob>("/v1/questions/import-template", { responseType: "blob" });
+  getImportTemplate: async (type: "QUIZ" | "ESSAY" = "QUIZ"): Promise<Blob> => {
+    const response = await axiosInstance.get<Blob>("/v1/questions/import-template", { params: { type }, responseType: "blob" });
     return response.data;
   },
   getCodingImportTemplate: async (): Promise<Blob> => {
@@ -106,8 +110,8 @@ export const questionApi = Object.assign({}, questionBaseApi, {
     const response = await axiosInstance.put<QuestionDTO[]>("/v1/questions/batch", questions);
     return response.data;
   },
-  deleteVersioned: async (id: string, expectedLockVersion?: number): Promise<void> => {
-    await axiosInstance.delete(`/v1/questions/${id}`, { params: { expectedLockVersion } });
+  deleteVersioned: async (id: string, expectedUpdatedAt?: string): Promise<void> => {
+    await axiosInstance.delete(`/v1/questions/${id}`, { params: { expectedUpdatedAt } });
   },
   setOptions: async (id: string, command: QuestionOptionsCommand): Promise<QuestionDTO> => {
     const response = await axiosInstance.put<QuestionDTO>(`/v1/questions/${id}/options`, command);

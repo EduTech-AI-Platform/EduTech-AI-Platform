@@ -39,7 +39,7 @@ export default function QuestionTagsPage() {
 
   const saveMutation = useMutation({
     mutationFn: (payload: QuestionTagDTO) => editing
-      ? questionTagApi.update(String(editing.id), { ...payload, expectedLockVersion: editing.lockVersion })
+      ? questionTagApi.update(String(editing.id), { ...payload, expectedUpdatedAt: editing.updatedAt })
       : questionTagApi.create(payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["questionTags"] });
@@ -58,8 +58,8 @@ export default function QuestionTagsPage() {
   });
   const statusMutation = useMutation({
     mutationFn: (tag: QuestionTagDTO) => tag.status === "ACTIVE"
-      ? questionTagApi.archive(String(tag.id), { expectedLockVersion: tag.lockVersion })
-      : questionTagApi.activate(String(tag.id), { expectedLockVersion: tag.lockVersion }),
+      ? questionTagApi.archive(String(tag.id), { expectedUpdatedAt: tag.updatedAt })
+      : questionTagApi.activate(String(tag.id), { expectedUpdatedAt: tag.updatedAt }),
     onSuccess: async (_updatedTag, tag) => {
       await queryClient.invalidateQueries({ queryKey: ["questionTags"] });
       toast.success(tag.status === "ACTIVE" ? "Tag deactivated." : "Tag activated.");

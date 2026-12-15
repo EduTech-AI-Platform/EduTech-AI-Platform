@@ -16,6 +16,7 @@ interface FormFieldRendererProps {
   fieldErrors?: string[];
   relationOptions?: Record<string, any[]>;
   currentEntityId?: string | number;
+  formValues?: Readonly<Record<string, unknown>>;
   onChange: (name: string, value: any) => void;
 }
 
@@ -29,8 +30,10 @@ export function FormFieldRenderer({
   fieldErrors,
   relationOptions = {},
   currentEntityId,
+  formValues = {},
   onChange,
 }: FormFieldRendererProps) {
+  const disabled = field.editable === false || (field.readOnlyOnEdit === true && currentEntityId != null);
   const accessibility = { name: field.name, "aria-invalid": !!fieldErrors?.length, "aria-describedby": fieldErrors?.length ? `${field.name}-error` : undefined };
   const constraints = field.validation ? { required: field.validation.required, maxLength: field.validation.maxLength, minLength: field.validation.minLength, min: field.validation.min, max: field.validation.max } : {};
   switch (field.type) {
@@ -43,6 +46,7 @@ export function FormFieldRenderer({
           <Switch {...accessibility}
             id={field.name}
             checked={!!value}
+            disabled={disabled}
             onCheckedChange={(checked) => onChange(field.name, checked)}
           />
         </div>
@@ -52,9 +56,13 @@ export function FormFieldRenderer({
       return null;
 
     case "icon":
-    case "select":
+    case "select": {
       const isIconField = field.type === "icon" || field.name === "icon";
-      const options = field.options || [];
+      const allOptions = field.options || [];
+      const parentValue = field.optionsDependsOn ? formValues[field.optionsDependsOn] : undefined;
+      const options = field.optionsDependsOn
+        ? allOptions.filter((option) => option.parentValue === parentValue)
+        : allOptions;
       const selectedOption = options.find(
         (opt) => opt.value?.toString() === value?.toString()
       );
@@ -69,6 +77,7 @@ export function FormFieldRenderer({
         <div className="grid gap-2">
           <Label htmlFor={field.name}>{field.label}</Label>
           <Select
+            disabled={disabled}
             value={value?.toString() || ""}
             onValueChange={(val) => onChange(field.name, val)}
           >
@@ -93,7 +102,7 @@ export function FormFieldRenderer({
                     : null;
 
                 return (
-                  <SelectItem key={opt.value} value={opt.value?.toString()}>
+                  <SelectItem key={opt.value} value={opt.value?.toString()} disabled={opt.disabled}>
                     <div className="flex items-center gap-2">
                       {OptionIcon ? <OptionIcon className="h-4 w-4" /> : null}
                       <span>{opt.label}</span>
@@ -106,6 +115,7 @@ export function FormFieldRenderer({
           <FieldError id={`${field.name}-error`} errors={fieldErrors} />
         </div>
       );
+    }
 
     case "relation": {
       const rel = field.relation;
@@ -130,6 +140,7 @@ export function FormFieldRenderer({
       // Single select
       const isHierarchical = isHierarchicalData(items);
       const isParentField = field.name.toLowerCase().includes("parent");
+      const allowRoot = rel.allowRoot !== false;
 
       let displayOptions: Array<{ value: string; label: string; disabled?: boolean }> = [];
       if (isHierarchical) {
@@ -151,7 +162,7 @@ export function FormFieldRenderer({
 
       const selectValue =
         value == null || value === ""
-          ? isParentField
+          ? isParentField && allowRoot
             ? "__none__"
             : ""
           : String(value);
@@ -171,9 +182,9 @@ export function FormFieldRenderer({
               />
             </SelectTrigger>
             <SelectContent>
-              {isParentField && (
+              {isParentField && allowRoot && (
                 <SelectItem value="__none__">
-                  -- Không có (Phòng ban cấp cao nhất / Root) --
+                  -- None (top-level department) --
                 </SelectItem>
               )}
               {displayOptions.map((opt) => (
@@ -199,6 +210,7 @@ export function FormFieldRenderer({
           <Input {...accessibility} {...constraints}
             id={field.name}
             type="number"
+            disabled={disabled}
             className={errorClass}
             value={value ?? ""}
             onChange={(e) =>
@@ -220,6 +232,7 @@ export function FormFieldRenderer({
           <Input {...accessibility} {...constraints}
             id={field.name}
             type="date"
+            disabled={disabled}
             className={errorClass}
             value={value || ""}
             onChange={(e) => onChange(field.name, e.target.value)}
@@ -234,6 +247,7 @@ export function FormFieldRenderer({
           <Label htmlFor={field.name}>{field.label}</Label>
           <Input {...accessibility} {...constraints}
             id={field.name}
+            disabled={disabled}
             type="password"
             className={errorClass}
             value={value || ""}
@@ -251,6 +265,7 @@ export function FormFieldRenderer({
           <Label htmlFor={field.name}>{field.label}</Label>
           <Textarea {...accessibility} {...constraints}
             id={field.name}
+            disabled={disabled}
             className={errorClass}
             value={value || ""}
             onChange={(e) => onChange(field.name, e.target.value)}
@@ -268,6 +283,7 @@ export function FormFieldRenderer({
           <Label htmlFor={field.name}>{field.label}</Label>
           <Input {...accessibility} {...constraints}
             id={field.name}
+            disabled={disabled}
             className={errorClass}
             value={value || ""}
             onChange={(e) => onChange(field.name, e.target.value)}

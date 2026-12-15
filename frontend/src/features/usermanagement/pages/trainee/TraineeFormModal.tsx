@@ -12,10 +12,9 @@ import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, } from "@/shared/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
-import { Textarea } from "@/shared/components/ui/textarea";
 import { extractApiErrorMessage } from "@/shared/utils/error.utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Award, CheckCircle2, GraduationCap, Loader2, User, UserPlus, } from "lucide-react";
+import { AlertCircle, CheckCircle2, GraduationCap, Loader2, User, UserPlus, } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -40,7 +39,6 @@ export function TraineeFormModal({
   const [formError, setFormError] = useState<string | null>(null);
 
   // Form states
-  const [traineeCode, setTraineeCode] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [personalEmail, setPersonalEmail] = useState("");
@@ -49,8 +47,7 @@ export function TraineeFormModal({
   const [gender, setGender] = useState("MALE");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [nationalId, setNationalId] = useState("");
-  const [cardId, setCardId] = useState("");
-  const [fptAccount, setFptAccount] = useState("");
+  const [account, setAccount] = useState("");
   const [address, setAddress] = useState("");
   const [gitlabUsername, setGitlabUsername] = useState("");
 
@@ -58,22 +55,13 @@ export function TraineeFormModal({
   const [university, setUniversity] = useState("");
   const [faculty, setFaculty] = useState("");
   const [major, setMajor] = useState("");
-  const [universityGpa, setUniversityGpa] = useState<string>("");
-  const [graduationYear, setGraduationYear] = useState<string>("");
-  const [foreignLanguage, setForeignLanguage] = useState("");
-
-  // Entry Information (S037)
-  const [toeicScore, setToeicScore] = useState<string>("");
-  const [englishCommunicationSkill, setEnglishCommunicationSkill] = useState("");
-  const [technicalSkill, setTechnicalSkill] = useState("");
-  const [interviewResult, setInterviewResult] = useState("");
-  const [interviewRank, setInterviewRank] = useState("");
+  const [gpa, setGpa] = useState<string>("");
+  const [graduationDate, setGraduationDate] = useState<string>("");
 
   useEffect(() => {
     if (open) {
       setFormError(null);
       if (traineeToEdit) {
-        setTraineeCode(traineeToEdit.traineeCode || "");
         setFullName(traineeToEdit.fullName || "");
         setEmail(traineeToEdit.email || "");
         setPersonalEmail(traineeToEdit.personalEmail || "");
@@ -84,38 +72,17 @@ export function TraineeFormModal({
         setGender(traineeToEdit.gender || "MALE");
         setDateOfBirth(traineeToEdit.dateOfBirth || "");
         setNationalId(traineeToEdit.nationalId || "");
-        setCardId(traineeToEdit.cardId || "");
-        setFptAccount(traineeToEdit.fptAccount || "");
+        setAccount(traineeToEdit.account || "");
         setAddress(traineeToEdit.address || "");
         setGitlabUsername(traineeToEdit.gitlabUsername || "");
 
         setUniversity(traineeToEdit.university || "");
         setFaculty(traineeToEdit.faculty || "");
         setMajor(traineeToEdit.major || "");
-        setUniversityGpa(
-          traineeToEdit.universityGpa != null
-            ? String(traineeToEdit.universityGpa)
-            : ""
-        );
-        setGraduationYear(
-          traineeToEdit.graduationYear != null
-            ? String(traineeToEdit.graduationYear)
-            : ""
-        );
-        setForeignLanguage(traineeToEdit.foreignLanguage || "");
-
-        setToeicScore(
-          traineeToEdit.toeicScore != null ? String(traineeToEdit.toeicScore) : ""
-        );
-        setEnglishCommunicationSkill(
-          traineeToEdit.englishCommunicationSkill || ""
-        );
-        setTechnicalSkill(traineeToEdit.technicalSkill || "");
-        setInterviewResult(traineeToEdit.interviewResult || "");
-        setInterviewRank(traineeToEdit.interviewRank || "");
+        setGpa(traineeToEdit.gpa != null ? String(traineeToEdit.gpa) : "");
+        setGraduationDate(traineeToEdit.graduationDate || "");
       } else {
         // Reset defaults
-        setTraineeCode("");
         setFullName("");
         setEmail("");
         setPersonalEmail("");
@@ -124,23 +91,15 @@ export function TraineeFormModal({
         setGender("MALE");
         setDateOfBirth("");
         setNationalId("");
-        setCardId("");
-        setFptAccount("");
+        setAccount("");
         setAddress("");
         setGitlabUsername("");
 
         setUniversity("");
         setFaculty("");
         setMajor("");
-        setUniversityGpa("");
-        setGraduationYear("");
-        setForeignLanguage("");
-
-        setToeicScore("");
-        setEnglishCommunicationSkill("");
-        setTechnicalSkill("");
-        setInterviewResult("");
-        setInterviewRank("");
+        setGpa("");
+        setGraduationDate("");
       }
     }
   }, [open, traineeToEdit]);
@@ -148,7 +107,6 @@ export function TraineeFormModal({
   const saveMutation = useMutation({
     mutationFn: async () => {
       const payload: TraineeSaveRequest = {
-        traineeCode: traineeCode.trim(),
         fullName: fullName.trim(),
         email: email.trim(),
         personalEmail: personalEmail.trim() || undefined,
@@ -157,24 +115,15 @@ export function TraineeFormModal({
         gender,
         dateOfBirth: dateOfBirth || undefined,
         nationalId: nationalId.trim() || undefined,
-        cardId: cardId.trim() || undefined,
-        fptAccount: fptAccount.trim() || undefined,
+        account: account.trim() || undefined,
         address: address.trim() || undefined,
         gitlabUsername: gitlabUsername.trim() || undefined,
 
         university: university.trim() || undefined,
         faculty: faculty.trim() || undefined,
         major: major.trim() || undefined,
-        universityGpa: universityGpa ? Number(universityGpa) : undefined,
-        graduationYear: graduationYear ? Number(graduationYear) : undefined,
-        foreignLanguage: foreignLanguage.trim() || undefined,
-
-        // Entry Info fields (S037)
-        toeicScore: toeicScore ? Number(toeicScore) : undefined,
-        englishCommunicationSkill: englishCommunicationSkill.trim() || undefined,
-        technicalSkill: technicalSkill.trim() || undefined,
-        interviewResult: interviewResult.trim() || undefined,
-        interviewRank: interviewRank.trim() || undefined,
+        gpa: gpa ? Number(gpa) : undefined,
+        graduationDate: graduationDate.trim() || undefined,
       };
 
       if (isEditMode && traineeToEdit?.id) {
@@ -185,8 +134,8 @@ export function TraineeFormModal({
     onSuccess: (saved) => {
       toast.success(
         isEditMode
-          ? `Updated profile for trainee ${fullName || traineeCode}.`
-          : `Created new trainee ${fullName || traineeCode} successfully.`
+          ? `Updated profile for trainee ${fullName || account || email}.`
+          : `Created new trainee ${fullName || account || email} successfully.`
       );
       void queryClient.invalidateQueries({ queryKey: traineeQueryKeys.all });
       onSuccess(saved);
@@ -205,7 +154,7 @@ export function TraineeFormModal({
     e.preventDefault();
     setFormError(null);
     if (saveMutation.isPending) return;
-    const errors = validateForm({ traineeCode, fullName, email, personalEmail, phone, nationalId, cardId, fptAccount, address, university, faculty, major, universityGpa, toeicScore, gitlabUsername }, traineeFormRules);
+    const errors = validateForm({ fullName, email, personalEmail, phone, nationalId, account, address, university, faculty, major, gpa, graduationDate, gitlabUsername }, traineeFormRules);
     validation.setErrors(errors);
     if (Object.keys(errors).length) {
       setActiveTab(traineeErrorTab(Object.keys(errors)[0]));
@@ -214,11 +163,6 @@ export function TraineeFormModal({
       return;
     }
 
-    if (!traineeCode.trim()) {
-      setFormError("Trainee Code is required.");
-      setActiveTab("personal");
-      return;
-    }
     if (!fullName.trim()) {
       setFormError("Full Name is required.");
       setActiveTab("personal");
@@ -245,8 +189,8 @@ export function TraineeFormModal({
             </div>
             <DialogDescription>
               {isEditMode
-                ? "Update personal, academic, and entry evaluation information for this trainee."
-                : "Register a new trainee into the Academy system with full personal and entry records."}
+                ? "Update personal and academic information for this trainee."
+                : "Register a new trainee into the Academy system with personal and academic records."}
             </DialogDescription>
           </DialogHeader><FormBody tabIndex={-1} className="px-1"><FormValidationSummary errors={validation.errors} />
 
@@ -259,7 +203,7 @@ export function TraineeFormModal({
 
           <div className="flex-1  px-6 py-2">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-3 mb-4">
+              <TabsList className="grid w-full grid-cols-2 mb-4">
                 <TabsTrigger value="personal" className="flex items-center gap-1.5 text-xs">
                   <User className="h-3.5 w-3.5" />
                   <span>Personal (S036)</span>
@@ -268,26 +212,11 @@ export function TraineeFormModal({
                   <GraduationCap className="h-3.5 w-3.5" />
                   <span>Academic</span>
                 </TabsTrigger>
-                <TabsTrigger value="entry" className="flex items-center gap-1.5 text-xs">
-                  <Award className="h-3.5 w-3.5" />
-                  <span>Entry Info (S037)</span>
-                </TabsTrigger>
               </TabsList>
 
               {/* TAB 1: PERSONAL INFO */}
               <TabsContent value="personal" className="space-y-4 pt-1">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="trainee-code">Trainee Code *</Label>
-                    <Input name="traineeCode" aria-invalid={!!validation.errors["traineeCode"]?.length} aria-describedby={validation.errors["traineeCode"]?.length ? "traineeCode-error" : undefined} maxLength={traineeFormRules["traineeCode"]?.maxLength} min={traineeFormRules["traineeCode"]?.min} max={traineeFormRules["traineeCode"]?.max}
-                      id="trainee-code"
-                      placeholder="e.g. TRN00123"
-                      value={traineeCode}
-                      onChange={(e) => { setTraineeCode(e.target.value); validation.clear("traineeCode"); }}
-                      required
-                    /><FieldError id="traineeCode-error" errors={validation.errors["traineeCode"]} />
-                  </div>
-
                   <div className="space-y-1.5">
                     <Label htmlFor="full-name">Full Name *</Label>
                     <Input name="fullName" aria-invalid={!!validation.errors["fullName"]?.length} aria-describedby={validation.errors["fullName"]?.length ? "fullName-error" : undefined} maxLength={traineeFormRules["fullName"]?.maxLength} min={traineeFormRules["fullName"]?.min} max={traineeFormRules["fullName"]?.max}
@@ -385,23 +314,13 @@ export function TraineeFormModal({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="card-id">Card / Badge ID</Label>
-                    <Input name="cardId" aria-invalid={!!validation.errors["cardId"]?.length} aria-describedby={validation.errors["cardId"]?.length ? "cardId-error" : undefined} maxLength={traineeFormRules["cardId"]?.maxLength} min={traineeFormRules["cardId"]?.min} max={traineeFormRules["cardId"]?.max}
-                      id="card-id"
-                      placeholder="Employee or Card ID"
-                      value={cardId}
-                      onChange={(e) => { setCardId(e.target.value); validation.clear("cardId"); }}
-                    /><FieldError id="cardId-error" errors={validation.errors["cardId"]} />
-                  </div>
-
-                  <div className="space-y-1.5">
                     <Label htmlFor="fpt-acc">FPT Account</Label>
-                    <Input name="fptAccount" aria-invalid={!!validation.errors["fptAccount"]?.length} aria-describedby={validation.errors["fptAccount"]?.length ? "fptAccount-error" : undefined} maxLength={traineeFormRules["fptAccount"]?.maxLength} min={traineeFormRules["fptAccount"]?.min} max={traineeFormRules["fptAccount"]?.max}
+                    <Input name="account" aria-invalid={!!validation.errors["account"]?.length} aria-describedby={validation.errors["account"]?.length ? "account-error" : undefined} maxLength={traineeFormRules["account"]?.maxLength} min={traineeFormRules["account"]?.min} max={traineeFormRules["account"]?.max}
                       id="fpt-acc"
                       placeholder="e.g. Anv12"
-                      value={fptAccount}
-                      onChange={(e) => { setFptAccount(e.target.value); validation.clear("fptAccount"); }}
-                    /><FieldError id="fptAccount-error" errors={validation.errors["fptAccount"]} />
+                      value={account}
+                      onChange={(e) => { setAccount(e.target.value); validation.clear("account"); }}
+                    /><FieldError id="account-error" errors={validation.errors["account"]} />
                   </div>
 
                   <div className="space-y-1.5">
@@ -461,106 +380,27 @@ export function TraineeFormModal({
 
                   <div className="space-y-1.5">
                     <Label htmlFor="gpa-val">University GPA (4.0 scale)</Label>
-                    <Input name="universityGpa" aria-invalid={!!validation.errors["universityGpa"]?.length} aria-describedby={validation.errors["universityGpa"]?.length ? "universityGpa-error" : undefined} maxLength={traineeFormRules["universityGpa"]?.maxLength}
+                    <Input name="gpa" aria-invalid={!!validation.errors["gpa"]?.length} aria-describedby={validation.errors["gpa"]?.length ? "gpa-error" : undefined} maxLength={traineeFormRules["gpa"]?.maxLength}
                       id="gpa-val"
                       type="number"
                       step="0.01"
                       min="0"
                       max="4.0"
                       placeholder="e.g. 3.45"
-                      value={universityGpa}
-                      onChange={(e) => { setUniversityGpa(e.target.value); validation.clear("universityGpa"); }}
-                    /><FieldError id="universityGpa-error" errors={validation.errors["universityGpa"]} />
+                      value={gpa}
+                      onChange={(e) => { setGpa(e.target.value); validation.clear("gpa"); }}
+                    /><FieldError id="gpa-error" errors={validation.errors["gpa"]} />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="grad-year">Graduation Year</Label>
-                    <Input name="graduationYear" aria-invalid={!!validation.errors["graduationYear"]?.length} aria-describedby={validation.errors["graduationYear"]?.length ? "graduationYear-error" : undefined} maxLength={traineeFormRules["graduationYear"]?.maxLength} min={traineeFormRules["graduationYear"]?.min} max={traineeFormRules["graduationYear"]?.max}
-                      id="grad-year"
-                      type="number"
-                      placeholder="e.g. 2025"
-                      value={graduationYear}
-                      onChange={(e) => { setGraduationYear(e.target.value); validation.clear("graduationYear"); }}
-                    /><FieldError id="graduationYear-error" errors={validation.errors["graduationYear"]} />
+                    <Label htmlFor="grad-date">Graduation Date</Label>
+                    <Input name="graduationDate" aria-invalid={!!validation.errors["graduationDate"]?.length} aria-describedby={validation.errors["graduationDate"]?.length ? "graduationDate-error" : undefined} maxLength={traineeFormRules["graduationDate"]?.maxLength} min={traineeFormRules["graduationDate"]?.min} max={traineeFormRules["graduationDate"]?.max}
+                      id="grad-date"
+                      placeholder="e.g. 2025 or 2025-06"
+                      value={graduationDate}
+                      onChange={(e) => { setGraduationDate(e.target.value); validation.clear("graduationDate"); }}
+                    /><FieldError id="graduationDate-error" errors={validation.errors["graduationDate"]} />
                   </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="lang-skills">Foreign Languages</Label>
-                    <Input name="foreignLanguage" aria-invalid={!!validation.errors["foreignLanguage"]?.length} aria-describedby={validation.errors["foreignLanguage"]?.length ? "foreignLanguage-error" : undefined} maxLength={traineeFormRules["foreignLanguage"]?.maxLength} min={traineeFormRules["foreignLanguage"]?.min} max={traineeFormRules["foreignLanguage"]?.max}
-                      id="lang-skills"
-                      placeholder="e.g. English, Japanese N3"
-                      value={foreignLanguage}
-                      onChange={(e) => { setForeignLanguage(e.target.value); validation.clear("foreignLanguage"); }}
-                    /><FieldError id="foreignLanguage-error" errors={validation.errors["foreignLanguage"]} />
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* TAB 3: ENTRY INFO (S037) */}
-              <TabsContent value="entry" className="space-y-4 pt-1">
-                <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground">
-                  Record official entry evaluation scores and interview ratings according to FAMS S037 standard.
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="toeic-score">TOEIC Score (0 - 990)</Label>
-                    <Input name="toeicScore" aria-invalid={!!validation.errors["toeicScore"]?.length} aria-describedby={validation.errors["toeicScore"]?.length ? "toeicScore-error" : undefined} maxLength={traineeFormRules["toeicScore"]?.maxLength}
-                      id="toeic-score"
-                      type="number"
-                      min="0"
-                      max="990"
-                      placeholder="e.g. 750"
-                      value={toeicScore}
-                      onChange={(e) => { setToeicScore(e.target.value); validation.clear("toeicScore"); }}
-                    /><FieldError id="toeicScore-error" errors={validation.errors["toeicScore"]} />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="interview-rank">Interview Rank</Label>
-                    <Select value={interviewRank} onValueChange={setInterviewRank}>
-                      <SelectTrigger id="interview-rank">
-                        <SelectValue placeholder="Select rank (A/B/C/D)" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="A">Rank A (Excellent)</SelectItem>
-                        <SelectItem value="B">Rank B (Good)</SelectItem>
-                        <SelectItem value="C">Rank C (Average)</SelectItem>
-                        <SelectItem value="D">Rank D (Below Average)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="english-comm">English Communication Skill</Label>
-                    <Input name="englishCommunicationSkill" aria-invalid={!!validation.errors["englishCommunicationSkill"]?.length} aria-describedby={validation.errors["englishCommunicationSkill"]?.length ? "englishCommunicationSkill-error" : undefined} maxLength={traineeFormRules["englishCommunicationSkill"]?.maxLength} min={traineeFormRules["englishCommunicationSkill"]?.min} max={traineeFormRules["englishCommunicationSkill"]?.max}
-                      id="english-comm"
-                      placeholder="e.g. Fluent, Intermediate, Confident"
-                      value={englishCommunicationSkill}
-                      onChange={(e) => { setEnglishCommunicationSkill(e.target.value); validation.clear("englishCommunicationSkill"); }}
-                    /><FieldError id="englishCommunicationSkill-error" errors={validation.errors["englishCommunicationSkill"]} />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="interview-res">Interview Result</Label>
-                    <Input name="interviewResult" aria-invalid={!!validation.errors["interviewResult"]?.length} aria-describedby={validation.errors["interviewResult"]?.length ? "interviewResult-error" : undefined} maxLength={traineeFormRules["interviewResult"]?.maxLength} min={traineeFormRules["interviewResult"]?.min} max={traineeFormRules["interviewResult"]?.max}
-                      id="interview-res"
-                      placeholder="e.g. Passed, Conditional Pass"
-                      value={interviewResult}
-                      onChange={(e) => { setInterviewResult(e.target.value); validation.clear("interviewResult"); }}
-                    /><FieldError id="interviewResult-error" errors={validation.errors["interviewResult"]} />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="tech-skill">Technical Skill Assessment</Label>
-                  <Textarea name="technicalSkill" aria-invalid={!!validation.errors["technicalSkill"]?.length} aria-describedby={validation.errors["technicalSkill"]?.length ? "technicalSkill-error" : undefined} maxLength={traineeFormRules["technicalSkill"]?.maxLength}
-                    id="tech-skill"
-                    placeholder="Enter assessed technologies or notes (e.g. Java Core, OOP, Spring Boot, MySQL, RESTful API)..."
-                    value={technicalSkill}
-                    onChange={(e) => { setTechnicalSkill(e.target.value); validation.clear("technicalSkill"); }}
-                    rows={3}
-                  /><FieldError id="technicalSkill-error" errors={validation.errors["technicalSkill"]} />
                 </div>
               </TabsContent>
             </Tabs>

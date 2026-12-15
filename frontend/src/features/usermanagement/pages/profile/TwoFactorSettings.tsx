@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { getApiErrorMessage } from "@/shared/utils/api-error.utils";
 import { twoFactorApi } from "@/shared/auth/api/auth.api";
 import type { TwoFactorSetupResponse, TwoFactorStatusResponse } from "@/shared/auth/types/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -19,7 +20,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-export const TwoFactorSettings: React.FC = () => {
+export const TwoFactorSettings: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const [status, setStatus] = useState<TwoFactorStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -53,7 +54,7 @@ export const TwoFactorSettings: React.FC = () => {
       setLoading(true);
       const res = await twoFactorApi.getStatus();
       setStatus(res);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to load 2FA status:", err);
     } finally {
       setLoading(false);
@@ -73,8 +74,8 @@ export const TwoFactorSettings: React.FC = () => {
       const res = await twoFactorApi.setup();
       setSetupData(res);
       setSetupModalOpen(true);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to initialize 2FA setup");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to initialize 2FA setup"));
     } finally {
       setSetupLoading(false);
     }
@@ -97,8 +98,8 @@ export const TwoFactorSettings: React.FC = () => {
       setBackupCodesModalOpen(true);
       toast.success("Two-Factor Authentication enabled successfully!");
       loadStatus();
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || "Invalid verification code. Please try again.";
+    } catch (err: unknown) {
+      const msg = getApiErrorMessage(err, "Invalid verification code. Please try again.");
       setSetupError(msg);
       setSetupCode("");
     } finally {
@@ -121,8 +122,8 @@ export const TwoFactorSettings: React.FC = () => {
       setDisableCode("");
       toast.success("Two-Factor Authentication disabled");
       loadStatus();
-    } catch (err: any) {
-      setDisableError(err?.response?.data?.message || "Invalid code. Could not disable 2FA.");
+    } catch (err: unknown) {
+      setDisableError(getApiErrorMessage(err, "Invalid code. Could not disable 2FA."));
     } finally {
       setDisableLoading(false);
     }
@@ -145,8 +146,8 @@ export const TwoFactorSettings: React.FC = () => {
       setBackupCodesModalOpen(true);
       toast.success("New backup codes generated!");
       loadStatus();
-    } catch (err: any) {
-      setRegenError(err?.response?.data?.message || "Invalid verification code.");
+    } catch (err: unknown) {
+      setRegenError(getApiErrorMessage(err, "Invalid verification code."));
     } finally {
       setRegenLoading(false);
     }
@@ -182,96 +183,204 @@ export const TwoFactorSettings: React.FC = () => {
 
   return (
     <>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-base">Two-Factor Authentication (2FA)</CardTitle>
-              {loading ? (
-                <Badge variant="outline" className="text-xs">Loading...</Badge>
-              ) : status?.enabled ? (
-                <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-xs flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3" /> Enabled
-                </Badge>
-              ) : (
-                <Badge variant="secondary" className="text-xs flex items-center gap-1">
-                  <ShieldAlert className="h-3 w-3 text-muted-foreground" /> Disabled
-                </Badge>
+      {compact ? (
+        <Card className="gap-3 py-3.5 shadow-xs">
+          <CardContent className="px-4">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3 min-w-0">
+                <div
+                  className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border ${
+                    status?.enabled
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      : "bg-muted/60 text-muted-foreground"
+                  }`}
+                >
+                  {status?.enabled ? (
+                    <ShieldCheck className="size-4" />
+                  ) : (
+                    <Shield className="size-4" />
+                  )}
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold leading-none text-foreground">
+                      Two-Factor Authentication (2FA)
+                    </h3>
+                    {loading ? (
+                      <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                        Loading...
+                      </Badge>
+                    ) : status?.enabled ? (
+                      <Badge
+                        variant="default"
+                        className="bg-emerald-600 hover:bg-emerald-700 px-1.5 py-0 text-[10px] flex items-center gap-1"
+                      >
+                        <ShieldCheck className="size-3" /> Enabled
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" className="px-1.5 py-0 text-[10px] flex items-center gap-1">
+                        <ShieldAlert className="size-3 text-muted-foreground" /> Disabled
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {loading ? (
+                      "Checking 2FA status..."
+                    ) : status?.enabled ? (
+                      <>
+                        Secured via authenticator app •{" "}
+                        <span className="font-semibold text-foreground">
+                          {status.remainingBackupCodes}
+                        </span>{" "}
+                        backup recovery codes remaining.
+                      </>
+                    ) : (
+                      "Require an authenticator code (Google Authenticator, Authy) when signing in."
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {!loading && (
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {status?.enabled ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setRegenError("");
+                          setRegenCode("");
+                          setRegenModalOpen(true);
+                        }}
+                        className="h-8 text-xs"
+                      >
+                        <RefreshCw className="mr-1.5 size-3.5" /> Backup Codes
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => {
+                          setDisableError("");
+                          setDisableCode("");
+                          setDisableModalOpen(true);
+                        }}
+                        className="h-8 text-xs"
+                      >
+                        <ShieldAlert className="mr-1.5 size-3.5" /> Disable 2FA
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      type="button"
+                      onClick={handleStartSetup}
+                      disabled={setupLoading}
+                      className="h-8 text-xs"
+                      size="sm"
+                    >
+                      <ShieldCheck className="mr-1.5 size-3.5" />
+                      {setupLoading ? "Initializing..." : "Enable 2FA"}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
-            <CardDescription>
-              Protect your account by requiring an authenticator code (Google Authenticator, Authy) upon sign in.
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="py-4 text-center text-sm text-muted-foreground">Checking 2FA status...</div>
-          ) : status?.enabled ? (
-            <div className="space-y-4">
-              <div className="rounded-lg border bg-emerald-500/5 p-4 flex items-start gap-3">
-                <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-foreground">Your account is secured with Two-Factor Authentication</p>
-                  <p className="text-xs text-muted-foreground">
-                    You have <span className="font-semibold text-foreground">{status.remainingBackupCodes}</span> backup recovery codes remaining.
-                  </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-base">Two-Factor Authentication (2FA)</CardTitle>
+                {loading ? (
+                  <Badge variant="outline" className="text-xs">Loading...</Badge>
+                ) : status?.enabled ? (
+                  <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-xs flex items-center gap-1">
+                    <ShieldCheck className="h-3 w-3" /> Enabled
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary" className="text-xs flex items-center gap-1">
+                    <ShieldAlert className="h-3 w-3 text-muted-foreground" /> Disabled
+                  </Badge>
+                )}
+              </div>
+              <CardDescription>
+                Protect your account by requiring an authenticator code (Google Authenticator, Authy) upon sign in.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="py-4 text-center text-sm text-muted-foreground">Checking 2FA status...</div>
+            ) : status?.enabled ? (
+              <div className="space-y-4">
+                <div className="rounded-lg border bg-emerald-500/5 p-4 flex items-start gap-3">
+                  <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-foreground">Your account is secured with Two-Factor Authentication</p>
+                    <p className="text-xs text-muted-foreground">
+                      You have <span className="font-semibold text-foreground">{status.remainingBackupCodes}</span> backup recovery codes remaining.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setRegenError("");
+                      setRegenCode("");
+                      setRegenModalOpen(true);
+                    }}
+                    className="text-xs"
+                  >
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Regenerate Backup Codes
+                  </Button>
+
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      setDisableError("");
+                      setDisableCode("");
+                      setDisableModalOpen(true);
+                    }}
+                    className="text-xs"
+                  >
+                    <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Disable 2FA
+                  </Button>
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setRegenError("");
-                    setRegenCode("");
-                    setRegenModalOpen(true);
-                  }}
-                  className="text-xs"
-                >
-                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Regenerate Backup Codes
-                </Button>
-
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => {
-                    setDisableError("");
-                    setDisableCode("");
-                    setDisableModalOpen(true);
-                  }}
-                  className="text-xs"
-                >
-                  <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Disable 2FA
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="rounded-lg border bg-muted/40 p-4 flex items-start gap-3">
-                <Shield className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-foreground">Two-factor authentication is not yet enabled</p>
-                  <p className="text-xs text-muted-foreground">
-                    Adding a second layer of defense significantly increases your account security against unauthorized access.
-                  </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-lg border bg-muted/40 p-4 flex items-start gap-3">
+                  <Shield className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-foreground">Two-factor authentication is not yet enabled</p>
+                    <p className="text-xs text-muted-foreground">
+                      Adding a second layer of defense significantly increases your account security against unauthorized access.
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <Button
-                onClick={handleStartSetup}
-                disabled={setupLoading}
-                className="text-xs"
-                size="sm"
-              >
-                <ShieldCheck className="mr-1.5 h-4 w-4" />
-                {setupLoading ? "Initializing..." : "Enable Two-Factor Authentication"}
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                <Button
+                  onClick={handleStartSetup}
+                  disabled={setupLoading}
+                  className="text-xs"
+                  size="sm"
+                >
+                  <ShieldCheck className="mr-1.5 h-4 w-4" />
+                  {setupLoading ? "Initializing..." : "Enable Two-Factor Authentication"}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Setup 2FA Modal */}
       <Modal

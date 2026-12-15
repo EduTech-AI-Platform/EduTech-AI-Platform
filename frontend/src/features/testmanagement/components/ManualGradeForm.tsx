@@ -63,7 +63,7 @@ export function ManualGradeForm({
     <form
       onSubmit={submit}
       className="space-y-3 rounded-lg border bg-muted/20 p-4"
-      aria-label={"Grade question " + (item.orderIndex + 1)}
+      aria-label={"Grade question " + item.orderIndex}
     >
       <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
         <div className="space-y-1.5">

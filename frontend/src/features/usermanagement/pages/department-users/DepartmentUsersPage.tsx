@@ -22,14 +22,22 @@ import {
   GitFork,
 } from "lucide-react";
 import { toast } from "sonner";
-import { HierarchySidebar } from "@/shared/components/hierarchy";
-import type { EntitySchema } from "@/shared/types";
+import { OrganizationSidebar } from "../location-department/components/OrganizationSidebar";
+import type { EntitySchema, PageResponse, Pagination } from "@/shared/types";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { Switch } from "@/shared/components/ui/switch";
 import { Label } from "@/shared/components/ui/label";
+import { useSearchParams } from "react-router-dom";
 
 const SUB_DEPARTMENT = "Sub-department";
+
+const getDepartmentId = (department: DepartmentDTO) => department.id!;
+const getParentId = (department: DepartmentDTO) => department.parentDepartmentId;
+const getDepartmentLabel = (department: DepartmentDTO) => department.name || department.code || "";
+const matchDepartment = (department: DepartmentDTO, term: string) =>
+  Boolean(department.name?.toLowerCase().includes(term) || department.code?.toLowerCase().includes(term) ||
+    department.locationName?.toLowerCase().includes(term));
 
 type DepartmentUserRow = UserDTO & { fullName: string; membershipType: string };
 
@@ -44,32 +52,47 @@ function isDirectMember(user: UserDTO, departmentId: number | null): boolean {
 
 export default function DepartmentUsersPage() {
   const queryClient = useQueryClient();
-  const { hasAnyPermission } = usePermissions();
-  // Same authorities the backend requires for POST /departments/{id}/users
-  const canManageMembers = hasAnyPermission(["DEPARTMENT_UPDATE", "USER_UPDATE"]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedDepartmentId = Number(searchParams.get("departmentId"));
+  const { hasPermission, user, access } = usePermissions();
+  const canManageMembers = hasPermission("DEPARTMENT_UPDATE") || hasPermission("USER_UPDATE");
+  const scopeCacheKey = `${user.email ?? "unknown"}-${JSON.stringify({
+    userRead: access?.permissionScopes?.USER_READ ?? null,
+    departmentRead: access?.permissionScopes?.DEPARTMENT_READ ?? null,
+    departmentUpdate: access?.permissionScopes?.DEPARTMENT_UPDATE ?? null,
+    userUpdate: access?.permissionScopes?.USER_UPDATE ?? null,
+  })}`;
 
   // Selected Department state
-  const [selectedDeptId, setSelectedDeptId] = useState<number | null>(null);
+  const [selectedDeptIdOverride, setSelectedDeptIdOverride] = useState<number | null | undefined>(undefined);
   // When on, members of every sub-department are listed too (read-only rows).
   const [includeSubDepartments, setIncludeSubDepartments] = useState(true);
 
   // Modal states
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
-  const [userToRemove, setUserToRemove] = useState<UserDTO | null>(null);
+  const [userToRemove, setUserToRemove] = useState<DepartmentUserRow | null>(null);
   const [isBulkRemove, setIsBulkRemove] = useState(false);
 
   // 1. Fetch all departments for Left Column hierarchy
   const { data: deptData, isLoading: deptLoading, refetch: refetchDepts } = useQuery({
-    queryKey: ["department-list-all"],
+    queryKey: ["department-list-all", scopeCacheKey],
     queryFn: () =>
       departmentApi.getPage({ page: 0, size: 500, sort: "name,asc" }),
   });
 
   const departments: DepartmentDTO[] = useMemo(() => {
-    return (deptData?.content ?? (deptData as any)?.items ?? []) as DepartmentDTO[];
+    return deptData?.content ?? deptData?.items ?? [];
   }, [deptData]);
 
-  // No department is pre-selected: the user picks one from the (collapsed) tree.
+  const selectedDeptId = selectedDeptIdOverride !== undefined
+    ? selectedDeptIdOverride
+    : Number.isFinite(requestedDepartmentId)
+        && requestedDepartmentId > 0
+        && departments.some((department) => Number(department.id) === requestedDepartmentId)
+      ? requestedDepartmentId
+      : null;
+
+  // No department is pre-selected unless a dashboard link requested one.
   const selectedDepartment = useMemo(() => {
     return departments.find((d) => Number(d.id) === selectedDeptId) || null;
   }, [departments, selectedDeptId]);
@@ -78,12 +101,12 @@ export default function DepartmentUsersPage() {
   const departmentUserSchema = useMemo<EntitySchema>(
     () => ({
       // The flag is part of the name because ProTable keys its query cache by entityName.
-      entityName: `department-users-${selectedDeptId ?? "none"}-${includeSubDepartments ? "tree" : "direct"}`,
+      entityName: `department-users-${scopeCacheKey}-${selectedDeptId ?? "none"}-${includeSubDepartments ? "tree" : "direct"}`,
       idField: "id",
       fields: [
         {
-          name: "userCode",
-          label: "User Code",
+          name: "account",
+          label: "Account",
           type: "text",
           sortable: true,
           bold: true,
@@ -152,31 +175,41 @@ export default function DepartmentUsersPage() {
         },
       ],
     }),
-    [selectedDeptId, includeSubDepartments]
+    [scopeCacheKey, selectedDeptId, includeSubDepartments]
   );
 
   // ProTable API adapter
   const tableApi = useMemo(
     () => ({
-      getPage: async (pagination: any, search?: string) => {
-        if (!selectedDeptId) {
+      getPage: async (pagination: Pagination, search?: string): Promise<PageResponse<DepartmentUserRow>> => {
+        const page = pagination.page ?? 0;
+        const size = pagination.size ?? 10;
+        if (!selectedDeptId || !departments.some((department) => Number(department.id) === selectedDeptId)) {
           return {
             content: [],
+            items: [],
+            page,
+            size,
             totalElements: 0,
             totalPages: 0,
-            number: 0,
-            size: pagination.size,
+            hasNext: false,
+            hasPrevious: false,
           };
         }
+        const sortEntries = Array.isArray(pagination.sort)
+          ? pagination.sort
+          : pagination.sort
+            ? [pagination.sort]
+            : [];
         const res = await departmentUserApi.getDepartmentUsers(selectedDeptId, {
           search: search?.trim() || undefined,
-          page: pagination.page,
-          size: pagination.size,
-          sort: pagination.sort?.[0],
+          page,
+          size,
+          sort: sortEntries[0],
           includeSubDepartments: includeSubDepartments || undefined,
         });
-        const content = (res.content ?? (res as any)?.items ?? []).map(
-          (u: UserDTO): DepartmentUserRow => ({
+        const content = (res.content ?? res.items ?? []).map(
+          (u): DepartmentUserRow => ({
             ...u,
             fullName:
               `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() ||
@@ -192,14 +225,15 @@ export default function DepartmentUsersPage() {
         return {
           ...res,
           content,
+          items: content,
         };
       },
-      delete: async (userId: any) => {
+      delete: async (userId: number) => {
         if (!selectedDeptId) return;
         return departmentUserApi.removeUser(selectedDeptId, userId);
       },
     }),
-    [selectedDeptId, includeSubDepartments]
+    [departments, selectedDeptId, includeSubDepartments]
   );
 
   // Setup ProTable
@@ -216,7 +250,12 @@ export default function DepartmentUsersPage() {
   });
 
   const handleSelectDepartment = (id: number | null) => {
-    setSelectedDeptId(id);
+    setSelectedDeptIdOverride(id);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("departmentId");
+      return next;
+    }, { replace: true });
     table.setPage(0);
     table.setSelected([]);
     table.setSearch("");
@@ -277,7 +316,7 @@ export default function DepartmentUsersPage() {
     },
   });
 
-  const handleOpenSingleRemove = (user: UserDTO) => {
+  const handleOpenSingleRemove = (user: DepartmentUserRow) => {
     setUserToRemove(user);
     setIsBulkRemove(false);
     setRemoveDialogOpen(true);
@@ -293,11 +332,15 @@ export default function DepartmentUsersPage() {
   return (
     <PageScaffold
       title="Department Members"
-      description="Select a department to manage its members or import new users." fill pathName={{ "department-users": "Department Members" }}>
+      description={canManageMembers
+        ? "Select a department to review and manage its members."
+        : "Review members in the departments assigned to you."}
+      fill
+      pathName={{ "department-users": "Department Members" }}>
       <div className="flex-1 flex flex-col md:flex-row gap-5 min-h-0 h-full w-full">
         {/* Left Column: Department Hierarchy */}
         <div className="w-full md:w-64 lg:w-70 shrink-0">
-          <HierarchySidebar<DepartmentDTO>
+          <OrganizationSidebar<DepartmentDTO>
             title="Departments"
             icon={Building}
             count={departments.length}
@@ -315,16 +358,10 @@ export default function DepartmentUsersPage() {
             }
             searchPlaceholder="Search departments..."
             items={departments}
-            getId={(d) => d.id!}
-            getParentId={(d) => d.parentDepartmentId}
-            getLabel={(d) => d.name || d.code || ""}
-            searchFilter={(d, term) =>
-              Boolean(
-                d.name?.toLowerCase().includes(term) ||
-                d.code?.toLowerCase().includes(term) ||
-                d.locationName?.toLowerCase().includes(term)
-              )
-            }
+            getId={getDepartmentId}
+            getParentId={getParentId}
+            getLabel={getDepartmentLabel}
+            searchFilter={matchDepartment}
             selectedId={selectedDeptId}
             onSelect={(id) => handleSelectDepartment(id !== null ? Number(id) : null)}
             renderBadge={(d) => {
@@ -347,7 +384,6 @@ export default function DepartmentUsersPage() {
                 )}
               </div>
             )}
-            defaultExpanded="none"
             loading={deptLoading}
             emptyMessage="No departments found"
           />
@@ -359,7 +395,9 @@ export default function DepartmentUsersPage() {
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-muted-foreground gap-3">
               <Building className="h-12 w-12 text-muted-foreground/40" />
               <p className="font-medium text-sm">Please select a department from the left panel</p>
-              <p className="text-xs text-muted-foreground/80">Its members, import and add-member actions will appear here.</p>
+              <p className="text-xs text-muted-foreground/80">
+                {canManageMembers ? "Department members and available management actions will appear here." : "Department members will appear here."}
+              </p>
             </div>
           ) : (
             <>
@@ -444,7 +482,7 @@ export default function DepartmentUsersPage() {
                           icon={<UserPlus size={16} />}
                         />
                       )}
-                      {removableSelectedIds.length > 0 && (
+                      {canManageMembers && removableSelectedIds.length > 0 && (
                         <Button
                           variant="destructive"
                           size="sm"
@@ -458,11 +496,12 @@ export default function DepartmentUsersPage() {
                     </div>
                   }
                   renderRowActions={(user: DepartmentUserRow) =>
-                    user.membershipType === SUB_DEPARTMENT ? null : (
+                    !canManageMembers || user.membershipType === SUB_DEPARTMENT ? null : (
                     <TooltipWrapper content="Remove user from this department">
                       <Button
                         variant="ghost"
                         size="sm"
+                        aria-label="Remove user from this department"
                         onClick={() => handleOpenSingleRemove(user)}
                         className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       >
@@ -506,7 +545,7 @@ export default function DepartmentUsersPage() {
         title={
           isBulkRemove
             ? `Remove ${removableSelectedIds.length} User(s)?`
-            : `Remove ${userToRemove?.firstName || (userToRemove as any)?.fullName || "user"} from ${selectedDepartment?.name || "department"
+            : `Remove ${userToRemove?.fullName || "user"} from ${selectedDepartment?.name || "department"
             }?`
         }
         description={

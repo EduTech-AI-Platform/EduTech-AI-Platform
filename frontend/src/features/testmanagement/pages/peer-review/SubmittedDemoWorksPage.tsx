@@ -42,7 +42,7 @@ function submittedGateway(work: SubmittedWork, payload: Payload): ReviewScoringP
         if (result.attemptId !== work.attemptId) throw new Error("AI returned a different submission.");
         return { review: result.review };
       } catch (error) {
-        if (axios.isAxiosError<{ message?: string }>(error)) throw new Error(error.response?.data?.message ?? "Không gọi được Gemini. Kiểm tra Grading Service và cấu hình local-demo.");
+        if (axios.isAxiosError<{ message?: string }>(error)) throw new Error(error.response?.data?.message ?? "Unable to reach Gemini. Check Grading Service and the local-demo configuration.");
         throw error;
       }
     },
@@ -58,12 +58,12 @@ export default function SubmittedDemoWorksPage() {
   });
   const work = query.data?.submissions.find(item => item.attemptId === activeId) ?? query.data?.submissions[0];
   return <ReviewStitchLayout><section className="mx-auto max-w-[1440px] space-y-4 py-4">
-    <div className="flex flex-wrap items-center gap-3" aria-label="Chọn bài đã nộp">{query.data?.submissions.map(item => <Button key={item.attemptId} variant={item.attemptId === work?.attemptId ? "default" : "outline"} onClick={() => setActiveId(item.attemptId)}>{item.candidateName} · {item.status}</Button>)}</div>
-    {query.isPending && <p role="status">Đang lấy bài đã nộp…</p>}
-    {query.isError && <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-4 text-red-950"><p>Không lấy được bài đã nộp.</p><p>API cần Assessment chạy profile dev với app.review.demo-submissions.enabled=true.</p><Button variant="outline" onClick={() => void query.refetch()}>Tải lại</Button></div>}
-    {query.data?.submissions.length === 0 && <p>Chưa tìm thấy hai bài mẫu có trạng thái SUBMITTED trong tenant 122.</p>}
+    <div className="flex flex-wrap items-center gap-3" aria-label="Select submitted work">{query.data?.submissions.map(item => <Button key={item.attemptId} variant={item.attemptId === work?.attemptId ? "default" : "outline"} onClick={() => setActiveId(item.attemptId)}>{item.candidateName} · {item.status}</Button>)}</div>
+    {query.isPending && <p role="status">Loading submitted work…</p>}
+    {query.isError && <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-4 text-red-950"><p>Unable to load submitted work.</p><p>Assessment must run with the dev profile and app.review.demo-submissions.enabled=true.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>}
+    {query.data?.submissions.length === 0 && <p>No submitted demo work was found.</p>}
     {query.data?.submissions.map(item => <div key={item.attemptId} hidden={item.attemptId !== work?.attemptId}>
-      <ReviewDetailContent assignmentId={item.attemptId} gateway={submittedGateway(item,query.data!)} live submissionAvailable={false} showUnavailableApproval backLabel="Chọn bài đã nộp" onBack={() => document.querySelector('[aria-label="Chọn bài đã nộp"]')?.scrollIntoView({ behavior: "smooth" })} />
+      <ReviewDetailContent assignmentId={item.attemptId} gateway={submittedGateway(item,query.data!)} live submissionAvailable={false} showUnavailableApproval backLabel="Select submitted work" onBack={() => document.querySelector('[aria-label="Select submitted work"]')?.scrollIntoView({ behavior: "smooth" })} />
     </div>)}
   </section></ReviewStitchLayout>;
 }

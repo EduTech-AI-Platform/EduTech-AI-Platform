@@ -9,9 +9,17 @@ import type { UserDTO } from "@/features/usermanagement/types";
 vi.mock("@/shared/hooks/useCurrentAccess", () => ({ useCurrentAccess: vi.fn() }));
 vi.mock("@/features/usermanagement/api/user-session.api", () => ({ userSessionApi: { list: vi.fn(), revoke: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const user = { id: 2, email: "target@example.com" } as unknown as UserDTO;
-function access(role = "ADMIN", scope = "GLOBAL", permissions = ["USER_SESSION_READ", "USER_SESSION_REVOKE"]) {
-  vi.mocked(useCurrentAccess).mockReturnValue({ data: { roleAssignments: [{ roleCode: role, scopeType: scope }], globalPermissionCodes: permissions } } as never);
+const user = { id: 2, email: "target@example.com", departmentIds: [11] } as unknown as UserDTO;
+function access(role = "ADMIN", scope = "GLOBAL", globalPermissions = ["USER_SESSION_READ", "USER_SESSION_REVOKE"], permissions = globalPermissions) {
+  vi.mocked(useCurrentAccess).mockReturnValue({ data: {
+    roleAssignments: [{ roleCode: role, scopeType: scope }],
+    permissionCodes: permissions,
+    globalPermissionCodes: globalPermissions,
+    permissionScopes: scope === "DEPARTMENT" ? {
+      USER_SESSION_READ: { global: false, departmentIds: [10, 11] },
+      USER_SESSION_REVOKE: { global: false, departmentIds: [10, 11] },
+    } : {},
+  } } as never);
 }
 function mount(detailed = false) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><UserSessionsAction user={user} detailed={detailed} /></QueryClientProvider>);
@@ -31,8 +39,24 @@ describe("Administrator sessions", () => {
     await screen.findByRole("dialog", { name: "Login sessions" });
     await screen.findByText("Chrome");
   });
-  it("does not expose actions to department administrators even with permission", () => {
-    access("ADMIN", "DEPARTMENT"); mount(); expect(screen.queryByRole("button", { name: /Manage sessions/ })).not.toBeInTheDocument();
+  it("allows department administrators to manage sessions for in-scope users", async () => {
+    access("ADMIN", "DEPARTMENT", [], ["USER_SESSION_READ", "USER_SESSION_REVOKE"]); mount();
+    fireEvent.click(screen.getByRole("button", { name: /Manage sessions/ }));
+    await screen.findByText("Chrome");
+    expect(screen.getByRole("button", { name: "Revoke" })).toBeInTheDocument();
+  });
+  it("hides scoped session actions for a user outside the department subtree", () => {
+    access("ADMIN", "DEPARTMENT", [], ["USER_SESSION_READ", "USER_SESSION_REVOKE"]);
+    render(<QueryClientProvider client={new QueryClient()}><UserSessionsAction user={{ ...user, departmentIds: [99] }} /></QueryClientProvider>);
+    expect(screen.queryByRole("button", { name: /Manage sessions/ })).not.toBeInTheDocument();
+  });
+  it("uses the exact global permission without requiring an ADMIN role", () => {
+    access("SECURITY_MANAGER", "GLOBAL", ["USER_SESSION_READ"]); mount();
+    expect(screen.getByRole("button", { name: /Manage sessions/ })).toBeInTheDocument();
+  });
+  it("does not infer session access from the ADMIN role", () => {
+    access("ADMIN", "GLOBAL", []); mount();
+    expect(screen.queryByRole("button", { name: /Manage sessions/ })).not.toBeInTheDocument();
   });
   it("requires an explicit reason and confirmation before revoking the selected session", async () => {
     mount(); fireEvent.click(screen.getByRole("button", { name: /Manage sessions/ }));

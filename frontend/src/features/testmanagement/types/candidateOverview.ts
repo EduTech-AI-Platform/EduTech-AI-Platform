@@ -20,3 +20,11 @@ export interface CandidateAssessmentOverviewDTO {
   submitted: number;
   lastActivityAt?: string | null;
 }
+
+export interface CandidateAssessmentOverviewPageDTO {
+  content: CandidateAssessmentOverviewDTO[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}

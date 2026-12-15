@@ -16,7 +16,7 @@ import type {
 const baseTrainingClassService = createBaseApiService<
   TrainingClassSummaryDTO,
   TrainingClassFilterDTO
->({ path: "/training-classes" });
+>({ path: "/v1/training-classes" });
 
 export const trainingClassQueryKeys = {
   all: ["training-classes"] as const,
@@ -62,7 +62,7 @@ export const trainingClassApi = {
   getPage: baseTrainingClassService.getPage,
 
   createClass: async (payload: TrainingClassCreateDTO): Promise<TrainingClassDetailDTO> => {
-    const response = await axiosInstance.post<TrainingClassDetailDTO>("/training-classes", {
+    const response = await axiosInstance.post<TrainingClassDetailDTO>("/v1/training-classes", {
       ...toUpdateRequest(payload),
       programId: payload.programId,
     });
@@ -70,12 +70,12 @@ export const trainingClassApi = {
   },
 
   deleteClass: async (id: number | string): Promise<void> => {
-    await axiosInstance.delete(`/training-classes/${id}`);
+    await axiosInstance.delete(`/v1/training-classes/${id}`);
   },
 
   getById: async (id: number | string): Promise<TrainingClassDetailDTO> => {
     const response = await axiosInstance.get<TrainingClassDetailDTO>(
-      `/training-classes/${id}`,
+      `/v1/training-classes/${id}`,
     );
     return response.data;
   },
@@ -85,7 +85,7 @@ export const trainingClassApi = {
     payload: TrainingClassUpdateDTO,
   ): Promise<TrainingClassDetailDTO> => {
     const response = await axiosInstance.put<TrainingClassDetailDTO>(
-      `/training-classes/${id}`,
+      `/v1/training-classes/${id}`,
       toUpdateRequest(payload),
     );
     return response.data;
@@ -96,7 +96,7 @@ export const trainingClassApi = {
     status: ClassStatus,
   ): Promise<TrainingClassDetailDTO> => {
     const response = await axiosInstance.patch<TrainingClassDetailDTO>(
-      `/training-classes/${id}/status`,
+      `/v1/training-classes/${id}/status`,
       null,
       { params: { status } },
     );
@@ -107,7 +107,7 @@ export const trainingClassApi = {
     id: number | string,
   ): Promise<ClassStaffDTO[]> => {
     const response = await axiosInstance.get<ClassStaffDTO[]>(
-      `/training-classes/${id}/staffs`,
+      `/v1/training-classes/${id}/staffs`,
     );
     return response.data;
   },
@@ -117,7 +117,7 @@ export const trainingClassApi = {
     payload: ClassStaffRequestDTO,
   ): Promise<ClassStaffDTO> => {
     const response = await axiosInstance.post<ClassStaffDTO>(
-      `/training-classes/${id}/staffs`,
+      `/v1/training-classes/${id}/staffs`,
       payload,
     );
     return response.data;
@@ -127,7 +127,7 @@ export const trainingClassApi = {
     id: number | string,
     staffId: number | string,
   ): Promise<void> => {
-    await axiosInstance.delete(`/training-classes/${id}/staffs/${staffId}`);
+    await axiosInstance.delete(`/v1/training-classes/${id}/staffs/${staffId}`);
   },
 
   exportTrainees: async (
@@ -135,7 +135,7 @@ export const trainingClassApi = {
     classCode?: string,
   ): Promise<void> => {
     const response = await axiosInstance.get(
-      `/training-classes/${classId}/trainees/export`,
+      `/v1/training-classes/${classId}/trainees/export`,
       { responseType: "blob" },
     );
     const url = window.URL.createObjectURL(new Blob([response.data]));
@@ -155,7 +155,7 @@ export const trainingClassApi = {
     const formData = new FormData();
     formData.append("file", file);
     const response = await axiosInstance.post<ImportResult>(
-      `/training-classes/${classId}/trainees/import`,
+      `/v1/training-classes/${classId}/trainees/import`,
       formData,
       {
         headers: { "Content-Type": "multipart/form-data" },
@@ -166,7 +166,7 @@ export const trainingClassApi = {
 
   downloadTraineeTemplate: async (): Promise<void> => {
     const response = await axiosInstance.get(
-      "/training-classes/trainees/template",
+      "/v1/training-classes/trainees/template",
       { responseType: "blob" },
     );
     const url = window.URL.createObjectURL(new Blob([response.data]));

@@ -1,7 +1,8 @@
+import { CategorySelect } from "@/features/coursemanagement/components/online-course-studio/CategorySelect";
 import {
-  COURSE_CATEGORIES,
   COURSE_GRADIENT_PRESETS,
 } from "@/features/coursemanagement/components/online-course-studio/course-studio-constants";
+import { useCourseCategoryOptions } from "@/features/coursemanagement/hooks/useOnlineCourses";
 import type {
   CourseLevel,
   CourseUpsertInput,
@@ -28,6 +29,7 @@ export function CourseMetadataForm({
   isSaving = false,
   onSave,
 }: CourseMetadataFormProps) {
+  const categoryOptions = useCourseCategoryOptions();
   const [title, setTitle] = useState(course.title);
   const [subtitle, setSubtitle] = useState(course.subtitle);
   const [description, setDescription] = useState(course.description);
@@ -108,21 +110,12 @@ export function CourseMetadataForm({
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="course-category">Category</Label>
-                <select
+                <CategorySelect
                   id="course-category"
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  {COURSE_CATEGORIES.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                  {!COURSE_CATEGORIES.includes(category) ? (
-                    <option value={category}>{category}</option>
-                  ) : null}
-                </select>
+                  options={categoryOptions}
+                  onChange={setCategory}
+                />
               </div>
 
               <div className="space-y-1.5">

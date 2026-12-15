@@ -27,6 +27,10 @@ const WebSocketNotificationContext = createContext<WebSocketNotificationContextT
 });
 
 const getWebSocketUrl = () => {
+  const configuredWsUrl = import.meta.env.VITE_WS_URL;
+  if (typeof configuredWsUrl === "string" && configuredWsUrl.trim()) {
+    return configuredWsUrl.trim();
+  }
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${window.location.host}/ws/notifications`;
 };
@@ -234,6 +238,7 @@ export const WebSocketNotificationProvider: React.FC<{ children: React.ReactNode
       const raw = JSON.parse(message.body);
       const notification: LiveNotification = {
         id: raw.id || crypto.randomUUID(),
+        dbId: raw.dbId,
         type: raw.type || "GENERAL",
         title: raw.title || "Notification",
         message: raw.message || "",

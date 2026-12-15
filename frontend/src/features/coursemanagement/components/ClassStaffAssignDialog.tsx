@@ -85,7 +85,7 @@ export function ClassStaffAssignDialog({
     if (!userSearch.trim()) return users;
     const term = userSearch.toLowerCase();
     return users.filter((u) => {
-      const code = (u.userCode || "").toLowerCase();
+      const code = (u.account || "").toLowerCase();
       const email = (u.email || "").toLowerCase();
       const fullName = `${u.firstName || ""} ${u.lastName || ""}`.toLowerCase();
       return code.includes(term) || email.includes(term) || fullName.includes(term);
@@ -208,7 +208,7 @@ export function ClassStaffAssignDialog({
                       filteredUsers.map((user) => {
                         if (user.id == null) return null;
                         const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
-                        const display = `${user.userCode || `User #${user.id}`} ${fullName ? `— ${fullName}` : ""} (${user.email || ""})`;
+                        const display = `${user.account || `User #${user.id}`} ${fullName ? `— ${fullName}` : ""} (${user.email || ""})`;
                         const assignedRole = assignedMap.get(user.id);
                         return (
                           <SelectItem

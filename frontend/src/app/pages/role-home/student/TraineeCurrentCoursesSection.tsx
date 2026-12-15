@@ -71,7 +71,7 @@ async function fetchTraineeEnrollments(traineeId: number): Promise<TrainingHisto
   }
 
   try {
-    const res = await axiosInstance.get<any>("/enrollment", {
+    const res = await axiosInstance.get<any>("/v1/enrollment", {
       params: { traineeId, size: 50 },
     });
     const items = res.data?.content || res.data?.items || [];
@@ -110,12 +110,12 @@ function TopicCard({
             variant="secondary"
             className="text-[11px] font-semibold text-primary bg-primary/10 hover:bg-primary/15 border border-primary/20"
           >
-            Chủ đề #{topic.sequenceNo}
+            Topic #{topic.sequenceNo}
           </Badge>
           <Badge
             variant="outline"
             className="text-[11px] font-mono text-muted-foreground bg-muted/50"
-            title={`Lớp: ${topic.classCode}`}
+            title={`Class: ${topic.classCode}`}
           >
             {topic.classCode}
           </Badge>
@@ -155,7 +155,7 @@ function TopicCard({
             <span className="flex items-center gap-1">
               <Clock className="h-3.5 w-3.5 text-primary" />
               <span>
-                {topic.totalSessions} {topic.totalSessions === 1 ? "buổi học" : "buổi học"}
+                {topic.totalSessions} {topic.totalSessions === 1 ? "session" : "sessions"}
               </span>
             </span>
           ) : null}
@@ -189,7 +189,7 @@ function TopicCard({
             onOpenDetails(topic);
           }}
         >
-          <span>Chi tiết chủ đề</span>
+          <span>Topic details</span>
           <ExternalLink className="h-3 w-3" />
         </Button>
       </div>
@@ -216,7 +216,7 @@ function ClassSummaryBanner({ classDetail }: { classDetail?: TrainingClassDetail
                   : ""
               }
             >
-              Trạng thái lớp: {classDetail.status}
+              Class status: {classDetail.status}
             </Badge>
           </div>
           <h3 className="text-base font-bold text-foreground">
@@ -230,12 +230,12 @@ function ClassSummaryBanner({ classDetail }: { classDetail?: TrainingClassDetail
               <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 text-xs">
                 <Link to={`/students/calendars?class=${classDetail.id}`}>
                   <Calendar className="h-3 w-3" />
-                  <span>Lịch học</span>
+                  <span>Schedule</span>
                 </Link>
               </Button>
               <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 text-xs">
                 <Link to={`/classes/${classDetail.id}/detail`} target="_blank">
-                  <span>Thông tin lớp</span>
+                  <span>Class information</span>
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               </Button>
@@ -248,28 +248,28 @@ function ClassSummaryBanner({ classDetail }: { classDetail?: TrainingClassDetail
         <div className="flex items-center gap-2 text-muted-foreground">
           <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
           <span>
-            {classDetail.expectedStartDate} → {classDetail.expectedEndDate || "Chưa xác định"}
+            {classDetail.expectedStartDate} → {classDetail.expectedEndDate || "Not specified"}
           </span>
         </div>
         <div className="flex items-center gap-2 text-muted-foreground">
           <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
           <span className="truncate">
-            {classDetail.trainingFormatName || "Trực tiếp"} ({classDetail.location || "Campus"})
+            {classDetail.trainingFormatName || "In person"} ({classDetail.location || "Campus"})
           </span>
         </div>
         <div className="flex items-center gap-2 text-muted-foreground">
           <BookOpen className="h-3.5 w-3.5 text-primary shrink-0" />
           <span className="truncate">
-            Chương trình: {classDetail.programCode || "v" + (classDetail.programVersion || "1.0")}
+            Program: {classDetail.programCode || "v" + (classDetail.programVersion || "1.0")}
           </span>
         </div>
         <div className="flex items-center gap-2 text-muted-foreground">
           <Users className="h-3.5 w-3.5 text-primary shrink-0" />
           <span className="truncate">
-            Giảng viên:{" "}
+            Instructor:{" "}
             {classDetail.classStaffs && classDetail.classStaffs.length > 0
               ? classDetail.classStaffs.map((s) => s.userFullName || s.roleName).join(", ")
-              : "Đội ngũ đào tạo"}
+              : "Training team"}
           </span>
         </div>
       </div>
@@ -359,7 +359,7 @@ export function TraineeCurrentCoursesSection() {
         programCode: classDetail?.programCode,
         programVersion: classDetail?.programVersion,
         instructors: classDetail?.classStaffs?.map((s) => ({
-          name: s.userFullName || s.userEmail || `Giảng viên #${s.userId}`,
+          name: s.userFullName || s.userEmail || `Instructor #${s.userId}`,
           role: s.roleName || undefined,
         })),
         location: classDetail?.location || undefined,
@@ -461,17 +461,17 @@ export function TraineeCurrentCoursesSection() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
         <div className="space-y-1">
           <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground">
-            Chủ đề học tập theo chương trình
+            Program topics
           </h2>
           <p className="text-xs text-muted-foreground">
-            Danh sách các chủ đề (topics) trong chương trình đào tạo của lớp bạn.
+            Topics in your class training program.
           </p>
         </div>
 
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
-            placeholder="Tìm theo tên hoặc mã chủ đề..."
+            placeholder="Search by topic name or code..."
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             className="h-9 pl-8 pr-8 text-xs rounded-lg"
@@ -481,7 +481,7 @@ export function TraineeCurrentCoursesSection() {
               type="button"
               onClick={() => setSearchFilter("")}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              aria-label="Xóa tìm kiếm"
+              aria-label="Clear search"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -494,7 +494,7 @@ export function TraineeCurrentCoursesSection() {
         <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mr-1 flex items-center gap-1.5">
             <Layers className="h-3.5 w-3.5" />
-            <span>Chọn lớp:</span>
+            <span>Select class:</span>
           </span>
 
           <button
@@ -506,7 +506,7 @@ export function TraineeCurrentCoursesSection() {
                 : "bg-card hover:bg-muted text-muted-foreground border border-border"
             }`}
           >
-            <span>Tất cả lớp</span>
+            <span>All classes</span>
             <Badge
               variant={selectedClassId === "ALL" ? "secondary" : "outline"}
               className="text-[10px] h-4 px-1"
@@ -569,14 +569,14 @@ export function TraineeCurrentCoursesSection() {
         <div className="rounded-xl border border-dashed border-border bg-card/60 p-10 text-center space-y-2">
           <BookOpen className="h-10 w-10 mx-auto text-muted-foreground/60" />
           <h4 className="text-sm font-semibold text-foreground">
-            Không tìm thấy chủ đề nào
+            No topics found
           </h4>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
             {searchFilter
-              ? `Không tìm thấy chủ đề phù hợp với từ khóa "${searchFilter}". Hãy thử tìm kiếm với từ khóa khác.`
+              ? `No topics match "${searchFilter}". Try a different search.`
               : enrollments.length === 0
-              ? "Bạn hiện chưa được ghi danh vào lớp đào tạo nào."
-              : "Lớp học này chưa được cấu hình các chủ đề đào tạo."}
+              ? "You are not enrolled in a class yet."
+              : "No training topics have been configured for this class."}
           </p>
         </div>
       ) : selectedClassId === "ALL" && topicsByClass.length > 1 ? (
@@ -599,7 +599,7 @@ export function TraineeCurrentCoursesSection() {
 
                 <Button variant="ghost" size="sm" asChild className="h-7 text-xs text-primary gap-1">
                   <Link to={`/classes/${classInfo.trainingClassId}/detail`} target="_blank">
-                    <span>Xem lớp</span>
+                    <span>View class</span>
                     <ExternalLink className="h-3 w-3" />
                   </Link>
                 </Button>
@@ -640,7 +640,7 @@ export function TraineeCurrentCoursesSection() {
               <DialogHeader>
                 <div className="flex items-center gap-2 mb-1">
                   <Badge variant="secondary" className="text-xs font-semibold">
-                    Chủ đề #{activeTopicModal.sequenceNo}
+                    Topic #{activeTopicModal.sequenceNo}
                   </Badge>
                   <Badge variant="outline" className="font-mono text-xs">
                     {activeTopicModal.classCode}
@@ -650,8 +650,8 @@ export function TraineeCurrentCoursesSection() {
                   {activeTopicModal.topicName}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground">
-                  Mã chủ đề: <span className="font-mono font-medium text-foreground">{activeTopicModal.topicCode}</span>
-                  {activeTopicModal.topicVersion ? ` • Phiên bản: v${activeTopicModal.topicVersion}` : ""}
+                  Topic code: <span className="font-mono font-medium text-foreground">{activeTopicModal.topicCode}</span>
+                  {activeTopicModal.topicVersion ? ` • Version: v${activeTopicModal.topicVersion}` : ""}
                 </DialogDescription>
               </DialogHeader>
 
@@ -659,7 +659,7 @@ export function TraineeCurrentCoursesSection() {
                 {activeTopicModal.programName && (
                   <div className="rounded-lg bg-muted/50 p-3 space-y-1 border border-border">
                     <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                      Chương trình đào tạo
+                      Training program
                     </span>
                     <p className="font-semibold text-foreground">
                       {activeTopicModal.programName}{" "}
@@ -671,13 +671,13 @@ export function TraineeCurrentCoursesSection() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <GraduationCap className="h-4 w-4 text-primary shrink-0" />
-                    <span className="truncate">Lớp: {activeTopicModal.className}</span>
+                    <span className="truncate">Class: {activeTopicModal.className}</span>
                   </div>
 
                   {activeTopicModal.totalSessions ? (
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4 text-primary shrink-0" />
-                      <span>{activeTopicModal.totalSessions} buổi học</span>
+                      <span>{activeTopicModal.totalSessions} sessions</span>
                     </div>
                   ) : null}
 
@@ -685,7 +685,7 @@ export function TraineeCurrentCoursesSection() {
                     <div className="flex items-center gap-2">
                       <Layers className="h-4 w-4 text-primary shrink-0" />
                       <span>
-                        {Math.round(activeTopicModal.totalDurationMinutes / 60)} giờ ({activeTopicModal.totalDurationMinutes} phút)
+                        {Math.round(activeTopicModal.totalDurationMinutes / 60)} hours ({activeTopicModal.totalDurationMinutes} minutes)
                       </span>
                     </div>
                   ) : null}
@@ -713,7 +713,7 @@ export function TraineeCurrentCoursesSection() {
                   <div className="border-t border-border pt-3 space-y-1.5">
                     <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5" />
-                      <span>Giảng viên / Người hướng dẫn:</span>
+                      <span>Instructor / Mentor:</span>
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {activeTopicModal.instructors.map((ins, idx) => (
@@ -733,19 +733,19 @@ export function TraineeCurrentCoursesSection() {
                   onClick={() => setActiveTopicModal(null)}
                   className="text-xs"
                 >
-                  Đóng
+                  Close
                 </Button>
                 {activeTopicModal.classId && (
                   <>
                     <Button variant="outline" size="sm" asChild className="text-xs gap-1.5">
                       <Link to={`/students/calendars?class=${activeTopicModal.classId}`}>
                         <Calendar className="h-3.5 w-3.5" />
-                        <span>Xem lịch lớp</span>
+                        <span>View class schedule</span>
                       </Link>
                     </Button>
                     <Button size="sm" asChild className="text-xs gap-1.5">
                       <Link to={`/classes/${activeTopicModal.classId}/detail`} target="_blank">
-                        <span>Chi tiết lớp</span>
+                        <span>Class details</span>
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Link>
                     </Button>

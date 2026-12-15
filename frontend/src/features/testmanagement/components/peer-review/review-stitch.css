@@ -53,3 +53,60 @@
 .review-stitch-shell .review-stitch-page-list .review-stitch-assignment:hover {
   background-color: #fdfdff;
 }
+
+/* Stitch 10: instructor comparison workspace. Student scoring retains its layout. */
+.review-stitch-shell .review-faculty-workspace {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.review-faculty-workspace .review-stitch-criterion {
+  padding: 20px;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+.review-stitch-shell .review-faculty-workspace .review-stitch-criterion h3 {
+  font-size: 15px;
+  line-height: 22px;
+}
+.review-faculty-workspace .review-stitch-criterion input {
+  height: 36px;
+  font-size: 16px;
+  width: 80px;
+  border-color: #dce9ff;
+}
+.review-faculty-workspace .review-stitch-criterion textarea {
+  border: 1px solid #dce9ff;
+  min-height: 120px;
+  background: #eff4ff;
+}
+.review-faculty-workspace .review-stitch-criterion textarea:focus-visible {
+  border-color: #3755c3;
+}
+@media (max-width: 639px) {
+  .review-faculty-workspace .review-stitch-criterion { padding: 16px; }
+}
+
+.review-stitch-shell .review-faculty-workspace .review-answer-viewer h2 {
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.review-stitch-shell .review-sticky-questions {
+  top: 4.5rem;
+}
+
+/* Keep navigation inside the layout scrollport; both columns start below it. */
+.review-stitch-page-detail { --review-nav-top: 0px; --review-nav-height: 150px; }
+.review-stitch-shell .review-stitch-page-detail { --review-nav-top: 4.5rem; }
+.review-sticky-questions { top: var(--review-nav-top); }
+@media (min-width: 1280px) {
+  .review-sticky-answer, .review-sticky-rubric {
+    top: calc(var(--review-nav-top) + var(--review-nav-height) + 1rem);
+  }
+  .review-sticky-rubric {
+    max-height: max(200px, calc(var(--review-viewport-height, 100dvh) - var(--review-nav-top) - var(--review-nav-height) - 2rem));
+  }
+}
+
+/* The shared application header sits outside the review content scrollport. */
+.review-app-shell .review-stitch-page-detail { --review-nav-top: 0px; }
+.review-app-shell .review-sticky-questions { top: var(--review-nav-top); }

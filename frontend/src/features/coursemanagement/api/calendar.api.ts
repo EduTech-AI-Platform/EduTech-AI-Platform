@@ -75,28 +75,28 @@ export const calendarQueryKeys = {
 export const calendarApi = {
   getVersions: async (classId: number): Promise<CalendarVersionSummaryResponse[]> => {
     const { data } = await axiosInstance.get<CalendarVersionSummaryResponse[]>(
-      `/training-classes/${classId}/calendars`
+      `/v1/training-classes/${classId}/calendars`
     );
     return data;
   },
 
   generateInitial: async (classId: number): Promise<CalendarDetailResponse> => {
     const { data } = await axiosInstance.post<CalendarDetailResponse>(
-      `/training-classes/${classId}/calendars/generate`
+      `/v1/training-classes/${classId}/calendars/generate`
     );
     return data;
   },
 
   getDetail: async (versionId: number): Promise<CalendarDetailResponse> => {
     const { data } = await axiosInstance.get<CalendarDetailResponse>(
-      `/calendars/${versionId}`
+      `/v1/calendars/${versionId}`
     );
     return data;
   },
 
   getCalendarDetail: async (versionId: number): Promise<CalendarDetailResponse> => {
     const { data } = await axiosInstance.get<CalendarDetailResponse>(
-      `/calendars/${versionId}`
+      `/v1/calendars/${versionId}`
     );
     return data;
   },
@@ -106,7 +106,7 @@ export const calendarApi = {
     payload: CalendarRecalculatePreviewRequest
   ): Promise<CalendarDetailResponse> => {
     const { data } = await axiosInstance.post<CalendarDetailResponse>(
-      `/calendars/${versionId}/recalculate-preview`,
+      `/v1/calendars/${versionId}/recalculate-preview`,
       payload
     );
     return data;
@@ -116,9 +116,9 @@ export const calendarApi = {
     versionId: number,
     payload: CalendarSaveDraftRequest
   ): Promise<CalendarDetailResponse> => {
-    console.log(`[API PUT /api/calendars/${versionId}] Payload:`, payload);
+    console.log(`[API PUT /api/v1/calendars/${versionId}] Payload:`, payload);
     const { data } = await axiosInstance.put<CalendarDetailResponse>(
-      `/calendars/${versionId}`,
+      `/v1/calendars/${versionId}`,
       payload
     );
     return data;
@@ -128,9 +128,9 @@ export const calendarApi = {
     versionId: number,
     payload: CalendarSaveAsNewRequest
   ): Promise<CalendarDetailResponse> => {
-    console.log(`[API POST /api/calendars/${versionId}/save-as-new] Payload:`, payload);
+    console.log(`[API POST /api/v1/calendars/${versionId}/save-as-new] Payload:`, payload);
     const { data } = await axiosInstance.post<CalendarDetailResponse>(
-      `/calendars/${versionId}/save-as-new`,
+      `/v1/calendars/${versionId}/save-as-new`,
       payload
     );
     return data;
@@ -141,7 +141,7 @@ export const calendarApi = {
     payload?: CalendarActivateRequest
   ): Promise<CalendarDetailResponse> => {
     const { data } = await axiosInstance.post<CalendarDetailResponse>(
-      `/calendars/${versionId}/activate`,
+      `/v1/calendars/${versionId}/activate`,
       payload || {}
     );
     return data;
@@ -151,27 +151,27 @@ export const calendarApi = {
     versionId: number
   ): Promise<CalendarActivationPreviewResponse> => {
     const { data } = await axiosInstance.get<CalendarActivationPreviewResponse>(
-      `/calendars/${versionId}/activation-preview`
+      `/v1/calendars/${versionId}/activation-preview`
     );
     return data;
   },
 
   getOverviewChart: async (versionId: number): Promise<CalendarOverviewChartResponse> => {
     const { data } = await axiosInstance.get<CalendarOverviewChartResponse>(
-      `/calendars/${versionId}/overview-chart`
+      `/v1/calendars/${versionId}/overview-chart`
     );
     return data;
   },
 
   getOccupiedRooms: async (versionId: number): Promise<OccupiedRoomSlot[]> => {
     const { data } = await axiosInstance.get<OccupiedRoomSlot[]>(
-      `/calendars/${versionId}/occupied-rooms`
+      `/v1/calendars/${versionId}/occupied-rooms`
     );
     return data;
   },
 
   exportCalendar: async (versionId: number, type: "standard" | "detailed" = "detailed"): Promise<Blob> => {
-    const response = await axiosInstance.get(`/calendars/${versionId}/export`, {
+    const response = await axiosInstance.get(`/v1/calendars/${versionId}/export`, {
       params: { type },
       responseType: "blob",
     });
@@ -180,7 +180,7 @@ export const calendarApi = {
 
   getSlotPatterns: async (): Promise<SlotPatternOption[]> => {
     try {
-      const { data } = await axiosInstance.get<{ content: SlotPatternOption[] }>("/slot-patterns", {
+      const { data } = await axiosInstance.get<{ content: SlotPatternOption[] }>("/v1/slot-patterns", {
         params: { size: 100 },
       });
       return data.content || (data as unknown as SlotPatternOption[]) || [];
@@ -192,14 +192,14 @@ export const calendarApi = {
   /** Sections (day of week + section no + time range) of one slot pattern. */
   getSlotSections: async (patternId: number): Promise<SlotSectionOption[]> => {
     const { data } = await axiosInstance.get<{ slotSections?: SlotSectionOption[] }>(
-      `/slot-patterns/${patternId}`
+      `/v1/slot-patterns/${patternId}`
     );
     return data.slotSections || [];
   },
 
   getClassStaffs: async (classId: number): Promise<ClassStaffResponse[]> => {
     const { data } = await axiosInstance.get<ClassStaffResponse[]>(
-      `/training-classes/${classId}/staffs`
+      `/v1/training-classes/${classId}/staffs`
     );
     return data;
   },
@@ -221,7 +221,7 @@ export const calendarApi = {
     combine = false
   ): Promise<CalendarBlockResponse> => {
     const { data } = await axiosInstance.get<CalendarBlockResponse>(
-      "/calendars/topic-block-template",
+      "/v1/calendars/topic-block-template",
       {
         params: { topicId, slotPatternId, combine },
       }
@@ -232,7 +232,7 @@ export const calendarApi = {
   /** Reload all topic blocks and days directly from the latest Topic syllabus */
   reloadFromSyllabus: async (versionId: number): Promise<CalendarDetailResponse> => {
     const { data } = await axiosInstance.post<CalendarDetailResponse>(
-      `/calendars/${versionId}/reload-from-syllabus`
+      `/v1/calendars/${versionId}/reload-from-syllabus`
     );
     return data;
   },

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { guestAttemptApi } from "@/features/testmanagement/api/guestExam.api";
+import {
+    guestAttemptApi,
+    guestMonitoringApi
+} from "@/features/testmanagement/api/guestExam.api";
 import AttemptRunner from "@/features/testmanagement/components/AttemptRunner";
 import type { GuestSession } from "@/features/testmanagement/types/guest";
 import {
@@ -18,6 +21,8 @@ import { Button } from "@/shared/components/ui/button";
 
 const BEGIN_BUTTON =
   "mt-5 w-full bg-emerald-600 text-white hover:bg-emerald-700";
+const ENTRY_WARNING =
+  "mt-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 font-medium text-red-700";
 
 function plural(count: number, unit: string): string {
   return count + " " + unit + (count === 1 ? "" : "s");
@@ -71,6 +76,7 @@ function Landing({
   const minutes = minutesYouWillHave(session, now);
   const timeLimit = formatTimeLimit(session.durationMinutes);
   const sessionWindow = formatSessionWindow(session.startsAt, session.endsAt);
+  const entryWindow = formatSessionWindow(null, session.newAttemptClosesAt);
 
   return (
     <Panel>
@@ -86,16 +92,34 @@ function Landing({
 
       <dl className="mt-6 divide-y divide-slate-100 rounded-md border border-slate-200 text-sm">
         {sessionWindow && <Fact label="Session">{sessionWindow}</Fact>}
+        {entryWindow && <Fact label="New attempts">{entryWindow}</Fact>}
         <Fact label="Time limit">{timeLimit}</Fact>
         <Fact label="Attempts">
-          {session.attemptsUsed} of {session.maxAttempts} used
+          {session.maxAttempts == null ? `${session.attemptsUsed} used · Unlimited` : `${session.attemptsUsed} of ${session.maxAttempts} used`}
         </Fact>
       </dl>
+
+      {!session.startsAt && (
+        <p className="mt-3 text-sm text-slate-500">
+          This session has no fixed start time. Late-entry restrictions do not apply.
+        </p>
+      )}
+
+      {state === "late" && (
+        <>
+          <p role="status" className={ENTRY_WARNING}>
+            The deadline for starting a new attempt has passed.
+          </p>
+          <Button size="lg" className={BEGIN_BUTTON} disabled>
+            Begin Assessment
+          </Button>
+        </>
+      )}
 
       {state === "ended" && (
         <p
           role="status"
-          className="mt-6 rounded-md bg-slate-100 px-4 py-3 text-slate-700"
+          className={ENTRY_WARNING}
         >
           This exam session has ended.
         </p>
@@ -182,7 +206,7 @@ function Landing({
       {state === "completed" && (
         <p
           role="status"
-          className="mt-6 rounded-md bg-slate-100 px-4 py-3 text-slate-700"
+          className={ENTRY_WARNING}
         >
           You have already submitted this exam. Results will be shown once they
           are released.
@@ -228,9 +252,17 @@ export default function GuestExamPage() {
       <AttemptRunner
         assessmentId={session.assessmentId}
         api={guestAttemptApi}
+        reportBasePath="/exam/attempts"
+        monitoringApi={guestMonitoringApi}
+        monitoringToken={session.accessToken}
         autoStart
         candidateName={session.candidateName}
         errorMessage={getGuestErrorMessage}
+        returnLabel="Back to assessment"
+        onReturn={() => {
+          setNow(guestNow(session));
+          setRunning(false);
+        }}
         onStarted={(attempt) =>
           remember((current) => ({
             attemptInProgress: true,

@@ -1,3 +1,4 @@
+import type { RubricLevelDTO } from "../utils/rubric_levels";
 import type { BaseDTO, BaseFilter } from "@/shared/types";
 
 export type QuestionDifficulty = "EASY" | "MEDIUM" | "HARD";
@@ -15,8 +16,8 @@ export interface QuestionTagGroupDTO extends BaseDTO {
   name?: string;
   category?: TagCategory;
   status?: CatalogStatus;
-  lockVersion?: number;
-  expectedLockVersion?: number;
+  updatedAt?: string;
+  expectedUpdatedAt?: string;
 }
 
 export interface QuestionTagDTO extends BaseDTO {
@@ -24,8 +25,8 @@ export interface QuestionTagDTO extends BaseDTO {
   groupName?: string;
   name?: string;
   status?: CatalogStatus;
-  lockVersion?: number;
-  expectedLockVersion?: number;
+  updatedAt?: string;
+  expectedUpdatedAt?: string;
 }
 
 export interface QuestionBankDTO extends BaseDTO {
@@ -36,8 +37,8 @@ export interface QuestionBankDTO extends BaseDTO {
   questionCount?: number;
   status?: QuestionBankStatus;
   shared?: boolean;
-  lockVersion?: number;
-  expectedLockVersion?: number;
+  updatedAt?: string;
+  expectedUpdatedAt?: string;
 }
 
 export interface QuestionOptionDTO extends BaseDTO {
@@ -78,8 +79,19 @@ export interface CodingQuestionConfigDTO {
   testCases: CodingTestCaseDTO[];
 }
 
+export interface RubricCriterionDTO {
+  criterionId?: string;
+  displayOrder?: number;
+  name: string;
+  description?: string;
+  maxScore: number;
+  /** Chỉ sửa ở trang quản lý rubric; form câu hỏi gửi lại nguyên vẹn. */
+  levels?: RubricLevelDTO[];
+}
+
 export interface QuestionDTO extends BaseDTO {
   bankId?: string;
+  bankName?: string;
   type?: QuestionType;
   quizType?: QuizType;
   difficulty?: QuestionDifficulty;
@@ -90,15 +102,24 @@ export interface QuestionDTO extends BaseDTO {
   estimatedDurationSeconds?: number;
   minWords?: number;
   maxWords?: number;
+  /** Tiêu đề và thẻ riêng của câu hỏi (câu cũ để trống: lấy từ rubricTitle/rubricDescription). */
+  title?: string;
+  tags?: string;
   rubricId?: string;
+  /** Server đặt: câu hỏi dùng nguyên rubric chọn từ thư viện. */
+  rubricFromLibrary?: boolean;
+  rubricTitle?: string;
+  rubricDescription?: string;
+  rubricVersionNumber?: number;
+  rubricCriteria?: RubricCriterionDTO[];
   options?: QuestionOptionDTO[];
   contentFormat?: "TEXT" | "MARKDOWN";
   essayConfig?: EssayQuestionConfigDTO;
   codingConfig?: CodingQuestionConfigDTO;
   status?: QuestionStatus;
   revisionNumber?: number;
-  lockVersion?: number;
-  expectedLockVersion?: number;
+  updatedAt?: string;
+  expectedUpdatedAt?: string;
 }
 
 export interface QuestionTagGroupFilter extends BaseFilter {
@@ -135,7 +156,7 @@ export interface QuestionImportResult {
 }
 
 export interface QuestionVersionCommand {
-  expectedLockVersion?: number;
+  expectedUpdatedAt?: string;
 }
 
 export interface QuestionOptionsCommand extends QuestionVersionCommand {

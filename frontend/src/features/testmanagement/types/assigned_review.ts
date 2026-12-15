@@ -7,6 +7,7 @@ export interface AssignedReviewAnswerPreview {
   questionContent: string;
   answerContent: string;
   language: string | null;
+  scoringWeight?: { points: number; multiplier: number } | null;
   rubric: { versionNumber: number | null; criteria: ReviewCriterionPreview[] };
 }
 export interface AssignedReviewPreview {

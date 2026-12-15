@@ -5,7 +5,7 @@ import type { PageResponse } from "@/shared/types/common/pageable";
 import type { EnrollmentDTO, EnrollmentFilterDTO, ClassTraineeRosterDTO, EnrollmentStatus } from "../types/enrollment.types";
 
 const baseApi = createBaseApiService<EnrollmentDTO, EnrollmentFilterDTO>({
-  path: "/enrollment",
+  path: "/v1/enrollment",
 });
 
 export const enrollmentQueryKeys = {
@@ -24,7 +24,7 @@ export const enrollmentApi = {
     size?: number;
     sort?: string;
   }): Promise<PageResponse<ClassTraineeRosterDTO>> => {
-    const res = await axiosInstance.get<PageResponse<ClassTraineeRosterDTO>>("/enrollment/roster", { params });
+    const res = await axiosInstance.get<PageResponse<ClassTraineeRosterDTO>>("/v1/enrollment/roster", { params });
     return res.data;
   },
   changeEnrollmentStatus: async (
@@ -35,7 +35,7 @@ export const enrollmentApi = {
       endedDate?: string | null;
     }
   ): Promise<EnrollmentDTO> => {
-    const res = await axiosInstance.patch<EnrollmentDTO>(`/enrollment/${enrollmentId}/status`, data);
+    const res = await axiosInstance.patch<EnrollmentDTO>(`/v1/enrollment/${enrollmentId}/status`, data);
     return res.data;
   },
   updateStatus: async (
@@ -46,7 +46,7 @@ export const enrollmentApi = {
       endedDate?: string | null;
     }
   ): Promise<EnrollmentDTO> => {
-    const res = await axiosInstance.patch<EnrollmentDTO>(`/enrollment/${id}/status`, payload);
+    const res = await axiosInstance.patch<EnrollmentDTO>(`/v1/enrollment/${id}/status`, payload);
     return res.data;
   },
   transferClass: async (
@@ -57,7 +57,7 @@ export const enrollmentApi = {
       reason?: string | null;
     }
   ): Promise<EnrollmentDTO> => {
-    const res = await axiosInstance.post<EnrollmentDTO>(`/enrollment/${id}/transfer`, payload);
+    const res = await axiosInstance.post<EnrollmentDTO>(`/v1/enrollment/${id}/transfer`, payload);
     return res.data;
   },
 };

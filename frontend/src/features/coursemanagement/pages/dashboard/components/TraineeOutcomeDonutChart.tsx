@@ -142,8 +142,8 @@ export const TraineeOutcomeDonutChart: React.FC<TraineeOutcomeDonutChartProps> =
             </div>
             {safeData
               .filter((d) => !["PASSED", "FAILED", "DROPPED_OUT"].includes((d?.name || "").toUpperCase()))
-              .map((item) => (
-                <div key={item?.name || Math.random()} className="flex items-center justify-between text-xs">
+              .map((item, idx) => (
+                <div key={item?.name ?? `outcome-${idx}`} className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
                     <span
                       className="w-2.5 h-2.5 rounded-full inline-block"

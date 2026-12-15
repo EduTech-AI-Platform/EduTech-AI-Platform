@@ -9,7 +9,7 @@ export type AcademicStatus =
 export interface TraineeProfile extends BaseDTO {
   id: number;
   userId?: number;
-  traineeCode: string;
+  traineeCode?: string;
   fullName: string;
   firstName?: string;
   lastName?: string;
@@ -19,9 +19,8 @@ export interface TraineeProfile extends BaseDTO {
   academicStatus: AcademicStatus | string;
 
   // Personal Info (S036)
-  fptAccount?: string;
+  account?: string;
   nationalId?: string;
-  cardId?: string;
   dateOfBirth?: string;
   gender?: "MALE" | "FEMALE" | "OTHER" | string;
   address?: string;
@@ -31,16 +30,8 @@ export interface TraineeProfile extends BaseDTO {
   university?: string;
   faculty?: string;
   major?: string;
-  universityGpa?: number;
-  graduationYear?: number;
-  foreignLanguage?: string;
-
-  // Entry Info (S037)
-  toeicScore?: number;
-  englishCommunicationSkill?: string;
-  technicalSkill?: string;
-  interviewResult?: string;
-  interviewRank?: string;
+  gpa?: number;
+  graduationDate?: string;
 
   // Audit
   createdAt?: string;
@@ -51,7 +42,6 @@ export interface TraineeProfile extends BaseDTO {
 
 export interface TraineeSaveRequest {
   id?: number;
-  traineeCode?: string;
   fullName?: string;
   firstName?: string;
   lastName?: string;
@@ -61,9 +51,8 @@ export interface TraineeSaveRequest {
   academicStatus?: AcademicStatus | string;
 
   // Personal Info
-  fptAccount?: string;
+  account?: string;
   nationalId?: string;
-  cardId?: string;
   dateOfBirth?: string;
   gender?: string;
   address?: string;
@@ -73,16 +62,8 @@ export interface TraineeSaveRequest {
   university?: string;
   faculty?: string;
   major?: string;
-  universityGpa?: number;
-  graduationYear?: number;
-  foreignLanguage?: string;
-
-  // Entry Info (S037)
-  toeicScore?: number;
-  englishCommunicationSkill?: string;
-  technicalSkill?: string;
-  interviewResult?: string;
-  interviewRank?: string;
+  gpa?: number;
+  graduationDate?: string;
 }
 
 export interface TrainingHistoryItem {

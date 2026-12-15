@@ -138,13 +138,13 @@ export function StudentAttendancePage() {
                 className="gap-1.5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 p-0 h-auto cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Về lịch học cá nhân
+                Back to my schedule
               </Button>
             </div>
             <div className="flex items-center gap-3">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
                 <CalendarCheck className="w-6 h-6 text-blue-700" />
-                Điểm danh của tôi (My Attendance)
+                My Attendance
               </h1>
               {data?.classCode && (
                 <Badge variant="outline" className="font-mono text-xs bg-slate-50 dark:bg-slate-800">
@@ -153,7 +153,7 @@ export function StudentAttendancePage() {
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Theo dõi lịch sử có mặt, đi muộn, nghỉ phép và tỷ lệ chuyên cần theo từng lớp học.
+              Track attendance, lateness, leave, and attendance rates by class.
             </p>
           </div>
 
@@ -161,13 +161,13 @@ export function StudentAttendancePage() {
           <div className="flex items-center gap-3">
             {availableClasses.length > 0 && (
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-slate-500 hidden sm:inline">Lớp:</span>
+                <span className="text-xs font-medium text-slate-500 hidden sm:inline">Class:</span>
                 <Select
                   value={currentClassId ? String(currentClassId) : undefined}
                   onValueChange={handleClassChange}
                 >
                   <SelectTrigger className="w-48 sm:w-56 h-9 text-xs rounded-md border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                    <SelectValue placeholder="Chọn lớp học..." />
+                    <SelectValue placeholder="Select a class..." />
                   </SelectTrigger>
                   <SelectContent className="rounded-md">
                     {availableClasses.map((c) => (
@@ -186,10 +186,10 @@ export function StudentAttendancePage() {
               onClick={() => refetch()}
               disabled={isFetching}
               className="h-9 gap-1.5 text-xs rounded-md"
-              title="Tải lại dữ liệu"
+              title="Reload data"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Làm mới</span>
+              <span className="hidden sm:inline">Refresh</span>
             </Button>
           </div>
         </div>
@@ -212,14 +212,14 @@ export function StudentAttendancePage() {
             </div>
             <div className="space-y-1">
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Chưa có lớp học được liên kết
+                No classes linked
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                Tài khoản của bạn hiện chưa được phân công vào lớp học đang hoạt động nào. Vui lòng liên hệ điều phối viên hoặc quản trị viên để được hỗ trợ.
+                Your account is not assigned to an active class. Please contact a coordinator or administrator.
               </p>
             </div>
             <Button asChild variant="outline" size="sm">
-              <Link to="/my-calendar">Xem lịch học chung</Link>
+              <Link to="/my-calendar">View schedule</Link>
             </Button>
           </div>
         ) : (
@@ -232,10 +232,10 @@ export function StudentAttendancePage() {
                   <div className="col-span-2 sm:col-span-3 lg:col-span-2 p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                        Tỷ lệ chuyên cần
+                        Attendance rate
                       </span>
                       <Badge variant="outline" className={`text-[11px] font-semibold ${rateBadgeVariant}`}>
-                        {summary.attendanceRate >= 80 ? "Đạt chuẩn (≥80%)" : "Cảnh báo (<80%)"}
+                        {summary.attendanceRate >= 80 ? "On track (≥80%)" : "Warning (<80%)"}
                       </Badge>
                     </div>
 
@@ -244,7 +244,7 @@ export function StudentAttendancePage() {
                         {summary.attendanceRate.toFixed(1)}%
                       </span>
                       <span className="text-xs text-slate-400">
-                        ({summary.presentCount + summary.lateCount}/{summary.applicableSlots} buổi)
+                        ({summary.presentCount + summary.lateCount}/{summary.applicableSlots} sessions)
                       </span>
                     </div>
 
@@ -252,7 +252,7 @@ export function StudentAttendancePage() {
                       <Progress value={Math.min(summary.attendanceRate, 100)} className="h-2 rounded-full" />
                       <p className="text-[11px] text-slate-400 flex items-center gap-1 pt-1">
                         <AlertCircle className="w-3 h-3 text-slate-400" />
-                        Tiêu chuẩn qua môn: Chuyên cần tối thiểu 80% tổng số buổi.
+                        Passing requirement: attend at least 80% of sessions.
                       </p>
                     </div>
                   </div>
@@ -260,49 +260,49 @@ export function StudentAttendancePage() {
                   {/* Present Count */}
                   <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-slate-500">
-                      <span className="text-xs font-semibold">Có mặt (P)</span>
+                      <span className="text-xs font-semibold">Present (P)</span>
                       <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                     </div>
                     <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-2">
                       {summary.presentCount}
                     </div>
-                    <span className="text-[10px] text-slate-400">Buổi đi học đúng giờ</span>
+                    <span className="text-[10px] text-slate-400">Arrived on time</span>
                   </div>
 
                   {/* Late Count */}
                   <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-slate-500">
-                      <span className="text-xs font-semibold">Đi muộn (L)</span>
+                      <span className="text-xs font-semibold">Late (L)</span>
                       <Clock className="w-4 h-4 text-amber-500" />
                     </div>
                     <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-2">
                       {summary.lateCount}
                     </div>
-                    <span className="text-[10px] text-slate-400">Buổi vào lớp trễ</span>
+                    <span className="text-[10px] text-slate-400">Arrived late</span>
                   </div>
 
                   {/* Leave Count */}
                   <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-slate-500">
-                      <span className="text-xs font-semibold">Nghỉ phép (LV)</span>
+                      <span className="text-xs font-semibold">Excused leave (LV)</span>
                       <Calendar className="w-4 h-4 text-sky-500" />
                     </div>
                     <div className="text-2xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-2">
                       {summary.leaveCount}
                     </div>
-                    <span className="text-[10px] text-slate-400">Có phép duyệt trước</span>
+                    <span className="text-[10px] text-slate-400">Leave approved in advance</span>
                   </div>
 
                   {/* Absent Count */}
                   <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-slate-500">
-                      <span className="text-xs font-semibold">Vắng mặt (A)</span>
+                      <span className="text-xs font-semibold">Absent (A)</span>
                       <XCircle className="w-4 h-4 text-rose-500" />
                     </div>
                     <div className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-2">
                       {summary.absentCount}
                     </div>
-                    <span className="text-[10px] text-slate-400">Vắng không phép</span>
+                    <span className="text-[10px] text-slate-400">Unexcused absence</span>
                   </div>
                 </div>
               </div>
@@ -313,7 +313,7 @@ export function StudentAttendancePage() {
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
-                  placeholder="Tìm kiếm theo ngày (YYYY-MM-DD) hoặc ghi chú..."
+                  placeholder="Search by date (YYYY-MM-DD) or note..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9 h-9 text-xs rounded-md border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
@@ -322,18 +322,18 @@ export function StudentAttendancePage() {
 
               <div className="flex items-center gap-2">
                 <Filter className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-xs text-slate-500">Trạng thái:</span>
+                <span className="text-xs text-slate-500">Status:</span>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="w-40 h-9 text-xs rounded-md border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                    <SelectValue placeholder="Tất cả" />
+                    <SelectValue placeholder="All" />
                   </SelectTrigger>
                   <SelectContent className="rounded-md">
-                    <SelectItem value="ALL">Tất cả ({sessions.length})</SelectItem>
-                    <SelectItem value="PRESENT">Có mặt (P)</SelectItem>
-                    <SelectItem value="LATE">Đi muộn (L)</SelectItem>
-                    <SelectItem value="LEAVE">Nghỉ phép (LV)</SelectItem>
-                    <SelectItem value="ABSENT">Vắng mặt (A)</SelectItem>
-                    <SelectItem value="UNRECORDED">Chưa điểm danh (—)</SelectItem>
+                    <SelectItem value="ALL">All ({sessions.length})</SelectItem>
+                    <SelectItem value="PRESENT">Present (P)</SelectItem>
+                    <SelectItem value="LATE">Late (L)</SelectItem>
+                    <SelectItem value="LEAVE">Excused leave (LV)</SelectItem>
+                    <SelectItem value="ABSENT">Absent (A)</SelectItem>
+                    <SelectItem value="UNRECORDED">Not recorded (—)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -344,10 +344,10 @@ export function StudentAttendancePage() {
               <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <CalendarDays className="w-4 h-4 text-blue-700" />
-                  Chi tiết từng ca học ({filteredSessions.length} buổi)
+                  Session details ({filteredSessions.length} sessions)
                 </h3>
                 <span className="text-xs text-slate-400 font-mono">
-                  Lịch học: v{data?.calendarVersion ?? "1.0"}
+                  Schedule: v{data?.calendarVersion ?? "1.0"}
                 </span>
               </div>
 
@@ -356,11 +356,11 @@ export function StudentAttendancePage() {
                   <thead className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                     <tr>
                       <th className="w-12 py-3 px-4 font-semibold text-center">#</th>
-                      <th className="py-3 px-4 font-semibold">Ngày học</th>
-                      <th className="py-3 px-4 font-semibold">Ca học</th>
-                      <th className="py-3 px-4 font-semibold">Khung giờ</th>
-                      <th className="py-3 px-4 font-semibold">Trạng thái điểm danh</th>
-                      <th className="py-3 px-4 font-semibold">Ghi chú từ Giảng viên</th>
+                      <th className="py-3 px-4 font-semibold">Date</th>
+                      <th className="py-3 px-4 font-semibold">Session</th>
+                      <th className="py-3 px-4 font-semibold">Time</th>
+                      <th className="py-3 px-4 font-semibold">Attendance status</th>
+                      <th className="py-3 px-4 font-semibold">Instructor notes</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
@@ -369,7 +369,7 @@ export function StudentAttendancePage() {
                         <td colSpan={6} className="py-12 text-center text-slate-400">
                           <div className="flex flex-col items-center justify-center gap-2">
                             <Search className="w-6 h-6 stroke-1" />
-                            <p className="text-xs font-medium">Không tìm thấy ca học nào phù hợp với bộ lọc</p>
+                            <p className="text-xs font-medium">No sessions match the filters</p>
                           </div>
                         </td>
                       </tr>
@@ -407,39 +407,39 @@ export function StudentAttendancePage() {
 
                             {/* Time span */}
                             <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px] whitespace-nowrap">
-                              {formatTimeSpan(s.fromTime, s.toTime) || "Theo lịch"}
+                              {formatTimeSpan(s.fromTime, s.toTime) || "As scheduled"}
                             </td>
 
                             {/* Status Badge */}
                             <td className="py-3 px-4 whitespace-nowrap">
                               {isNotApplicable ? (
                                 <Badge variant="outline" className="text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-400 border-dashed">
-                                  N/A (Chưa nhập học)
+                                  N/A (Not yet enrolled)
                                 </Badge>
                               ) : s.status === "PRESENT" ? (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                  Có mặt (P)
+                                  Present (P)
                                 </span>
                               ) : s.status === "LATE" ? (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300">
                                   <Clock className="w-3.5 h-3.5 text-amber-600" />
-                                  Đi muộn (L)
+                                  Late (L)
                                 </span>
                               ) : s.status === "LEAVE" ? (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-100 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300">
                                   <Calendar className="w-3.5 h-3.5 text-sky-600" />
-                                  Nghỉ có phép (LV)
+                                  Excused leave (LV)
                                 </span>
                               ) : s.status === "ABSENT" ? (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-100 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300">
                                   <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                                  Vắng mặt (A)
+                                  Absent (A)
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
                                   <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
-                                  Chưa điểm danh (—)
+                                  Not recorded (—)
                                 </span>
                               )}
                             </td>

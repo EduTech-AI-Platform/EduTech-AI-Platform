@@ -1,12 +1,30 @@
 import { lessonMediaApi } from "@/features/coursemanagement/api/lesson-media.api";
 import { onlineCourseApi } from "@/features/coursemanagement/api/online-course.api";
-import { beforeEach, describe, expect, it } from "vitest";
+import axiosInstance from "@/shared/api/axios";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createOnlineCourseAxiosMock } from "./online-course.test-mock";
 
-describe("onlineCourseApi Studio & lessonMediaApi", () => {
+const mockBackend = createOnlineCourseAxiosMock();
+
+vi.mock("@/shared/api/axios", () => ({
+  default: {
+    get: vi.fn((url: string, config?: { params?: Record<string, string> }) =>
+      mockBackend.get(url, config),
+    ),
+    post: vi.fn((url: string, body?: unknown) => mockBackend.post(url, body)),
+    put: vi.fn((url: string, body?: unknown) => mockBackend.put(url, body)),
+    patch: vi.fn((url: string, body?: unknown) => mockBackend.patch(url, body)),
+    delete: vi.fn((url: string) => mockBackend.delete(url)),
+  },
+}));
+
+describe("onlineCourseApi Studio (HTTP adapter) & lessonMediaApi", () => {
   const learner = "trainee@example.com";
 
   beforeEach(() => {
     localStorage.clear();
+    mockBackend.reset();
+    vi.clearAllMocks();
   });
 
   it("creates a Draft course hidden from learners until published", async () => {
@@ -25,18 +43,26 @@ describe("onlineCourseApi Studio & lessonMediaApi", () => {
       published: false,
     });
 
+    expect(axiosInstance.post).toHaveBeenCalledWith(
+      "/v1/studio/online-courses",
+      expect.objectContaining({ title: "Kafka Event Streaming Workshop", published: false }),
+    );
     expect(created.published).toBe(false);
 
     const learnerCatalogBefore = await onlineCourseApi.getCourses(learner);
     expect(learnerCatalogBefore.some((c) => c.id === created.id)).toBe(false);
 
     await onlineCourseApi.toggleCoursePublish(created.id, true);
+    expect(axiosInstance.patch).toHaveBeenCalledWith(
+      `/v1/studio/online-courses/${created.id}/publish`,
+      { published: true },
+    );
 
     const learnerCatalogAfter = await onlineCourseApi.getCourses(learner);
     expect(learnerCatalogAfter.some((c) => c.id === created.id)).toBe(true);
   });
 
-  it("adds, reorders, and deletes modules and lessons", async () => {
+  it("adds, reorders via PATCH /reorder, and updates modules and lessons", async () => {
     const created = await onlineCourseApi.createCourse({
       title: "Test Builder Course",
       subtitle: "Builder test",
@@ -63,9 +89,13 @@ describe("onlineCourseApi Studio & lessonMediaApi", () => {
 
     const modB = withMod2.modules[1];
     const moved = await onlineCourseApi.moveModule(created.id, modB.id, "UP");
+    expect(axiosInstance.patch).toHaveBeenCalledWith(
+      `/v1/studio/online-courses/${created.id}/modules/reorder`,
+      { orderedIds: [Number(modB.id), Number(withMod1.modules[0].id)] },
+    );
     expect(moved.modules[0].title).toBe("Module B");
 
-    const { course: withLesson } = await onlineCourseApi.upsertLesson(
+    const { course: withLesson, lesson } = await onlineCourseApi.upsertLesson(
       created.id,
       withMod1.modules[0].id,
       {
@@ -75,6 +105,7 @@ describe("onlineCourseApi Studio & lessonMediaApi", () => {
         summary: "Intro video",
       },
     );
+    expect(lesson.title).toBe("Container Intro");
     expect(withLesson.lessonCount).toBe(1);
     expect(withLesson.totalMinutes).toBe(12);
   });
@@ -86,11 +117,14 @@ describe("onlineCourseApi Studio & lessonMediaApi", () => {
       topicPrompt: "Zero-Trust Gateway",
       objectives: "Verify JWKS; Enforce RBAC",
       slideCount: 3,
+      narrationLanguage: "VI",
       voiceId: "en-US-Aria",
     });
 
     expect(generated.status).toBe("SUCCEEDED");
     expect(generated.slideDeck).toHaveLength(3);
+    expect(generated.voiceId).toBe("vi-VN-Wavenet-A");
+    expect(generated.slideDeck[0].narrationScript).toContain("hãy tóm tắt");
     expect(generated.slideAssets.every((a) => a.version === 1)).toBe(true);
 
     const composed = await lessonMediaApi.composeLectureVideo({
@@ -119,5 +153,30 @@ describe("onlineCourseApi Studio & lessonMediaApi", () => {
     expect(asset0?.voiceId).toBe("en-US-Guy");
     expect(asset1?.version).toBe(3);
     expect(asset1?.voiceId).toBe("en-GB-Sonia");
+  });
+
+  it("lists, creates, and deletes studio course categories", async () => {
+    vi.mocked(axiosInstance.get).mockResolvedValueOnce({
+      data: [{ id: "1", name: "Backend & Cloud" }],
+    });
+    const list = await onlineCourseApi.getCategories();
+    expect(axiosInstance.get).toHaveBeenCalledWith("/v1/studio/online-courses/categories");
+    expect(list).toEqual([{ id: "1", name: "Backend & Cloud" }]);
+
+    vi.mocked(axiosInstance.post).mockResolvedValueOnce({
+      data: { id: "2", name: "Data Engineering" },
+    });
+    const created = await onlineCourseApi.createCategory("Data Engineering");
+    expect(axiosInstance.post).toHaveBeenCalledWith(
+      "/v1/studio/online-courses/categories",
+      { name: "Data Engineering" },
+    );
+    expect(created).toEqual({ id: "2", name: "Data Engineering" });
+
+    vi.mocked(axiosInstance.delete).mockResolvedValueOnce({ data: undefined });
+    await onlineCourseApi.deleteCategory("2");
+    expect(axiosInstance.delete).toHaveBeenCalledWith(
+      "/v1/studio/online-courses/categories/2",
+    );
   });
 });

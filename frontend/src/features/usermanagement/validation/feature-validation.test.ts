@@ -3,7 +3,7 @@ import { validateForm } from "@/shared/validation/form-validation";
 import { withUserManagementValidation } from "./schema-validation";
 import { departmentRules, locationRules } from "./organization.validation";
 import { validateAssignments } from "./rbac.validation";
-import { rulesForUserTypes, traineeErrorTab } from "./user.validation";
+import { rulesForUserType, traineeErrorTab } from "./user.validation";
 import { passwordChangeRules, passwordPolicyRules, securityRules } from "./security.validation";
 
 describe("User Management validation rules", () => {
@@ -19,18 +19,19 @@ describe("User Management validation rules", () => {
     expect(validateForm({ locationCode: "A".repeat(101), locationName: "Hanoi", address: "x".repeat(256) }, locationRules)).toHaveProperty("locationCode");
   });
   it("only validates the subprofiles selected by the user", () => {
-    const values = { firstName: "Khoa", email: "khoa@example.com", dateOfBirth: "2000-01-01", roleIds: [2], userTypes: ["STAFF"], university: "x".repeat(256), experienceYears: -1 };
-    expect(validateForm(values, rulesForUserTypes(["STAFF"]))).toEqual({});
-    expect(validateForm(values, rulesForUserTypes(["TRAINEE", "INSTRUCTOR"]))).toHaveProperty("university");
-    expect(validateForm(values, rulesForUserTypes(["INSTRUCTOR"]))).toHaveProperty("experienceYears");
-    expect(traineeErrorTab("universityGpa")).toBe("academic"); expect(traineeErrorTab("toeicScore")).toBe("entry");
+    const values = { firstName: "Khoa", email: "khoa@example.com", dateOfBirth: "2000-01-01", roleIds: [2], userType: "STAFF", university: "x".repeat(256), experienceYears: -1 };
+    expect(validateForm(values, rulesForUserType("STAFF"))).toEqual({});
+    expect(validateForm(values, rulesForUserType("TRAINEE"))).toHaveProperty("university");
+    expect(validateForm(values, rulesForUserType("INSTRUCTOR"))).toHaveProperty("experienceYears");
+    expect(traineeErrorTab("gpa")).toBe("academic"); expect(traineeErrorTab("email")).toBe("personal");
   });
   it("requires valid assignment scope/department and allows intentionally clearing all roles", () => {
     expect(validateAssignments([], [1], [2], false)).toEqual({});
-    expect(validateAssignments([{ roleId: 1, scopeType: "DEPARTMENT", departmentId: null }], [1], [2], false)).toHaveProperty("department-0");
-    expect(validateAssignments([{ roleId: 1, scopeType: "GLOBAL", departmentId: null }], [1], [2], false)).toHaveProperty("scope-0");
+    expect(validateAssignments([{ roleId: 1, scopeType: "DEPARTMENT", departmentId: null }], [1], [2], false)).toHaveProperty("scope-0");
+    expect(validateAssignments([{ roleId: 1, scopeType: "GLOBAL", departmentId: null }], [1], [2], false)).toEqual({});
     const row = { roleId: 1, scopeType: "DEPARTMENT" as const, departmentId: 2 };
-    expect(validateAssignments([row], [1], [2], false)).toEqual({});
+    expect(validateAssignments([row], [1], [2], false)).toHaveProperty("scope-0");
+    expect(validateAssignments([row], [1], [2], true)).toEqual({});
     expect(validateAssignments([row, row], [1], [2], false)).toHaveProperty("role-1");
   });
   it("rejects invalid policy bounds and security thresholds", () => {

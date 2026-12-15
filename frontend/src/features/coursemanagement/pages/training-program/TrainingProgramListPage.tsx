@@ -106,7 +106,7 @@ export function TrainingProgramListPage() {
       try {
         const res = await technicalGroupApi.getPage({ page: 0, size: 50 });
         if (res?.content?.length) return res.content;
-      } catch {}
+      } catch { /* fallback to mock data */ }
       return FALLBACK_TECHNICAL_GROUPS;
     },
     initialData: FALLBACK_TECHNICAL_GROUPS,
@@ -119,7 +119,7 @@ export function TrainingProgramListPage() {
       try {
         const res = await academyBrandApi.getPage({ page: 0, size: 50 });
         if (res?.content?.length) return res.content;
-      } catch {}
+      } catch { /* fallback to mock data */ }
       return FALLBACK_ACADEMY_BRANDS;
     },
     initialData: FALLBACK_ACADEMY_BRANDS,

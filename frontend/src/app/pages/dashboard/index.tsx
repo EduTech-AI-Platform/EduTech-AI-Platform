@@ -1,85 +1,90 @@
-import { ArrowRight, KeyRound, ListChevronsUpDown, Menu, Radio, Tags, Users } from "lucide-react";
-import React, { useEffect, useState } from "react";
-import { dashboardApi, type DashboardStats } from "@/app/api/dashboard.api";
+import { ArrowRight, BarChart3, Calendar, ListChevronsUpDown, Radio, Tags } from "lucide-react";
+import React, { useState } from "react";
 import { MainLayout } from "@/shared/components/layout/MainLayout";
 import { LocationWidget } from "@/app/pages/dashboard/components/LocationWidget";
 import { Button } from "@/shared/components/ui/button";
 import { Link } from "react-router-dom";
 import { SecurityAlertsWidget } from "@/app/pages/dashboard/components/SecurityAlertsWidget";
 import { DepartmentStatsWidget } from "@/app/pages/dashboard/components/DepartmentStatsWidget";
-import { StatCard } from "@/app/pages/dashboard/components/StatCard";
+import { ExecutiveKpiRow } from "@/app/pages/dashboard/components/ExecutiveKpiRow";
 import { OnlineUsersModal } from "@/app/pages/dashboard/components/OnlineUsersModal";
 import { useOnlineUsers } from "@/shared/presence/hooks/useOnlineUsers";
 
+const CURRENT_YEAR = new Date().getFullYear();
+const YEAR_OPTIONS = [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2];
+
 export const Dashboard: React.FC = () => {
-    const [stats, setStats] = useState<DashboardStats | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
+    // TODO: Add month and locationId filters once course-service and assessment-service expose those params.
+    const [selectedYear, setSelectedYear] = useState<number | null>(CURRENT_YEAR);
     const [isOnlineModalOpen, setIsOnlineModalOpen] = useState(false);
     const onlineData = useOnlineUsers();
-    // const { effectivePermissions } = usePermissions();
-
-    useEffect(() => {
-        loadStats();
-    }, []);
-
-    const loadStats = async () => {
-        try {
-            const data = await dashboardApi.getStats();
-            setStats(data);
-        } catch (error) {
-            console.error("Error loading dashboard stats:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
 
     return (
         <MainLayout>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-4">
-                <StatCard
-                    title="Total Users"
-                    value={isLoading ? "..." : stats?.totalUsers || 0}
-                    subtitle={`${stats?.activeUsers || 0} active`}
-                    icon={<Users />}
-                />
+            {/* Topbar: Title + Year Filter */}
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+                        <BarChart3 className="h-5 w-5" />
+                    </div>
+                    <div>
+                        <h1 className="text-xl font-bold tracking-tight text-slate-900">
+                            Executive Overview
+                        </h1>
+                        <p className="text-xs text-slate-500">
+                            FAMS S26 · Training Management System
+                        </p>
+                    </div>
+                </div>
 
-                <StatCard
-                    title="Total Roles"
-                    value={isLoading ? "..." : stats?.totalRoles || 0}
-                    subtitle={`${stats?.activeRoles || 0} active`}
-                    icon={<KeyRound />}
-                />
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm">
+                        <Calendar className="h-4 w-4 text-slate-400" />
+                        <select
+                            aria-label="Filter by year"
+                            value={selectedYear ?? "all"}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setSelectedYear(val === "all" ? null : Number(val));
+                            }}
+                            className="bg-transparent text-sm font-medium text-slate-700 focus:outline-none"
+                        >
+                            {YEAR_OPTIONS.map((y) => (
+                                <option key={y} value={y}>
+                                    Year {y}
+                                </option>
+                            ))}
+                            <option value="all">All Years</option>
+                        </select>
+                    </div>
 
-                <StatCard
-                    title="Total Menus"
-                    value={isLoading ? "..." : stats?.totalMenus || 0}
-                    subtitle={`${stats?.activeMenus || 0} active`}
-                    icon={<Menu />}
-                />
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onlineData.refetch();
+                            setIsOnlineModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+                    >
+                        <span className="relative flex h-2 w-2">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+                        </span>
+                        <Radio className="h-3.5 w-3.5 text-slate-500" />
+                        <span>
+                            {onlineData.isLoading ? "..." : `${onlineData.totalOnline} online`}
+                        </span>
+                    </button>
+                </div>
+            </div>
 
-                <StatCard
-                    title="Menu Items"
-                    value={isLoading ? "..." : stats?.totalMenuItems || 0}
-                    subtitle="Navigation items"
-                    icon={<ListChevronsUpDown />}
-                />
-
-                <StatCard
-                    title="Online Users"
-                    value={onlineData.isLoading ? "..." : onlineData.totalOnline}
-                    subtitle={`${onlineData.activeCount} active • ${onlineData.idleCount} idle`}
-                    icon={<Radio />}
-                    liveIndicator={true}
-                    onClick={() => {
-                        onlineData.refetch();
-                        setIsOnlineModalOpen(true);
-                    }}
-                />
+            {/* Row 1: 4 Executive KPI Cards */}
+            <div className="mb-6">
+                <ExecutiveKpiRow year={selectedYear} />
             </div>
 
             <div className="mb-6">
-                <DepartmentStatsWidget />
+                <DepartmentStatsWidget year={selectedYear} />
 
                 {/* <UserStatusChart /> */}
             </div>

@@ -243,3 +243,9 @@
 .animate-out {
   animation-fill-mode: forwards;
 }
+/* Question catalog pages and their dialogs share the sidebar accent. */
+html.question-catalog-theme {
+  --primary: #193bb7;
+  --primary-foreground: #fff;
+  --ring: #668eff;
+}

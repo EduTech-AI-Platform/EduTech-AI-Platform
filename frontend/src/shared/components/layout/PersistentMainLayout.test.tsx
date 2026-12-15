@@ -6,14 +6,16 @@ import { PersistentMainLayout } from "./PersistentMainLayout";
 import { MainLayout } from "./MainLayout";
 
 const probes = vi.hoisted(() => ({ user: vi.fn(() => null), course: vi.fn(() => null) }));
+const permissions = vi.hoisted(() => ({ questionRead: true }));
 vi.mock("@/shared/components/datatable/iconMap", () => ({ iconMap: { users: probes.user, book: probes.course, menu: probes.user } }));
 vi.mock("@/shared/components/layout/HeaderRight", () => ({ default: () => <span>Account menu</span> }));
 vi.mock("@/shared/components/layout/StudentNavbar", () => ({ StudentNavbar: () => <nav>Student menu</nav> }));
 vi.mock("@/shared/components/layout/DynamicBreadcrumbs.tsx", () => ({ default: ({ pathTitles }: { pathTitles?: Record<string, string> }) => <span>{pathTitles?.page}</span> }));
-vi.mock("@/shared/hooks/usePermissions", () => ({ usePermissions: () => ({ activeRole: "TEACHER" }) }));
+vi.mock("@/shared/hooks/usePermissions", () => ({ usePermissions: () => ({ activeRole: "TEACHER", hasPermission: (permission: string) => permission !== "QUESTION_READ" || permissions.questionRead }) }));
 const groups = [
     { id: 1, name: "User Management", modules: [{ id: 11, title: "Users", url: "/users", icon: "users" }, { id: 12, title: "Roles", url: "/roles", icon: "users" }] },
     { id: 2, name: "Course Management", modules: [{ id: 21, title: "Classes", url: "/classes", icon: "book" }] },
+    { id: 3, name: "Assessment Management", modules: [{ id: 30, title: "Assessments", url: "/assessments", icon: "book" }, { id: 31, title: "Question Banks", url: "/question-banks", icon: "book" }] },
 ];
 vi.mock("@/shared/hooks/useSidebarMenus", () => ({ useActiveModuleGroups: () => ({ data: groups }) }));
 function Page({ name }: { name: string }) { return <MainLayout pathName={{ page: name }}><h1>{name} content</h1></MainLayout>; }
@@ -27,6 +29,7 @@ function mount(path = "/dashboard") {
             <Route path="/users/:id/edit" element={<Page name="Edit user" />} />
             <Route path="/roles" element={<Page name="Roles" />} />
             <Route path="/classes" element={<Page name="Classes" />} />
+            <Route path="/interview-questions" element={<Page name="Interview Question Sets" />} />
         </Route>
         <Route path="/login" element={<h1>Login</h1>} />
     </Routes></MemoryRouter>);
@@ -35,8 +38,22 @@ describe("Persistent sidebar navigation", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         vi.clearAllMocks();
+        permissions.questionRead = true;
         window.matchMedia = vi.fn().mockImplementation(query => ({ matches: false, media: query, onchange: null,
             addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() }));
+    });
+    it("opens Interview Question Sets from Assessment Management when permitted", async () => {
+        mount();
+        fireEvent.click(screen.getByRole("button", { name: "Assessment Management" }));
+        fireEvent.click(screen.getByRole("link", { name: "Interview Question Sets" }));
+        expect(await screen.findByRole("heading", { name: "Interview Question Sets content" })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Interview Question Sets" })).toHaveAttribute("aria-current", "page");
+    });
+    it("hides Interview Question Sets without question read permission", () => {
+        permissions.questionRead = false;
+        mount();
+        fireEvent.click(screen.getByRole("button", { name: "Assessment Management" }));
+        expect(screen.queryByRole("link", { name: "Interview Question Sets" })).not.toBeInTheDocument();
     });
     it("starts with inactive parent modules closed", () => {
         mount();
@@ -95,5 +112,6 @@ describe("Persistent sidebar navigation", () => {
         expect(screen.getAllByRole("heading", { level: 1, name: "Permissions" })).toHaveLength(1);
         expect(screen.getByRole("region", { name: "Permissions" })).toBeInTheDocument();
         expect(document.querySelectorAll('[data-sidebar="content"]')).toHaveLength(1);
+        expect(screen.getByRole("button", { name: "Open navigation menu" })).toHaveClass("md:hidden");
     });
 });

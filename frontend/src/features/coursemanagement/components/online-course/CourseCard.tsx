@@ -4,16 +4,22 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/shared/components/ui/card";
 import { Progress } from "@/shared/components/ui/progress";
-import { BookOpen, CheckCircle2, Clock, Play, Star, Users } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, Clock, Play, Star, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 
 interface CourseCardProps {
   course: OnlineCourseWithProgress;
   onEnroll?: (courseId: string) => void;
   isEnrolling?: boolean;
+  isMentorView?: boolean;
 }
 
-export function CourseCard({ course, onEnroll, isEnrolling = false }: CourseCardProps) {
+export function CourseCard({
+  course,
+  onEnroll,
+  isEnrolling = false,
+  isMentorView = false,
+}: CourseCardProps) {
   const resumeHref = course.nextLessonId
     ? `/courses/${course.id}/learn/${course.nextLessonId}`
     : `/courses/${course.id}`;
@@ -23,20 +29,34 @@ export function CourseCard({ course, onEnroll, isEnrolling = false }: CourseCard
       <Link to={`/courses/${course.id}`} className="block border-b border-slate-200 bg-slate-50">
         <div className="h-1.5 w-full bg-blue-700" />
         <div className="flex flex-col justify-between gap-4 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <Badge variant="outline" className="border-slate-200 bg-white text-slate-700">
-              {course.category}
-            </Badge>
-            {course.isCompleted ? (
-              <Badge className="bg-emerald-600 text-white">
-                <CheckCircle2 className="h-3 w-3" />
-                Completed
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant="outline" className="border-slate-200 bg-white text-slate-700">
+                {course.category}
               </Badge>
-            ) : course.isEnrolled ? (
-              <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
-                Enrolled
-              </Badge>
-            ) : null}
+              {course.versionNumber ? (
+                <Badge variant="outline" className="border-slate-200 bg-white text-slate-500">
+                  v{course.versionNumber}
+                </Badge>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {course.certificateCode ? (
+                <Badge className="bg-amber-600 text-white hover:bg-amber-600">
+                  <Award className="h-3 w-3" />
+                  Certified
+                </Badge>
+              ) : course.isCompleted ? (
+                <Badge className="bg-emerald-600 text-white">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Completed
+                </Badge>
+              ) : course.isEnrolled ? (
+                <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
+                  Enrolled
+                </Badge>
+              ) : null}
+            </div>
           </div>
 
           <div className="flex items-center justify-between text-xs text-slate-500">
@@ -107,6 +127,18 @@ export function CourseCard({ course, onEnroll, isEnrolling = false }: CourseCard
             </Button>
             <Button asChild size="sm" variant="outline">
               <Link to={`/courses/${course.id}`}>Syllabus</Link>
+            </Button>
+          </>
+        ) : isMentorView ? (
+          <>
+            <Button asChild size="sm" variant="outline" className="flex-1">
+              <Link to={`/courses/${course.id}`}>View Details</Link>
+            </Button>
+            <Button asChild size="sm" className="flex-1 bg-blue-700 text-white hover:bg-blue-800">
+              <Link to={resumeHref}>
+                <Play className="h-3.5 w-3.5" />
+                Open &amp; Q&amp;A
+              </Link>
             </Button>
           </>
         ) : (

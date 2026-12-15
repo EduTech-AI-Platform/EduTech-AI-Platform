@@ -1,4 +1,3 @@
-import { departmentApi } from "@/features/usermanagement/api/department.api";
 import { userImportApi } from "@/features/usermanagement/api/user-import.api";
 import type { UserImportBatch, UserImportRow } from "@/features/usermanagement/types/user-import";
 import { getApiErrorMessage } from "@/shared/utils/api-error.utils";
@@ -37,18 +36,18 @@ function StatusLabel({ value }: { value?: string | null }) {
 export default function UserImportPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const departmentParam = searchParams.get("departmentId");
   const parsedDepartmentId = departmentParam === null ? null : Number(departmentParam);
   const departmentId = parsedDepartmentId !== null && Number.isSafeInteger(parsedDepartmentId) && parsedDepartmentId > 0
     ? parsedDepartmentId : null;
-  const departmentQuery = useQuery({
-    queryKey: ["user-import-department", departmentId],
-    queryFn: () => departmentApi.getById(String(departmentId)),
-    enabled: departmentId !== null,
+  const optionsQuery = useQuery({
+    queryKey: ["user-import-options"],
+    queryFn: userImportApi.getOptions,
   });
-  const departmentBlocked = departmentParam !== null
-    && (departmentId === null || !departmentQuery.data || !departmentQuery.data.isActive);
+  const options = optionsQuery.data;
+  const selectedDepartment = options?.departments.find((department) => department.id === departmentId);
+  const departmentBlocked = !options || (departmentParam === null ? !options.global : !selectedDepartment);
   const [file, setFile] = useState<File | null>(null);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
   const previousBatchStatus = useRef<Record<number, string>>({});
@@ -154,14 +153,37 @@ export default function UserImportPage() {
             <Download className="mr-2 h-4 w-4" /> Download template
           </Button>} pathName={{ users: "Users", "users/import": "Import users" }}>
 
-        {departmentParam !== null ? (
+        {optionsQuery.isError ? (
+          <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(optionsQuery.error, "Could not load user import permissions.")}</p>
+        ) : null}
+
+        {departmentParam !== null || (options && !options.global) ? (
           <section aria-label="Import department" className="rounded-xl border bg-card p-5">
             <h2 className="text-base font-semibold">New workbook: import into department</h2>
-            {departmentQuery.isLoading ? <p role="status" className="mt-2 text-sm">Loading department…</p> : departmentBlocked ? (
-              <p role="alert" className="mt-2 text-sm text-destructive">The selected department is unavailable or inactive. Return to Department Members and select an active department.</p>
-            ) : (
-              <p className="mt-2 text-sm">{departmentQuery.data?.name} ({departmentQuery.data?.code}). Every valid row will join this department. Leave Department Codes blank or enter this code; other codes are rejected. Import history keeps the departments saved in each original preview.</p>
-            )}
+            {optionsQuery.isPending ? <p role="status" className="mt-2 text-sm">Loading departments…</p> : null}
+            {options && !options.global ? (
+              <label className="mt-2 block text-sm">
+                Department
+                <select className="mt-1 block rounded border bg-background px-2 py-1" value={selectedDepartment?.id ?? ""}
+                  onChange={(event) => {
+                    const next = new URLSearchParams(searchParams);
+                    if (event.target.value) next.set("departmentId", event.target.value);
+                    else next.delete("departmentId");
+                    setSearchParams(next);
+                  }}>
+                  <option value="">Choose a department</option>
+                  {options.departments.map((department) => <option key={department.id} value={department.id}>{department.name} ({department.code})</option>)}
+                </select>
+              </label>
+            ) : null}
+            {options && departmentParam !== null && !selectedDepartment ? (
+              <p role="alert" className="mt-2 text-sm text-destructive">The selected department is unavailable or inactive. Select an active department in your import scope.</p>
+            ) : null}
+            {selectedDepartment ? (
+              <p className="mt-2 text-sm">{selectedDepartment.name} ({selectedDepartment.code}). {options?.global
+                ? `Every valid row will join this department. Leave Department Codes blank or enter this code.`
+                : "Blank Department Codes default to this department. Explicit codes may target any department in your assigned subtree."}</p>
+            ) : null}
           </section>
         ) : null}
 
@@ -172,7 +194,9 @@ export default function UserImportPage() {
               <div>
                 <h2 className="text-base font-semibold">1. Select a workbook</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  One sheet named <span className="font-medium text-foreground">Users</span>; up to 500 rows and 5 MB.
+                  One sheet named <span className="font-medium text-foreground">Users</span>; up to{" "}
+                  {(options?.maxRows ?? 5000).toLocaleString()} rows and{" "}
+                  {Math.max(1, Math.round((options?.maxFileBytes ?? 20_971_520) / (1024 * 1024)))} MB.
                 </p>
               </div>
             </div>
@@ -189,7 +213,11 @@ export default function UserImportPage() {
               </Button>
             </div>
             <div className="border-t pt-3 text-xs leading-5 text-muted-foreground">
-              Required columns: Email, First Name, Last Name, Roles, User Type, Date of Birth (yyyy-MM-dd or an Excel date). User Type: STAFF, TRAINEE, or INSTRUCTOR, one per row; leave a cell blank for TRAINEE. Optional Department Codes: pick from the template dropdown of active departments, or type several codes separated by semicolons. The first department is primary. Leave blank for no department.
+              <p>Required columns: Email, First Name, Last Name, Roles, User Type, Date of Birth (yyyy-MM-dd or an Excel date). User Type accepts STAFF, TRAINEE, or INSTRUCTOR. Blank User Type cells default to TRAINEE.</p>
+              {options?.global && departmentParam === null ? (
+                <p>Department Codes are optional. Separate multiple codes with semicolons. The first department is primary.</p>
+              ) : null}
+              <p>National ID (CCCD) is optional. Use a Text cell to keep leading zeros.</p>
               Password, account status, and active state are set by the system and are not accepted from the file.
             </div>
           </div>
@@ -198,7 +226,7 @@ export default function UserImportPage() {
             <h2 className="text-base font-semibold">Import rules</h2>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
               <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />Duplicate emails or user codes are rejected.</li>
-              <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />Roles are assigned globally. Department Codes set membership only, not department-scoped roles.</li>
+              <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />Roles are global for users with global import and assignment permissions. Department-scoped imports assign roles only within the selected department.</li>
               <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />Initial password: last word of First Name without accents (first letter uppercase, remaining letters lowercase, up to 50 letters) + birth date ddMMyyyy + @. Example: Khoa05092003@.</li>
               <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />Invitation email is not sent automatically, including when a batch completes.</li>
             </ul>

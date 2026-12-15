@@ -12,24 +12,14 @@ const instructorSchema: EntitySchema = {
   idField: "id",
   fields: [
     {
-      name: "instructorCode",
-      label: "Instructor Code",
+      name: "account",
+      label: "Account",
       type: "text",
       sortable: true,
       filterable: true,
       filterType: "text",
       bold: true,
       editable: false,
-    },
-    {
-      name: "userCode",
-      label: "User Code",
-      type: "text",
-      sortable: true,
-      filterable: true,
-      filterType: "text",
-      visible: false,
-      editable: true,
     },
     {
       name: "email",

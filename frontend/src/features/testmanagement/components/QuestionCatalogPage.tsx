@@ -70,18 +70,18 @@ export function QuestionCatalogPage({ config }: { config: CatalogConfig }) {
   const saveMutation = useMutation({
     mutationFn: async (payload: Record<string, any>) => {
       if (!editing) return config.api.create(payload as CatalogRecord);
-      const updated = await config.api.update(String(editing.id), { ...editing, ...payload, expectedLockVersion: (editing as any).lockVersion } as CatalogRecord);
+      const updated = await config.api.update(String(editing.id), { ...editing, ...payload, expectedUpdatedAt: (editing as any).updatedAt } as CatalogRecord);
       if (config.queryKey !== "questions" || (updated as QuestionDTO).type !== "QUIZ" || !Array.isArray(payload.options) || payload.options.length === 0) return updated;
-      const withOptions = await questionApi.setOptions(String(updated.id), { options: payload.options, expectedLockVersion: (updated as QuestionDTO).lockVersion });
+      const withOptions = await questionApi.setOptions(String(updated.id), { options: payload.options, expectedUpdatedAt: (updated as QuestionDTO).updatedAt });
       const correctOptionIds = (withOptions.options ?? []).filter((option: { isCorrect?: boolean; id?: string | number }) => option.isCorrect && option.id).map((option: { id?: string | number }) => String(option.id));
-      return correctOptionIds.length > 0 ? questionApi.setAnswers(String(withOptions.id), { correctOptionIds, expectedLockVersion: withOptions.lockVersion }) : withOptions;
+      return correctOptionIds.length > 0 ? questionApi.setAnswers(String(withOptions.id), { correctOptionIds, expectedUpdatedAt: withOptions.updatedAt }) : withOptions;
     },
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: [config.queryKey] }); setDialogOpen(false); toast.success(editing ? "Updated successfully." : "Created successfully."); },
     onError: (error: any) => toast.error(saveErrorMessage(error, "Unable to save this record.")),
   });
   const deleteMutation = useMutation({
     mutationFn: (record: CatalogRecord) => config.queryKey === "questions"
-      ? questionApi.deleteVersioned(String(record.id), (record as QuestionDTO).lockVersion)
+      ? questionApi.deleteVersioned(String(record.id), (record as QuestionDTO).updatedAt)
       : config.api.delete(String(record.id)),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: [config.queryKey] }); toast.success("Deleted successfully."); },
     onError: (error: any) => toast.error(error?.response?.data?.message || "Unable to delete this record."),
@@ -98,7 +98,7 @@ export function QuestionCatalogPage({ config }: { config: CatalogConfig }) {
   });
   const statusMutation = useMutation({
     mutationFn: (record: QuestionDTO) => {
-      const command = { expectedLockVersion: record.lockVersion };
+      const command = { expectedUpdatedAt: record.updatedAt };
       if (record.status === "ARCHIVED") return questionApi.restore(String(record.id), command);
       return questionApi.archive(String(record.id), command);
     },
@@ -106,7 +106,7 @@ export function QuestionCatalogPage({ config }: { config: CatalogConfig }) {
     onError: (error: any) => toast.error(error?.response?.data?.message || "Unable to update question status."),
   });
   const restoreVersionMutation = useMutation({
-    mutationFn: (versionNumber: number) => questionApi.restoreVersion(String(historyQuestion?.id), versionNumber, { expectedLockVersion: historyQuestion?.lockVersion }),
+    mutationFn: (versionNumber: number) => questionApi.restoreVersion(String(historyQuestion?.id), versionNumber, { expectedUpdatedAt: historyQuestion?.updatedAt }),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["questions"] }); setHistoryQuestion(null); toast.success("Question version restored."); },
     onError: (error: any) => toast.error(error?.response?.data?.message || "Unable to restore this version."),
   });
@@ -131,7 +131,7 @@ export function QuestionCatalogPage({ config }: { config: CatalogConfig }) {
   const openBatchUpdate = () => {
     const selectedQuestions = records.filter((record): record is QuestionDTO => selectedQuestionIds.includes(String(record.id)));
     setBatchMode("update");
-    setBatchJson(JSON.stringify(selectedQuestions.map((question) => ({ ...question, expectedLockVersion: question.lockVersion })), null, 2));
+    setBatchJson(JSON.stringify(selectedQuestions.map((question) => ({ ...question, expectedUpdatedAt: question.updatedAt })), null, 2));
     setBatchOpen(true);
   };
   const downloadFile = (blob: Blob, fileName: string) => { const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = fileName; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); };
@@ -206,7 +206,7 @@ export function QuestionCatalogPage({ config }: { config: CatalogConfig }) {
 
     <Dialog open={!!viewing} onOpenChange={(open) => !open && setViewing(null)}><DialogContent className="sm:max-w-xl"><DialogHeader><DialogTitle>Record details</DialogTitle><DialogDescription>Full details for this {config.title.toLowerCase()} record.</DialogDescription></DialogHeader><div className="grid gap-4 sm:grid-cols-2">{config.fields.map((field) => <div key={field.name} className="min-w-0"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{field.label}</p><p className="mt-1 break-words text-sm">{pretty((viewing as any)?.[field.name])}</p></div>)}</div><DialogFooter><Button variant="outline" onClick={() => setViewing(null)}>Close</Button></DialogFooter></DialogContent></Dialog>
 
-    {config.queryKey === "questions" && <Dialog open={batchOpen} onOpenChange={setBatchOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Batch {batchMode} questions</DialogTitle><DialogDescription>{batchMode === "create" ? "Paste an array of question objects in JSON format. Each question must include a bankId." : "Paste an array of updated question objects. Each question must include its id and expectedLockVersion."}</DialogDescription></DialogHeader><Textarea rows={14} spellCheck={false} value={batchJson} onChange={(event) => setBatchJson(event.target.value)} className="font-mono text-xs" /><DialogFooter><Button variant="outline" onClick={() => setBatchOpen(false)}>Cancel</Button><Button disabled={batchMutation.isPending} onClick={() => { try { const payload = JSON.parse(batchJson); if (!Array.isArray(payload) || payload.length === 0) throw new Error("Enter a non-empty JSON array."); if (batchMode === "update" && payload.some((question) => !question?.id || question.expectedLockVersion === undefined)) throw new Error("Every question must include id and expectedLockVersion."); batchMutation.mutate(payload); } catch (error) { toast.error(error instanceof Error ? error.message : "Enter valid JSON."); } }}>{batchMutation.isPending ? "Saving..." : `${batchMode === "create" ? "Create" : "Update"} questions`}</Button></DialogFooter></DialogContent></Dialog>}
+    {config.queryKey === "questions" && <Dialog open={batchOpen} onOpenChange={setBatchOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Batch {batchMode} questions</DialogTitle><DialogDescription>{batchMode === "create" ? "Paste an array of question objects in JSON format. Each question must include a bankId." : "Paste an array of updated question objects. Each question must include its id and expectedUpdatedAt."}</DialogDescription></DialogHeader><Textarea rows={14} spellCheck={false} value={batchJson} onChange={(event) => setBatchJson(event.target.value)} className="font-mono text-xs" /><DialogFooter><Button variant="outline" onClick={() => setBatchOpen(false)}>Cancel</Button><Button disabled={batchMutation.isPending} onClick={() => { try { const payload = JSON.parse(batchJson); if (!Array.isArray(payload) || payload.length === 0) throw new Error("Enter a non-empty JSON array."); if (batchMode === "update" && payload.some((question) => !question?.id || question.expectedUpdatedAt === undefined)) throw new Error("Every question must include id and expectedUpdatedAt."); batchMutation.mutate(payload); } catch (error) { toast.error(error instanceof Error ? error.message : "Enter valid JSON."); } }}>{batchMutation.isPending ? "Saving..." : `${batchMode === "create" ? "Create" : "Update"} questions`}</Button></DialogFooter></DialogContent></Dialog>}
 
     {config.queryKey === "questions" && <Dialog open={importOpen} onOpenChange={setImportOpen}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Import questions</DialogTitle><DialogDescription>Select a Question Bank and upload a completed Excel or CSV file.</DialogDescription></DialogHeader><div className="grid gap-4"><div className="grid gap-2"><Label htmlFor="import-bank">Question Bank</Label><Select value={importBankId} onValueChange={setImportBankId}><SelectTrigger id="import-bank"><SelectValue placeholder="Select a Question Bank" /></SelectTrigger><SelectContent>{(banksQuery.data?.content ?? banksQuery.data?.items ?? []).map((bank) => <SelectItem key={String(bank.id)} value={String(bank.id)}>{(bank as any).name || String(bank.id)}</SelectItem>)}</SelectContent></Select></div><div className="grid gap-2"><Label htmlFor="import-file">Question file</Label><Input id="import-file" type="file" accept=".xlsx,.csv" onChange={(event) => setImportFile(event.target.files?.[0] ?? null)} /></div>{importFile && <p className="text-sm text-muted-foreground">Selected: {importFile.name}</p>}</div><DialogFooter><Button type="button" variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button><Button disabled={!importBankId || !importFile || importMutation.isPending} onClick={() => importMutation.mutate()}>{importMutation.isPending ? "Importing..." : "Import questions"}</Button></DialogFooter></DialogContent></Dialog>}
 

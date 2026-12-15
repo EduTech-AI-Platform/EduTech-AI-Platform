@@ -1,0 +1,56 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { ReportMedia } from "../types/interview.types";
+import { chooseTrack } from "../utils/playback";
+import { RecordingPlayer } from "./RecordingPlayer";
+
+const AUDIO: ReportMedia = { kind: "AUDIO", url: "/api/v1/interviews/media/s/AUDIO?exp=1&sig=a", mimeType: "audio/webm", durationMs: 1000, sizeBytes: 10, offsetMs: 500 };
+const VIDEO: ReportMedia = { kind: "VIDEO", url: "/api/v1/interviews/media/s/VIDEO?exp=1&sig=v", mimeType: "video/webm", durationMs: 1000, sizeBytes: 90, offsetMs: 700 };
+
+describe("RecordingPlayer", () => {
+    it("plays the video when there is one and the audio when there is only that", () => {
+        expect(chooseTrack([AUDIO, VIDEO])).toBe(VIDEO);
+        expect(chooseTrack([AUDIO])).toBe(AUDIO);
+        expect(chooseTrack([])).toBeNull();
+    });
+
+    it("says so when there is nothing to play", () => {
+        render(<RecordingPlayer media={[]} seek={null} onPosition={vi.fn()} />);
+
+        expect(screen.getByText("There is no recording of this interview.")).toBeInTheDocument();
+    });
+
+    it("reports the position in the time of the transcript", () => {
+        const onPosition = vi.fn();
+        render(<RecordingPlayer media={[VIDEO]} seek={null} onPosition={onPosition} />);
+        const player = screen.getByLabelText("Recording of the interview") as HTMLVideoElement;
+
+        Object.defineProperty(player, "currentTime", { configurable: true, writable: true, value: 12 });
+        fireEvent.timeUpdate(player);
+
+        expect(onPosition).toHaveBeenCalledWith(12700);
+    });
+
+    it("jumps to the place of a line of the transcript, allowing for the offset of the track", () => {
+        const { rerender } = render(<RecordingPlayer media={[VIDEO]} seek={null} onPosition={vi.fn()} />);
+        const player = screen.getByLabelText("Recording of the interview") as HTMLVideoElement;
+        Object.defineProperty(player, "currentTime", { configurable: true, writable: true, value: 0 });
+
+        rerender(<RecordingPlayer media={[VIDEO]} seek={{ milliseconds: 20700, nonce: 1 }} onPosition={vi.fn()} />);
+
+        expect(player.currentTime).toBe(20);
+    });
+
+    it("works out the length of a recording that does not say how long it is", () => {
+        render(<RecordingPlayer media={[VIDEO]} seek={null} onPosition={vi.fn()} />);
+        const player = screen.getByLabelText("Recording of the interview") as HTMLVideoElement;
+        Object.defineProperty(player, "duration", { configurable: true, value: Infinity });
+        Object.defineProperty(player, "currentTime", { configurable: true, writable: true, value: 0 });
+
+        fireEvent.loadedMetadata(player);
+        expect(player.currentTime).toBeGreaterThan(1e100);
+        fireEvent.timeUpdate(player);
+
+        expect(player.currentTime).toBe(0);
+    });
+});

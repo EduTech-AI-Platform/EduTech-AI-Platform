@@ -108,12 +108,12 @@ export const ClassStatusDonutChart: React.FC<ClassStatusDonutChartProps> = ({
 
           {/* Legend */}
           <div className="flex flex-col gap-2 min-w-[130px]">
-            {safeData.map((item) => {
+            {safeData.map((item, idx) => {
               const color = STATUS_COLOR_MAP[(item?.name || "").toUpperCase()] || DEFAULT_COLOR;
               const count = item?.count ?? 0;
               const percent = totalClasses > 0 ? ((count / totalClasses) * 100).toFixed(1) : "0";
               return (
-                <div key={item?.name || Math.random()} className="flex items-center justify-between gap-3 text-xs">
+                <div key={item?.name ?? `status-${idx}`} className="flex items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"

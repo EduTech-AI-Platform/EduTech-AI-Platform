@@ -197,7 +197,7 @@ export function TraineeListPage() {
                         to={`/trainees/${row.id}`}
                         className="hover:underline flex items-center gap-1"
                       >
-                        {row.traineeCode}
+                        {row.traineeCode || row.account || `#${row.id}`}
                       </Link>
                     </td>
                     <td className="px-4 py-3 font-medium text-foreground">

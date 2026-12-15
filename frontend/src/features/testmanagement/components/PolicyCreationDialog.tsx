@@ -30,7 +30,7 @@ export function PolicyCreationDialog({ request, pending, error, assign = false, 
     onSubmit({ ...request, name: name.trim(), description: description.trim(), ownerScope: scope });
   };
   return <Dialog open onOpenChange={(open) => { if (!open && !pending) onCancel(); }}><DialogContent className="max-h-[90vh] overflow-y-auto text-sm sm:max-w-lg">
-    <DialogHeader><DialogTitle>New policy details</DialogTitle><DialogDescription>Your configuration is preserved. Name the separate policy for tenant {request.tenantId}. {assign ? "The new policy will be assigned to this assessment immediately." : "The new policy will be saved as DRAFT."}</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>New policy details</DialogTitle><DialogDescription>{assign ? "The new policy will be assigned to this assessment immediately." : "The new policy will be saved as DRAFT."}</DialogDescription></DialogHeader>
     <form onSubmit={submit} noValidate className="min-w-0 space-y-4">
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <fieldset disabled={pending} className="min-w-0 space-y-4">

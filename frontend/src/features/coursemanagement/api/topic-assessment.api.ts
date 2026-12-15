@@ -8,7 +8,7 @@ import type {
 } from "../types/topic-assessment.types";
 
 const baseTopicAssessmentService = createBaseApiService<TopicAssessmentDTO>({
-  path: "/topic-assessments",
+  path: "/v1/topic-assessments",
 });
 
 export const topicAssessmentApi = {
@@ -37,7 +37,7 @@ export const topicAssessmentApi = {
    */
   getByTopicId: async (topicId: number | string): Promise<TopicAssessmentDTO[]> => {
     const response = await axiosInstance.get<TopicAssessmentDTO[]>(
-      `/topic-assessments/by-topic/${topicId}`,
+      `/v1/topic-assessments/by-topic/${topicId}`,
     );
     return response.data || [];
   },
@@ -47,7 +47,7 @@ export const topicAssessmentApi = {
    */
   getTotalWeight: async (topicId: number | string): Promise<number> => {
     const response = await axiosInstance.get<number>(
-      `/topic-assessments/by-topic/${topicId}/total-weight`,
+      `/v1/topic-assessments/by-topic/${topicId}/total-weight`,
     );
     return typeof response.data === "number" ? response.data : 0;
   },
@@ -60,7 +60,7 @@ export const topicAssessmentApi = {
     components: TopicAssessmentRequestDTO[],
   ): Promise<TopicAssessmentDTO[]> => {
     const response = await axiosInstance.put<TopicAssessmentDTO[]>(
-      `/topic-assessments/by-topic/${topicId}`,
+      `/v1/topic-assessments/by-topic/${topicId}`,
       components,
     );
     return response.data || [];
@@ -73,7 +73,7 @@ export const topicAssessmentApi = {
     payload: TopicAssessmentRequestDTO,
   ): Promise<TopicAssessmentDTO> => {
     const response = await axiosInstance.post<TopicAssessmentDTO>(
-      "/topic-assessments",
+      "/v1/topic-assessments",
       payload,
     );
     return response.data;
@@ -87,7 +87,7 @@ export const topicAssessmentApi = {
     payload: TopicAssessmentRequestDTO,
   ): Promise<TopicAssessmentDTO> => {
     const response = await axiosInstance.put<TopicAssessmentDTO>(
-      `/topic-assessments/${id}`,
+      `/v1/topic-assessments/${id}`,
       payload,
     );
     return response.data;
@@ -97,14 +97,14 @@ export const topicAssessmentApi = {
    * Delete assessment
    */
   deleteAssessment: async (id: number | string): Promise<void> => {
-    await axiosInstance.delete(`/topic-assessments/${id}`);
+    await axiosInstance.delete(`/v1/topic-assessments/${id}`);
   },
 
   /**
    * Get assessment types
    */
   getAssessmentTypes: async (): Promise<AssessmentTypeOption[]> => {
-    const response = await axiosInstance.get<any>("/assessment-types", {
+    const response = await axiosInstance.get<any>("/v1/assessment-types", {
       params: { size: 100 },
     });
     if (response.data && Array.isArray(response.data.content)) {

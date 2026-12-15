@@ -227,7 +227,7 @@ export function AddDepartmentUsersModal({
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-xs font-mono text-muted-foreground">
-                        {user.userCode || "—"}
+                        {user.account || "—"}
                       </td>
                       <td className="py-2.5 px-3 text-xs">
                         <Badge

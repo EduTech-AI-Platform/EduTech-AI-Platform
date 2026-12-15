@@ -34,11 +34,15 @@ export const entityConfig: EntityConfig = {
     schema: withUserManagementValidation(skillCategorySchema),
     actionPages: {
         create: {
-            path: "create", 
+            path: "create",
+            component: SkillCategoryCreatePage,
+        },
+        edit: {
+            path: ":id/edit",
             component: SkillCategoryCreatePage,
         },
         detail: {
-            path: ":id", 
+            path: ":id",
             component: SkillCategoryDetailPage,
         },
     },

@@ -1,22 +1,34 @@
 import axios from "axios";
 
+export const MIN_ASSESSMENT_DURATION_MINUTES = 1;
+export const MAX_ASSESSMENT_DURATION_MINUTES = 1440;
+export const DURATION_RANGE_MESSAGE =
+  "Duration must be between " + MIN_ASSESSMENT_DURATION_MINUTES + " and " + MAX_ASSESSMENT_DURATION_MINUTES + " minutes.";
+
+export function isValidDuration(minutes: number): boolean {
+  return (
+    Number.isInteger(minutes) &&
+    minutes >= MIN_ASSESSMENT_DURATION_MINUTES &&
+    minutes <= MAX_ASSESSMENT_DURATION_MINUTES
+  );
+}
+
 const assessmentFieldLabels: Record<string, string> = {
   title: "Title",
   description: "Description",
   categoryId: "Category",
   type: "Assessment type",
   durationMinutes: "Duration",
-  maxAttempts: "Maximum attempts",
   questionCount: "Total questions",
   easyCount: "Easy questions",
   mediumCount: "Medium questions",
   hardCount: "Hard questions",
   difficultyCount: "Difficulty distribution",
   banks: "Question banks",
-  tenantId: "Tenant ID",
+  departmentId: "Tenant ID",
 };
 
-const formatAssessmentField = (field: string): string => {
+const formatAssessmentField = (field: string, fieldLabels: Record<string, string>): string => {
   const bankField = /^banks\[(\d+)]\.(bankId|questionCount)$/.exec(field);
   if (bankField) {
     const bankNumber = Number(bankField[1]) + 1;
@@ -24,7 +36,7 @@ const formatAssessmentField = (field: string): string => {
     return `Question bank ${bankNumber} · ${fieldLabel}`;
   }
 
-  return assessmentFieldLabels[field] ?? field;
+  return fieldLabels[field] ?? assessmentFieldLabels[field] ?? field;
 };
 
 const GENERIC_DATA_CONFLICT = "Data conflicts with an existing or referenced record";
@@ -60,7 +72,11 @@ export function formatAssessmentDate(value?: string | null): string {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("en-GB");
 }
 
-export function getAssessmentErrorMessage(error: unknown, fallback: string): string {
+export function getAssessmentErrorMessage(
+  error: unknown,
+  fallback: string,
+  fieldLabels: Record<string, string> = {},
+): string {
   if (axios.isAxiosError(error)) {
     const response = error.response;
     const data = response?.data as { message?: string; errors?: Record<string, string[]> } | undefined;
@@ -69,7 +85,7 @@ export function getAssessmentErrorMessage(error: unknown, fallback: string): str
       const validationMessages = Object.entries(data.errors).flatMap(([field, messages]) =>
         (Array.isArray(messages) ? messages : [])
           .filter((message) => Boolean(message?.trim()))
-          .map((message) => `${formatAssessmentField(field)}: ${message}`),
+          .map((message) => `${formatAssessmentField(field, fieldLabels)}: ${message}`),
       );
       if (validationMessages.length > 0) return validationMessages.join(" · ");
     }

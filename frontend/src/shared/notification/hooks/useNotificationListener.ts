@@ -8,7 +8,10 @@ export const useNotificationListener = (
 ) => {
   const { subscribeToType } = useWebSocketNotification();
   const callbackRef = useRef(callback);
-  callbackRef.current = callback;
+
+  useEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
 
   useEffect(() => {
     const unsubscribe = subscribeToType(type, (notification) => {

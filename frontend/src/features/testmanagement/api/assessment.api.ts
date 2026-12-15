@@ -10,6 +10,7 @@ import type {
   AssessmentQuestionCandidateFilter,
   AssessmentQuestionCandidatePage,
   AssessmentQuestionSelectionRequest,
+  AssessmentCustomQuestionRequest,
   QuestionType,
   QuestionBankStatus,
   AssessmentBankQuestionStats,
@@ -26,16 +27,20 @@ export interface QuestionBankOption {
 }
 
 export const assessmentApi = {
-  getAll: async (params: { page: number; size: number; search?: string; sort?: string }): Promise<AssessmentPageResponse> => {
+  getReviewAvailability: async (id: string, departmentId: number, candidateGroupId?: string): Promise<{ hasSubmittedAttempts: boolean; eligibleSubmissionCount?: number }> =>
+    (await axiosInstance.get<{ hasSubmittedAttempts: boolean; eligibleSubmissionCount?: number }>(`/v1/review-sources/${encodeURIComponent(id)}/availability`, { params: { departmentId, candidateGroupId } })).data,
+
+  getAll: async (params: { page: number; size: number; search?: string; sort?: string; hasSubmittedAttempts?: boolean }): Promise<AssessmentPageResponse> => {
     const response = await axiosInstance.get<AssessmentPageResponse>(path, { params });
     return response.data;
   },
-  getAllForFilters: async (params: { search?: string; sort?: string }): Promise<AssessmentDTO[]> => {
+  getAllForFilters: async (params: { search?: string; sort?: string; hasSubmittedAttempts?: boolean }): Promise<AssessmentDTO[]> => {
     const firstPage = await assessmentApi.getAll({
       page: 0,
       size: FILTER_RESULTS_PAGE_SIZE,
       search: params.search,
       sort: params.sort,
+      hasSubmittedAttempts: params.hasSubmittedAttempts,
     });
     const pages = [firstPage];
 
@@ -45,6 +50,7 @@ export const assessmentApi = {
         size: FILTER_RESULTS_PAGE_SIZE,
         search: params.search,
         sort: params.sort,
+        hasSubmittedAttempts: params.hasSubmittedAttempts,
       }));
     }
 
@@ -82,6 +88,10 @@ export const assessmentApi = {
   },
   getSelectedQuestions: async (id: string): Promise<AssessmentQuestionCandidate[]> => {
     const response = await axiosInstance.get<AssessmentQuestionCandidate[]>(path + "/" + id + "/questions");
+    return response.data;
+  },
+  createCustomQuestion: async (id: string, payload: AssessmentCustomQuestionRequest): Promise<AssessmentQuestionCandidate> => {
+    const response = await axiosInstance.post<AssessmentQuestionCandidate>(path + "/" + id + "/custom-questions", payload);
     return response.data;
   },
   saveSelectedQuestions: async (id: string, payload: AssessmentQuestionSelectionRequest): Promise<AssessmentQuestionCandidate[]> => {

@@ -1,9 +1,9 @@
+import { extractOnlineCourseApiError } from "@/features/coursemanagement/api/online-course.api";
 import { COURSE_LEVEL_LABEL } from "@/features/coursemanagement/components/online-course/lesson-type-meta";
+import { CategorySelect } from "@/features/coursemanagement/components/online-course-studio/CategorySelect";
+import { COURSE_GRADIENT_PRESETS } from "@/features/coursemanagement/components/online-course-studio/course-studio-constants";
 import {
-  COURSE_CATEGORIES,
-  COURSE_GRADIENT_PRESETS,
-} from "@/features/coursemanagement/components/online-course-studio/course-studio-constants";
-import {
+  useCourseCategoryOptions,
   useCreateCourseMutation,
   useDeleteCourseMutation,
   useStudioCoursesQuery,
@@ -34,6 +34,7 @@ import {
   Layers,
   Plus,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -54,9 +55,12 @@ export default function OnlineCourseStudioListPage() {
 
   const defaultInstructorName =
     [user.firstName, user.lastName].filter(Boolean).join(" ") || "Course Author";
+  const categoryOptions = useCourseCategoryOptions();
   const [newTitle, setNewTitle] = useState("");
   const [newSubtitle, setNewSubtitle] = useState("");
-  const [newCategory, setNewCategory] = useState(COURSE_CATEGORIES[0]);
+  const [newCategory, setNewCategory] = useState(
+    () => categoryOptions[0] ?? "Backend & Cloud",
+  );
   const [newLevel, setNewLevel] = useState<CourseLevel>("INTERMEDIATE");
   const [newHours, setNewHours] = useState("6");
 
@@ -115,8 +119,8 @@ export default function OnlineCourseStudioListPage() {
       setNewTitle("");
       setNewSubtitle("");
       navigate(`/manage-courses/${created.id}`);
-    } catch {
-      toast.error("Could not create course.");
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not create course."));
     }
   };
 
@@ -126,10 +130,10 @@ export default function OnlineCourseStudioListPage() {
       toast.success(
         nextState
           ? "Course published — now visible to learners"
-          : "Course unpublished — moved to Draft",
+          : "Course unpublished — moved to Draft / Inactive",
       );
-    } catch {
-      toast.error("Could not update publish status.");
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not update publish status."));
     }
   };
 
@@ -137,8 +141,8 @@ export default function OnlineCourseStudioListPage() {
     try {
       await deleteMutation.mutateAsync(courseId);
       toast.success(`Deleted "${title}"`);
-    } catch {
-      toast.error("Could not delete course.");
+    } catch (error) {
+      toast.error(extractOnlineCourseApiError(error, "Could not delete course."));
     }
   };
 
@@ -155,14 +159,23 @@ export default function OnlineCourseStudioListPage() {
             </p>
           </div>
 
-          <Button
-            type="button"
-            className="bg-blue-700 text-white hover:bg-blue-800"
-            onClick={() => setCreateOpen(true)}
-          >
-            <Plus className="h-4 w-4" />
-            Create Course
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button asChild variant="outline">
+              <Link to="/manage-courses/ai-syllabus">
+                <Sparkles className="h-4 w-4 text-blue-700" />
+                AI Generate Course
+              </Link>
+            </Button>
+
+            <Button
+              type="button"
+              className="bg-blue-700 text-white hover:bg-blue-800"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus className="h-4 w-4" />
+              Create Course
+            </Button>
+          </div>
         </header>
 
         <section className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -241,15 +254,26 @@ export default function OnlineCourseStudioListPage() {
                         >
                           {course.title}
                         </Link>
+                        {course.versionNumber ? (
+                          <Badge variant="outline" className="border-slate-300 bg-slate-50 font-mono text-[11px] text-slate-700">
+                            v{course.versionNumber}
+                          </Badge>
+                        ) : null}
                         <Badge
                           variant={course.published ? "default" : "outline"}
                           className={
-                            course.published
-                              ? "bg-emerald-600 text-white"
-                              : "border-amber-300 bg-amber-50 text-amber-800"
+                            course.status === "INACTIVE"
+                              ? "border-slate-300 bg-slate-100 text-slate-700"
+                              : course.published
+                                ? "bg-emerald-600 text-white"
+                                : "border-amber-300 bg-amber-50 text-amber-800"
                           }
                         >
-                          {course.published ? "Published" : "Draft"}
+                          {course.status === "INACTIVE"
+                            ? "Inactive"
+                            : course.published
+                              ? "Published"
+                              : "Draft"}
                         </Badge>
                       </div>
                       <p className="line-clamp-1 text-sm text-muted-foreground">
@@ -348,18 +372,12 @@ export default function OnlineCourseStudioListPage() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="new-course-category">Category</Label>
-                  <select
+                  <CategorySelect
                     id="new-course-category"
                     value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
-                  >
-                    {COURSE_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                    options={categoryOptions}
+                    onChange={setNewCategory}
+                  />
                 </div>
 
                 <div className="space-y-1.5">

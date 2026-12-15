@@ -2,6 +2,7 @@ import axiosInstance from "@/shared/api/axios";
 import type {
   AttemptGradingDTO,
   ManualGradeRequest,
+  ReleaseAllDTO,
 } from "@/features/testmanagement/types/attemptGrading";
 
 const path = (assessmentId: string, attemptId: string) =>
@@ -14,6 +15,21 @@ export const attemptGradingApi = {
   ): Promise<AttemptGradingDTO> => {
     const response = await axiosInstance.get<AttemptGradingDTO>(
       path(assessmentId, attemptId),
+    );
+    return response.data;
+  },
+  release: async (
+    assessmentId: string,
+    attemptId: string,
+  ): Promise<AttemptGradingDTO> => {
+    const response = await axiosInstance.post<AttemptGradingDTO>(
+      path(assessmentId, attemptId) + "/release",
+    );
+    return response.data;
+  },
+  releaseAll: async (assessmentId: string): Promise<ReleaseAllDTO> => {
+    const response = await axiosInstance.post<ReleaseAllDTO>(
+      "/v1/assessment/" + assessmentId + "/grading/release",
     );
     return response.data;
   },

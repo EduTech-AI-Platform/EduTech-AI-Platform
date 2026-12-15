@@ -29,16 +29,32 @@ export function UserAccountStateAction({ user, detailed = false, directAction }:
   const [selected, setSelected] = useState<{ action: AccountAction; expectedStatus: UserStatus } | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
-  const globalAdmin = access?.roleAssignments.some(a => a.roleCode === "ADMIN" && a.scopeType === "GLOBAL");
+  const globalPermissions = new Set(access?.globalPermissionCodes ?? []);
+  const permissions = new Set(access?.permissionCodes ?? []);
   const ownAccount = !!email && email.toLowerCase() === user.email?.toLowerCase();
-  const permitted = (action: AccountAction) => !!globalAdmin && !!access?.globalPermissionCodes.includes(`USER_${action.toUpperCase()}`);
+  const isInScope = (permission: string) => {
+    if (globalPermissions.has(permission)) return true;
+    const allowedDepartments = access?.permissionScopes?.[permission]?.departmentIds ?? [];
+    const targetDepartments = user.departmentIds?.length
+      ? user.departmentIds
+      : user.departmentId != null ? [user.departmentId] : [];
+    return targetDepartments.length > 0
+      && targetDepartments.every((departmentId) => allowedDepartments.includes(Number(departmentId)));
+  };
+  const permitted = (action: AccountAction) => {
+    const permission = `USER_${action.toUpperCase()}`;
+    if (action === "deactivate") return globalPermissions.has(permission);
+    if (!permissions.has(permission) || !isInScope(permission)) return false;
+    if (action === "reactivate" && user.status === "DEACTIVATED") return globalPermissions.has(permission);
+    return true;
+  };
   const available: AccountAction[] = [];
   if (!ownAccount && (user.status === "ACTIVE" || user.status === "LOCKED")) {
     if (permitted("suspend")) available.push("suspend");
     if (permitted("deactivate")) available.push("deactivate");
   }
   if (!ownAccount && user.status === "SUSPENDED" && permitted("deactivate")) available.push("deactivate");
-  if ((user.status === "SUSPENDED" || user.status === "DEACTIVATED") && user.accountSetupCompletedAt && permitted("reactivate")) available.push("reactivate");
+  if (!ownAccount && (user.status === "SUSPENDED" || user.status === "DEACTIVATED") && user.accountSetupCompletedAt && permitted("reactivate")) available.push("reactivate");
 
   const change = useMutation({
     mutationFn: async () => {

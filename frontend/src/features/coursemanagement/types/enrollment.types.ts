@@ -1,4 +1,4 @@
-﻿import type { BaseDTO, BaseFilter } from "@/shared/types/common/base";
+import type { BaseDTO, BaseFilter } from "@/shared/types/common/base";
 
 export type EnrollmentStatus =
   | "ENROLLED"
@@ -37,14 +37,6 @@ export interface ClassTraineeRosterDTO {
   fullName: string;
   fptAccount?: string | null;
   personalEmail?: string | null;
-  nationalId?: string | null;
-  employeeId?: string | null;
-  cardId?: string | null;
-  dateOfBirth?: string | null;
-  gender?: "MALE" | "FEMALE" | "OTHER" | null;
-  phone?: string | null;
-  university?: string | null;
-  universityGpa?: number | null;
   status: EnrollmentStatus;
   enrolledDate: string;
   endedDate?: string | null;
