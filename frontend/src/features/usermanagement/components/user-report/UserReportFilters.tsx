@@ -1,6 +1,7 @@
 import type { UserReportCriteria, UserReportOptions } from "../../types/user-report";
 import type { UserStatus, UserType } from "../../types/user";
 import { ReportFilterPanel } from "@/shared/components/report";
+import { UserSearchField } from "../UserSearchField";
 
 export function UserReportFilters({ value, onChange, onApply, onReset, options, pending, error, batchMode = false, reportMode = "general" }: {
   value: UserReportCriteria; onChange: (criteria: UserReportCriteria) => void; onApply: () => void; onReset: () => void;
@@ -37,6 +38,6 @@ export function UserReportFilters({ value, onChange, onApply, onReset, options, 
       </select></label>}
       <label>{reportMode === "lifecycle" ? "Occurred from" : reportMode === "loginActivity" ? "Activity from" : "Created from"}<input id="user-report-created-from" name="createdFrom" type="date" value={value.createdFrom ?? ""} onChange={e => update("createdFrom", e.target.value || undefined)} /></label>
       <label>{reportMode === "lifecycle" ? "Occurred through" : reportMode === "loginActivity" ? "Activity through" : "Created through"}<input id="user-report-created-to" name="createdTo" type="date" value={value.createdTo ?? ""} onChange={e => update("createdTo", e.target.value || undefined)} /></label>
-      <label className="ur-search">{batchMode ? "Search source filename" : "Search users"}<input id="user-report-search" name="search" type="search" maxLength={200} placeholder={batchMode ? "Import filename" : "User code, name or email"} value={value.search ?? ""} onChange={e => update("search", e.target.value || undefined)} /></label>
+      <label className="ur-search">{batchMode ? "Search source filename" : "Search users"}<UserSearchField id="user-report-search" name="search" maxLength={200} placeholder={batchMode ? "Import filename" : "Account, name or email"} value={value.search ?? ""} onValueChange={search => update("search", search || undefined)} /></label>
   </ReportFilterPanel>;
 }

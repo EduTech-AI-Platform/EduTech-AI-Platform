@@ -92,4 +92,28 @@ describe("Copilot actions", () => {
       headers: { "Content-Type": "multipart/form-data" },
     });
   });
+
+  it("passes supplied abort signals through planner and transcription requests", async () => {
+    const plan = {
+      status: "READY" as const, actionId: "CREATE_COURSE", targetRoute: "/courses/create", openMode: "page" as const,
+      transcript: "Create a course", assistantMessage: "Review the draft.", fields: {}, missingFields: [], warnings: [],
+    };
+    post.mockReset().mockResolvedValueOnce({ data: plan }).mockResolvedValueOnce({ data: plan })
+      .mockResolvedValueOnce({ data: { transcript: "spoken words" } });
+    const metadata = { currentRoute: "/dashboard", allowedActionIds: ["CREATE_COURSE"], history: [] };
+    const request = { ...metadata, message: "Create a course" };
+    const signal = new AbortController().signal;
+
+    await copilotApi.planText(request, signal);
+    await copilotApi.planAudio(new Blob(["voice"], { type: "audio/webm" }), metadata, signal);
+    await copilotApi.transcribeAudio(new Blob(["voice"], { type: "audio/webm" }), signal);
+
+    expect(post).toHaveBeenNthCalledWith(1, "/v1/copilot/plan", request, { signal });
+    expect(post).toHaveBeenNthCalledWith(2, "/v1/copilot/plan-audio", expect.any(FormData), {
+      headers: { "Content-Type": "multipart/form-data" }, signal,
+    });
+    expect(post).toHaveBeenNthCalledWith(3, "/v1/copilot/transcribe-audio", expect.any(FormData), {
+      headers: { "Content-Type": "multipart/form-data" }, signal,
+    });
+  });
 });

@@ -3,6 +3,7 @@ import { Sparkles } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { usePermissions } from "@/shared/hooks/usePermissions";
 import { getAllowedCopilotActions } from "./copilot-actions";
+import type { CopilotEffectivePolicy } from "./copilot.types";
 import { useCopilot } from "./CopilotContext";
 
 export const COPILOT_TRIGGER_ID = "ai-copilot-trigger";
@@ -15,10 +16,15 @@ function isEditing(element: EventTarget | null): boolean {
     (editable && editable.getAttribute("contenteditable")?.toLowerCase() !== "false"));
 }
 
-export function AiCopilotButton({ hasQueries = false }: { hasQueries?: boolean }) {
+export function AiCopilotButton({ hasQueries = false, effectivePolicy }: {
+  hasQueries?: boolean;
+  effectivePolicy?: CopilotEffectivePolicy;
+}) {
   const { open, setOpen } = useCopilot();
   const { hasPermission, isAccessError } = usePermissions();
-  const allowed = !isAccessError && (hasQueries || getAllowedCopilotActions(hasPermission).length > 0);
+  const allowed = !isAccessError && (effectivePolicy?.enabled ?? true)
+    && ((effectivePolicy ? effectivePolicy.queries.length > 0 : hasQueries)
+      || getAllowedCopilotActions(hasPermission).some(({ id }) => !effectivePolicy || effectivePolicy.allowedActionIds.includes(id)));
 
   useEffect(() => {
     if (!allowed || open) return;

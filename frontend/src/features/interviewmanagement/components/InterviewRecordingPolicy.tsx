@@ -15,12 +15,12 @@ export function InterviewRecordingPolicy({ departmentId, policyId, onChange, loa
         queryKey: ["exam-policies", "interview", departmentId],
         initialPageParam: 0,
         queryFn: ({ pageParam }) => examPolicyApi.getAll({ targetType: "INTERVIEW", departmentId, page: pageParam, size: 25, sort: "name,asc" }),
-        getNextPageParam: (last, pages) => pages.length < last.totalPages ? pages.length : undefined,
-        enabled: Number.isFinite(departmentId) && departmentId > 0,
+        getNextPageParam: (last, pages) => last && pages.length < (last.totalPages ?? 0) ? pages.length : undefined,
+        enabled: policyId !== null && Number.isFinite(departmentId) && departmentId > 0,
         retry: false,
         refetchOnWindowFocus: false,
     });
-    const options = policies.data?.pages.flatMap(page => page.content).filter(item =>
+    const options = policies.data?.pages.flatMap(page => page?.content ?? []).filter(item =>
         item.targetType === "INTERVIEW" && item.isActive && item.status === "ACTIVE" && String(item.departmentId) === String(departmentId));
     const config = version?.rules.find(rule => rule.type === "INTERVIEW_RECORDING")?.config;
     const hasAgreement = version?.rules.some(rule => rule.type === "CANDIDATE_AGREEMENT");

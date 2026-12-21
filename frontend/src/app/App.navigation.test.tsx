@@ -1,9 +1,10 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RootState } from "@/shared/auth/store/store";
 import App from "./App";
 const auth = vi.hoisted(() => ({ authenticated: true, permissions: ["USER_READ"] }));
-vi.mock("react-redux", () => ({ useSelector: (selector: (state: RootState) => unknown) => selector({ auth: { isAuthenticated: auth.authenticated } } as RootState) }));
+vi.mock("react-redux", () => ({ useDispatch: () => vi.fn(), useSelector: (selector: (state: RootState) => unknown) => selector({ auth: { isAuthenticated: auth.authenticated } } as RootState) }));
 vi.mock("@/shared/auth/context/AuthContext", () => ({ AuthProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/shared/auth/context/RoleSwitchContext", () => ({ RoleSwitchProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/shared/notification", () => ({ WebSocketNotificationProvider: ({ children }: { children: React.ReactNode }) => children }));
@@ -34,7 +35,7 @@ vi.mock("@/app/router/component-registry", async () => {
         { path: "/unauthorized", isPublic: true, component: () => <h1>Forbidden</h1> },
     ] };
 });
-function mount(path: string) { window.history.replaceState({}, "", path); return render(<App />); }
+function mount(path: string) { window.history.replaceState({}, "", path); return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>); }
 describe("Application layout routing", () => {
     beforeEach(() => {
         auth.authenticated = true;

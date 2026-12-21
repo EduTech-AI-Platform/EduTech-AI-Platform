@@ -128,7 +128,7 @@ export function SlideGenerationQueueProvider({
     getHomePathByRole(activeRole, hasPermission) === "/student";
   const enabled = isAuthenticated && !isStudentView;
 
-  const storageKey = `${STORAGE_PREFIX}${user.email || "staff"}`;
+  const storageKey = `${STORAGE_PREFIX}${user?.email || "staff"}`;
   const [jobs, setJobs] = useState<TrackedSlideJob[]>(() =>
     enabled ? readStoredJobs(storageKey) : [],
   );
@@ -141,7 +141,9 @@ export function SlideGenerationQueueProvider({
   const seenActiveIdsRef = useRef<Set<string>>(new Set());
   const notifiedIdsRef = useRef<Set<string>>(new Set());
   const jobsRef = useRef<TrackedSlideJob[]>(jobs);
-  jobsRef.current = jobs;
+  useEffect(() => {
+    jobsRef.current = jobs;
+  }, [jobs]);
 
   useEffect(() => {
     if (!enabled) {

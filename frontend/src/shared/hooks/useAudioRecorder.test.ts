@@ -94,7 +94,7 @@ describe("useAudioRecorder", () => {
     expectReleased(tracks);
   });
 
-  it.each([[60, undefined], [60, 120], [2, 2]] as const)(
+  it.each([[120, undefined], [120, 120], [2, 2]] as const)(
     "auto-stops within %d seconds when the requested duration is %s",
     async (seconds, maxDurationSeconds) => {
       vi.useFakeTimers();
@@ -121,7 +121,7 @@ describe("useAudioRecorder", () => {
     },
   );
 
-  it.each([[59_950, "stopped"], [65_000, "error"]] as const)(
+  it.each([[119_950, "stopped"], [125_000, "error"]] as const)(
     "handles a deadline callback that runs at %d ms with status %s",
     async (stoppedAtMs, status) => {
       vi.useFakeTimers();
@@ -135,7 +135,7 @@ describe("useAudioRecorder", () => {
 
       act(() => recorder.emitData(new Blob(["early"])));
       clock.mockReturnValue(stoppedAtMs);
-      act(() => vi.advanceTimersByTime(60_000));
+      act(() => vi.advanceTimersByTime(120_000));
       act(() => {
         recorder.emitData(new Blob(["late"]));
         recorder.onstop?.();

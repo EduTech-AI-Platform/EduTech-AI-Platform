@@ -11,7 +11,7 @@ vi.mock("@/shared/components/layout/MainLayout", () => ({
   MainLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }));
 vi.mock("../api/forum.api", () => ({
-  forumApi: { getQuestionDetail: vi.fn(), getTags: vi.fn().mockResolvedValue([]), instructorReviewAnswer: vi.fn() },
+  forumApi: { getQuestionDetail: vi.fn(), getAnswersByQuestion: vi.fn(), getTags: vi.fn().mockResolvedValue([]), instructorReviewAnswer: vi.fn() },
 }));
 vi.mock("../hooks/useForumActor");
 vi.mock("../components/ForumWorkspaceShell", () => ({
@@ -42,6 +42,13 @@ function show(role: string, isLocked = false, answerAuthorRole = "TRAINEE") {
     }],
   };
   vi.mocked(forumApi.getQuestionDetail).mockResolvedValue(question);
+  vi.mocked(forumApi.getAnswersByQuestion).mockResolvedValue({
+    items: question.answers,
+    page: 0,
+    size: 5,
+    totalElements: question.answers.length,
+    totalPages: 1,
+  });
   vi.mocked(forumApi.instructorReviewAnswer).mockResolvedValue(question.answers[0]);
   render(<QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={["/forum/1"]}>

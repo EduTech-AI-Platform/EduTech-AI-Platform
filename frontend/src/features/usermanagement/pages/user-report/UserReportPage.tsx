@@ -40,6 +40,7 @@ function UserAccountReport({ reportCode }: { reportCode: string }) {
   const ready = applied !== null && !dirty && query.preview.isSuccess && query.summary.isSuccess && !query.preview.isFetching && !query.summary.isFetching;
   const applyCriteria = (criteria: UserReportCriteria) => {
     const next = { ...criteria, search: criteria.search?.trim() || undefined };
+    if (next.search) setKind("DETAIL");
     setValidationError(""); setPage(0); setApplied(next); setDraft(next);
     if (JSON.stringify(next) === JSON.stringify(applied)) { void query.preview.refetch(); void query.summary.refetch(); }
   };

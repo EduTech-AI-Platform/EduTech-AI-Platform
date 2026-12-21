@@ -159,4 +159,10 @@ describe("LocationDepartmentPage Copilot drafts", () => {
     expect(locationApi.create).not.toHaveBeenCalled();
     expect(departmentApi.create).not.toHaveBeenCalled();
   });
+
+  it("uses the full-height department workspace without the page's reserved bottom padding", async () => {
+    mount();
+    const page = await screen.findByRole("heading", { name: "Location & Department" });
+    expect(page.closest(".um-location-department-page")).toHaveClass("app-page");
+  });
 });

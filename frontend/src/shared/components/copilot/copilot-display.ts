@@ -41,7 +41,7 @@ const assignments = new Set([...fieldKeys, "id", "ids", "status", "fields", "war
 const structuredText = /\{|\[\s*(?:\[|\]|"|-?\d|true\b|false\b|null\b)/;
 const relativePath = /(?:^|[^\p{L}\p{N}/])\/[a-z_]/iu;
 const routeSegment = /\/(?:users|skills|roles|user-levels|skill-categories|location-department|dashboard|department-dashboard|courses)(?![\w-])/i;
-const internalDetail = /\b(?:ids?\s*[:=#]?\s*\d+|(?:department|role|level|category|location|user|skill|course|topic|exam|question|record|entity)s?\s*#\s*\d+|internal catalog failure|dropped unknown catalog value|un(?:verified|scoped) \w+ (?:was|were) dropped)\b/i;
+const internalDetail = /#\s*\d+\b|\b(?:ids?\s*[:=#]?\s*\d+|internal catalog failure|dropped unknown catalog value|un(?:verified|scoped) \w+ (?:was|were) dropped)\b/i;
 
 function containsInternalDetails(value: string): boolean {
   if (structuredText.test(value) || relativePath.test(value) || routeSegment.test(value) || internalDetail.test(value)) {

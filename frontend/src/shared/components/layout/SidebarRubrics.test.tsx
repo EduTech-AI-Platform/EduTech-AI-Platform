@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,9 +19,9 @@ vi.mock("@/shared/hooks/useSidebarMenus", () => ({
 }));
 
 function mount() {
-    return render(<MemoryRouter initialEntries={["/dashboard"]}><Routes>
+    return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/dashboard"]}><Routes>
         <Route element={<PersistentMainLayout />}><Route path="/dashboard" element={<h1>Dashboard</h1>} /></Route>
-    </Routes></MemoryRouter>);
+    </Routes></MemoryRouter></QueryClientProvider>);
 }
 
 describe("Sidebar rubric entries", () => {

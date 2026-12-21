@@ -22,9 +22,10 @@ export const userRoleAssignmentApi = {
   getRoleOptions: async (): Promise<RoleAssignmentOptionDTO[]> =>
     (await axiosInstance.get<RoleAssignmentOptionDTO[]>("/rbac/role-assignment-options")).data,
 
-  getUsers: async (pagination: Pagination): Promise<PageResponse<{ id: number; email: string; firstName: string; lastName?: string }>> => {
+  getUsers: async (pagination: Pagination, search?: string): Promise<PageResponse<{ id: number; email: string; firstName: string; lastName?: string }>> => {
     const { sort, ...rest } = pagination;
     const params = new URLSearchParams();
+    if (search?.trim()) params.append("search", search.trim());
     Object.entries(rest).forEach(([key, value]) => {
       if (value !== undefined && value !== null) params.append(key, String(value));
     });

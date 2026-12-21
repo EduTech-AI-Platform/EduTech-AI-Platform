@@ -872,7 +872,7 @@ export function SlideReviewCanvasEditor({
     if (!hasStyle && !hasLayout && !hasVisual) return;
 
     await bulkPatchMutation.mutateAsync({
-      expectedVersion: review?.activeVersion ?? review?.version,
+      expectedVersion: review?.activeVersion,
       slideIds: selectedSlideIds,
       ...(hasLayout ? { layoutKey: bulkLayoutKey === "__AUTO__" ? "" : bulkLayoutKey } : {}),
       ...(hasVisual
@@ -888,7 +888,7 @@ export function SlideReviewCanvasEditor({
   const handleBulkAlign = async (align: SlideTextAlign) => {
     if (selectedSlideIds.length === 0) return;
     await bulkPatchMutation.mutateAsync({
-      expectedVersion: review?.activeVersion ?? review?.version,
+      expectedVersion: review?.activeVersion,
       slideIds: selectedSlideIds,
       stylePatch: { textAlign: align },
     });
@@ -897,7 +897,7 @@ export function SlideReviewCanvasEditor({
   const handleBulkResetStyle = async () => {
     if (selectedSlideIds.length === 0) return;
     await bulkPatchMutation.mutateAsync({
-      expectedVersion: review?.activeVersion ?? review?.version,
+      expectedVersion: review?.activeVersion,
       slideIds: selectedSlideIds,
       resetStyle: true,
     });
@@ -906,7 +906,7 @@ export function SlideReviewCanvasEditor({
   const handleBulkDelete = async () => {
     if (selectedSlideIds.length === 0 || selectedSlideIds.length >= slides.length) return;
     await bulkDeleteMutation.mutateAsync({
-      expectedVersion: review?.activeVersion ?? review?.version,
+      expectedVersion: review?.activeVersion,
       slideIds: selectedSlideIds,
     });
     setSelectedSlideIds([]);

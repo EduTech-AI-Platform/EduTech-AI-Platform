@@ -30,6 +30,8 @@ export function PermissionMatrix({
   const [resourceSearch, setResourceSearch] = useState("");
   const [selectedResourceKey, setSelectedResourceKey] = useState("");
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
+  const [view, setView] = useState<"resource" | "role">("resource");
+  const [selectedRoleId, setSelectedRoleId] = useState("");
   const isMatrixMode = roles.length > 0;
 
   const visibleGroups = useMemo(() => {
@@ -83,8 +85,38 @@ export function PermissionMatrix({
     return <p className="text-sm text-muted-foreground">No active permissions found.</p>;
   }
 
+  if (isMatrixMode && view === "role") {
+    const activeRole = roles.find((role) => String(role.id) === selectedRoleId) ?? roles[0];
+    const roleId = String(activeRole.id);
+    const selected = new Set(draftsByRole[roleId] ?? (activeRole.permissionIds ?? []).map(String));
+    return (
+      <div className="space-y-4">
+        <label className="block text-sm font-medium">
+          View by
+          <select aria-label="View permissions by" value={view} onChange={(event) => setView(event.target.value as "resource" | "role")} className="ml-2 h-10 rounded-md border bg-background px-3">
+            <option value="resource">Resource</option><option value="role">Role</option>
+          </select>
+        </label>
+        <label className="block text-sm font-medium">
+          Role
+          <select aria-label="Select role" value={roleId} onChange={(event) => setSelectedRoleId(event.target.value)} className="ml-2 h-10 rounded-md border bg-background px-3">
+            {roles.map((role) => <option key={role.id} value={String(role.id)}>{role.name}</option>)}
+          </select>
+        </label>
+        <p className="text-sm text-muted-foreground">Permissions shown reflect the current page and search filters.</p>
+        <PermissionMatrix permissions={permissions} selectedPermissionIds={selected} onToggle={(id) => onToggle(roleId, id)} />
+      </div>
+    );
+  }
+
   if (isMatrixMode) {
     return (
+      <div className="space-y-3">
+      <label className="block text-sm font-medium">View by
+        <select aria-label="View permissions by" value={view} onChange={(event) => setView(event.target.value as "resource" | "role")} className="ml-2 h-10 rounded-md border bg-background px-3">
+          <option value="resource">Resource</option><option value="role">Role</option>
+        </select>
+      </label>
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)]">
         <aside className="flex min-w-0 flex-col rounded-lg border bg-card p-3 lg:max-h-[520px]" aria-label="Permission resources">
           <div className="mb-2.5 shrink-0">
@@ -239,6 +271,7 @@ export function PermissionMatrix({
             </p>
           )}
         </section>
+      </div>
       </div>
     );
   }

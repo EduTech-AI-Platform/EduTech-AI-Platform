@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -55,8 +55,22 @@ export function TagManagerPanel({ tags }: TagManagerPanelProps) {
   const [editingTagId, setEditingTagId] = useState<number | null>(null);
   const [editingName, setEditingName] = useState("");
 
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [page, setPage] = useState(0);
+
+  const pagedTagsQuery = useQuery({
+    queryKey: ["forum", "tags", "paged", appliedSearch, page],
+    queryFn: () =>
+      forumApi.getPagedTags({
+        q: appliedSearch || undefined,
+        page,
+        size: TAGS_PAGE_SIZE,
+      }),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
 
   const { exactDuplicate, similarTags } = useMemo(() => {
     const trimmed = name.trim();
@@ -91,20 +105,17 @@ export function TagManagerPanel({ tags }: TagManagerPanelProps) {
     return { exactDuplicate: null, similarTags: similar.slice(0, 5) };
   }, [name, tags]);
 
-  const filteredTags = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return tags;
-    return tags.filter(
-      (t) => t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q),
-    );
-  }, [tags, searchTerm]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredTags.length / TAGS_PAGE_SIZE));
+  const pagedData = pagedTagsQuery.data;
+  const totalPages = Math.max(1, pagedData?.totalPages ?? 1);
+  const totalElements = pagedData?.totalElements ?? 0;
   const safePage = Math.min(page, totalPages - 1);
-  const pagedTags = useMemo(
-    () => filteredTags.slice(safePage * TAGS_PAGE_SIZE, (safePage + 1) * TAGS_PAGE_SIZE),
-    [filteredTags, safePage],
-  );
+  const pagedTags = pagedData?.items ?? [];
+
+  const handleTagSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAppliedSearch(searchInput.trim());
+    setPage(0);
+  };
 
   const createTagMutation = useMutation({
     mutationFn: (tagName: string) => forumApi.createTag({ name: tagName }),
@@ -305,38 +316,45 @@ export function TagManagerPanel({ tags }: TagManagerPanelProps) {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium text-muted-foreground">
-            Danh sách hiện có ({filteredTags.length})
+            Danh sách hiện có ({totalElements})
           </p>
-          <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setPage(0);
-              }}
-              placeholder="Lọc nhanh tag..."
-              className="h-8 rounded-lg pl-8 pr-7 text-xs"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchTerm("");
-                  setPage(0);
-                }}
-                aria-label="Xóa từ khóa lọc tag"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <form onSubmit={handleTagSearchSubmit} className="flex w-full items-center gap-1.5 sm:w-auto">
+            <div className="relative flex-1 sm:w-52">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Tìm tên hoặc slug tag..."
+                className="h-8 rounded-lg pl-8 pr-7 text-xs"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput("");
+                    setAppliedSearch("");
+                    setPage(0);
+                  }}
+                  aria-label="Xóa từ khóa lọc tag"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <Button type="submit" size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-xs">
+              Tìm
+            </Button>
+          </form>
         </div>
 
-        {pagedTags.length === 0 ? (
+        {pagedTagsQuery.isLoading ? (
+          <p className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+            Đang tải danh sách tag...
+          </p>
+        ) : pagedTags.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            {tags.length === 0 ? "Chưa có tag nào." : "Không tìm thấy tag phù hợp."}
+            {appliedSearch ? "Không tìm thấy tag phù hợp." : "Chưa có tag nào."}
           </p>
         ) : (
           <div className="space-y-1.5">

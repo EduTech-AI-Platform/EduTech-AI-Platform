@@ -31,6 +31,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { getApiErrorMessage } from "@/shared/utils/api-error.utils";
 import { forumApi } from "../api/forum.api";
+import { useForumActor } from "../hooks/useForumActor";
 import {
   ForumRichTextContent,
   ForumRichTextEditor,
@@ -44,6 +45,13 @@ const TITLE_RECOMMENDED_MIN = 15;
 export default function ForumCreateQuestionPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { isAdmin } = useForumActor();
+
+  useEffect(() => {
+    if (isAdmin) {
+      navigate("/forum", { replace: true });
+    }
+  }, [isAdmin, navigate]);
 
   const [viewMode, setViewMode] = useState<"edit" | "preview">("edit");
   const [title, setTitle] = useState("");
