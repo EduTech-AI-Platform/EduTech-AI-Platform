@@ -1,0 +1,6 @@
+.audio-orb { display:grid; grid-template-rows:minmax(0,1fr) auto; background:radial-gradient(ellipse at 50% 45%,#182d50 0%,#0c172c 58%,#080f1e 100%); }
+.audio-orb__visual { min-height:0; display:grid; place-items:center; overflow:hidden; }
+.audio-orb__canvas { display:block; width:min(78%,440px); aspect-ratio:1; }
+.audio-orb .voice-interview-scene__identity { background:#ffffff; }
+@media(max-width:600px) { .audio-orb__canvas { width:min(90%,360px); } }
+@media(prefers-reduced-motion:reduce) { .audio-orb,.audio-orb__canvas { animation:none; transition:none; } }

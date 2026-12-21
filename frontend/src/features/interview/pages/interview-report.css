@@ -1,0 +1,15 @@
+@media print {
+  body:has(.interview-report) :is([data-slot="sidebar"], [data-slot="sidebar-inset"] > header),
+  .interview-report :is(section[aria-label="Recording and transcript"], button:not(:has(b))) {
+    display: none !important;
+  }
+  body:has(.interview-report), body :has(.interview-report), .interview-report {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+  .interview-report > * { margin-bottom: 12px; }
+  .interview-report li { break-inside: avoid; }
+}

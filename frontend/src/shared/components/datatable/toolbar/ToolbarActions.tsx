@@ -1,0 +1,132 @@
+import { Download, Plus, Trash2, Upload } from "lucide-react";
+import { useState } from "react";
+import ActionButton from "../common/ActionButton";
+import { ConfirmDeleteModal } from "../modal/ConfirmDeleteModal";
+import { ImportResultModal } from "../dataio/ImportResultModal";
+import { ImportModal } from "../dataio/ImportModal";
+import { ExportModal } from "../dataio/ExportModal";
+import type { ImportResult } from "@/shared/types";
+import { PermissionGate } from "@/shared/components/PermissionGate";
+
+interface ToolbarActionsProps {
+  leadingActions?: React.ReactNode;
+  layout?: "default" | "management";
+  table: any;
+  headerActions?: React.ReactNode;
+}
+
+export function ToolbarActions({ table, headerActions, leadingActions, layout = "default" }: ToolbarActionsProps) {
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [resultOpen, setResultOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
+
+  const handleImportSuccess = (result: ImportResult) => {
+    setImportResult(result);
+    setResultOpen(true);
+  };
+
+  const handleBulkDeleteConfirm = async () => {
+    if (!table.permission?.canDelete) return;
+
+    try {
+      setBulkDeleteLoading(true);
+      await table.bulkDelete();
+      setBulkDeleteOpen(false);
+    } finally {
+      setBulkDeleteLoading(false);
+    }
+  };
+
+  return (
+    <div role={layout === "management" ? "group" : undefined} aria-label={layout === "management" ? "Table actions" : undefined} className={`flex flex-col lg:flex-row justify-end items-center gap-2 ${layout === "management" ? "management-table-actions" : ""}`}>
+      <PermissionGate permission={table.permission?.keys?.delete}>
+        {table.permission?.canDelete && table.selected?.length > 0 && (
+          <ActionButton
+            onClick={() => setBulkDeleteOpen(true)}
+            tooltip={`Delete ${table.selected.length} selected rows`}
+            title="Delete"
+            variant="destructive"
+            icon={<Trash2 size={16} />}
+          />
+        )}
+      </PermissionGate>
+
+      {leadingActions}
+
+      {table.schema?.entityName !== "user" && table.permission?.canImport && (
+        <PermissionGate permission={table.permission?.keys?.import}>
+          <ActionButton
+            onClick={() => setImportOpen(true)}
+            tooltip="Import data"
+            title="Import"
+            variant="secondary"
+            icon={<Upload size={16} />}
+          />
+        </PermissionGate>
+      )}
+
+      {table.permission?.canExport && (
+        <PermissionGate permission={table.permission?.keys?.export}>
+          <ActionButton
+            onClick={() => setExportOpen(true)}
+            tooltip="Export data"
+            title="Export"
+            variant="secondary"
+            icon={<Download size={16} />}
+          />
+        </PermissionGate>
+      )}
+
+      {/* Show custom header actions if provided, otherwise show default Create button */}
+      {headerActions ||
+        (table.permission?.canCreate && (
+          <PermissionGate permission={table.permission?.keys?.create}>
+            <ActionButton
+              onClick={() => table.openCreate()}
+              tooltip="Create new data"
+              title="Create"
+              variant="default"
+              icon={<Plus size={16} />}
+            />
+          </PermissionGate>
+        ))}
+
+      <ImportModal
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        table={table}
+        onImportSuccess={handleImportSuccess}
+        canImport={table.permission?.canImport}
+      />
+
+      <ExportModal
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        table={table}
+        canExport={table.permission?.canExport}
+      />
+
+      <ImportResultModal
+        open={resultOpen}
+        onOpenChange={setResultOpen}
+        result={importResult}
+        onBackToImport={() => {
+          setResultOpen(false);
+          setImportOpen(true);
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        onConfirm={handleBulkDeleteConfirm}
+        loading={bulkDeleteLoading}
+        title="Delete Selected Items"
+        description={`Are you sure you want to delete ${table.selected?.length || 0} selected items? This action cannot be undone.`}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,291 @@
+.entity-page.user-list-pilot {
+  --background: #f7f9fb;
+  --foreground: #172033;
+  --card: #ffffff;
+  --card-foreground: #172033;
+  --popover: #ffffff;
+  --popover-foreground: #172033;
+  --primary: #f36a2b;
+  --primary-foreground: #172033;
+  --secondary: #eef1f4;
+  --secondary-foreground: #273240;
+  --muted: #f2f4f6;
+  --muted-foreground: #5f6873;
+  --accent: #f2f4f6;
+  --accent-foreground: #172033;
+  --destructive: #b42318;
+  --border: #e3e7ec;
+  --input: #d7dde5;
+  --ring: #b74416;
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100%;
+  min-width: 0;
+  min-height: 100%;
+  margin: -1.5rem;
+  padding: 1.5rem;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+.user-list-pilot .entity-page__heading h1 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1.5rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.user-list-pilot .entity-page__heading p {
+  margin-top: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.user-list-pilot .entity-page__content {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 27rem;
+  height: max(27rem, calc(100vh - 22rem));
+}
+
+.user-list-pilot .entity-page__content > .grid {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  height: 100%;
+}
+
+.user-list-pilot [data-slot="crud-toolbar"] {
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.user-list-pilot [data-slot="crud-toolbar-controls"] {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.user-list-pilot [data-slot="crud-toolbar-actions"] {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.user-list-pilot [data-slot="crud-search"] {
+  width: min(100%, 26rem);
+}
+
+.user-list-pilot [data-slot="table-container"] {
+  min-width: 0;
+  border-radius: 0.375rem;
+  background: var(--card);
+  overscroll-behavior-inline: contain;
+  scrollbar-color: #aeb7c2 transparent;
+  scrollbar-width: thin;
+}
+
+.user-list-pilot [data-slot="table"] {
+  min-width: 75rem;
+}
+
+.user-list-pilot [data-slot="table-header"] {
+  background: var(--card);
+  box-shadow: none;
+}
+
+.user-list-pilot [data-slot="table-head"] {
+  height: 2.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.user-list-pilot [data-slot="table-cell"] {
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+
+.user-list-pilot [data-slot="table-body"] > [data-slot="table-row"] {
+  background: var(--card);
+  border-bottom-color: var(--border);
+}
+
+.user-list-pilot [data-slot="table-body"] > [data-slot="table-row"]:hover {
+  background: var(--muted);
+}
+
+.user-list-pilot [data-slot="table-cell"] .select-status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.user-list-pilot .select-status-badge--neutral {
+  color: #4b5563;
+  background: #f1f3f5;
+  border-color: #dce1e6;
+}
+
+.user-list-pilot .select-status-badge--success {
+  color: #216e4e;
+  background: #e9f4ee;
+  border-color: #b8dec8;
+}
+
+.user-list-pilot .select-status-badge--warning {
+  color: #754b00;
+  background: #fff3d9;
+  border-color: #ead39b;
+}
+
+.user-list-pilot .select-status-badge--danger {
+  color: #9b2c2c;
+  background: #fceeed;
+  border-color: #e8c2bf;
+}
+
+.user-list-pilot .select-status-badge--info {
+  color: #245b85;
+  background: #edf4f8;
+  border-color: #c4d8e5;
+}
+
+.user-list-pilot :focus-visible {
+  outline-color: var(--ring);
+}
+
+.dark .entity-page.user-list-pilot {
+  --background: #17191c;
+  --foreground: #eef1f4;
+  --card: #202327;
+  --card-foreground: #eef1f4;
+  --popover: #202327;
+  --popover-foreground: #eef1f4;
+  --primary: #f36a2b;
+  --primary-foreground: #172033;
+  --secondary: #2a2e33;
+  --secondary-foreground: #eef1f4;
+  --muted: #282c31;
+  --muted-foreground: #b5bdc6;
+  --accent: #282c31;
+  --accent-foreground: #eef1f4;
+  --destructive: #d6463b;
+  --border: #383d43;
+  --input: #434a52;
+  --ring: #ff9a68;
+}
+
+.dark .user-list-pilot .select-status-badge--neutral {
+  color: #d2d7dd;
+  background: #30353b;
+  border-color: #484f57;
+}
+
+.dark .user-list-pilot .select-status-badge--success {
+  color: #a8dfbd;
+  background: #20372c;
+  border-color: #3d604a;
+}
+
+.dark .user-list-pilot .select-status-badge--warning {
+  color: #f2cf82;
+  background: #3b3020;
+  border-color: #68512e;
+}
+
+.dark .user-list-pilot .select-status-badge--danger {
+  color: #ffb3ac;
+  background: #3d2727;
+  border-color: #6b3b3b;
+}
+
+.dark .user-list-pilot .select-status-badge--info {
+  color: #afd4ee;
+  background: #243440;
+  border-color: #3c596d;
+}
+
+@media (max-width: 1023px) {
+  .user-list-pilot [data-slot="crud-toolbar"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .user-list-pilot [data-slot="crud-toolbar-controls"],
+  .user-list-pilot [data-slot="crud-toolbar-actions"] {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .entity-page.user-list-pilot {
+    gap: 0.875rem;
+    margin: -1rem;
+    padding: 1rem;
+  }
+
+  .user-list-pilot .entity-page__heading h1 {
+    font-size: 1.375rem;
+  }
+
+  .user-list-pilot .entity-page__content {
+    min-height: 24rem;
+  }
+
+  .user-list-pilot [data-slot="crud-toolbar-controls"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+  }
+
+  .user-list-pilot [data-slot="crud-search"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+
+  .user-list-pilot [data-slot="crud-pagination"] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .user-list-pilot [data-slot="crud-pagination-controls"] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .user-list-pilot [data-slot="crud-toolbar"] button,
+  .user-list-pilot [data-slot="crud-pagination"] button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .user-list-pilot [data-slot="crud-search"] input {
+    min-height: 2.75rem;
+  }
+
+  .user-list-pilot [data-slot="table-body"] [data-slot="table-cell"] button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}

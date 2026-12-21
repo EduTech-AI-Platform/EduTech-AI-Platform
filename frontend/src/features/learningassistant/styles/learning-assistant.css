@@ -1,0 +1,110 @@
+/* Accessible single-row tablist (modern-web-guidance: tabs) */
+.la-tablist {
+  display: flex;
+  overflow-x: auto;
+  border-block-end: 1px solid var(--border, #e2e8f0);
+  gap: 0.25rem;
+}
+
+.la-tab {
+  position: relative;
+  flex: none;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  background: transparent;
+  border: 0;
+  color: var(--muted-foreground, #64748b);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.la-tab[aria-selected="true"] {
+  color: var(--primary, #1d4ed8);
+}
+
+.la-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid currentColor;
+}
+
+/* Responsive container-queried table (modern-web-guidance: responsive-table) */
+.la-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 75vh);
+  container-type: inline-size;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 0.5rem;
+}
+
+.la-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.la-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--muted, #f8fafc);
+  border-block-end: 1px solid var(--border, #e2e8f0);
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.la-table tbody th,
+.la-table tbody td {
+  padding: 0.75rem 1rem;
+  border-block-end: 1px solid var(--border, #e2e8f0);
+  vertical-align: top;
+}
+
+.la-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--background, #ffffff);
+  font-weight: 600;
+}
+
+@container (width < 640px) {
+  .la-table,
+  .la-table thead,
+  .la-table tbody,
+  .la-table tr,
+  .la-table th,
+  .la-table td {
+    display: block;
+  }
+
+  .la-table thead {
+    display: none;
+  }
+
+  .la-table tbody tr {
+    margin-block-end: 0.875rem;
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 0.5rem;
+    background: var(--background, #ffffff);
+  }
+
+  .la-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--muted, #f1f5f9);
+    border-radius: 0.5rem 0.5rem 0 0;
+  }
+
+  .la-table tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--muted-foreground, #475569);
+  }
+}

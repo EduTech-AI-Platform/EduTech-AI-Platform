@@ -1,0 +1,144 @@
+.interview-public:is(.call-shell,.prejoin-shell) {
+    --room-line: #dce5f2;
+    --room-blue: #2755cf;
+    color: #152b50;
+    background: radial-gradient(ellipse at 50% 0, #e8efff, transparent 66%), #f6f8fc;
+}
+.interview-public :is(button,a,select,input):focus-visible { outline: 3px solid #4680fd; outline-offset: 3px; }
+.interview-public.prejoin-shell { padding: clamp(14px, 3vh, 36px) 20px; }
+.prejoin-shell > main { max-width: 1110px; }
+.interview-prejoin .prejoin-heading h1 { font-size: clamp(22px, 2.3vw, 32px); letter-spacing: -.035em; font-weight: 700; }
+.interview-prejoin .prejoin-grid { gap: 20px; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }
+.interview-prejoin :is(.prejoin-audio-column,.prejoin-camera) {
+    box-shadow: 0 8px 28px #1a3a7009;
+    border-radius: 18px;
+    border: 1px solid var(--room-line);
+}
+.interview-prejoin .prejoin-camera-view { background: radial-gradient(ellipse at center, #edf4ff, #dfe8f9); }
+.interview-prejoin .prejoin-camera-view:has(video:not(.prejoin-camera-hidden)) { background: #101b32; }
+.interview-prejoin .prejoin-candidate {
+    position: static;
+    padding: 0;
+    max-width: 48%;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    color: #243759;
+    background: transparent;
+}
+.interview-prejoin .prejoin-meter-row { border: none; border-radius: 12px; background: #f3f7fd; }
+.interview-prejoin .prejoin-meter, .call-shell .call-input-meter__track {
+    mask: repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 10px);
+    height: 12px;
+    border-radius: 3px;
+}
+.interview-prejoin .prejoin-footer button { min-height: 44px; border-radius: 10px; }
+.interview-prejoin .prejoin-primary:not(:disabled) { background: var(--room-blue); box-shadow: 0 4px 12px #2046bd28; }
+.call-shell.interview-public { padding: 0; }
+.call-shell > main { max-width: none; display: flex; flex-direction: column; min-height: 100dvh; background: #f5f8fe; }
+.call-shell > main:fullscreen { overflow: auto; }
+.call-shell .interview-call { flex: 1; gap: 0; }
+.call-shell .call-header {
+    background: white;
+    min-height: 64px;
+    display: grid;
+    grid-template-columns: 1fr minmax(0,2fr) 1fr;
+    padding: 10px clamp(16px, 3vw, 54px);
+    border-bottom: 1px solid var(--room-line);
+}
+.call-shell .call-header h1 { margin: auto; text-align: center; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.call-shell .call-header__status { gap: 10px; font-variant-numeric: tabular-nums; }
+.call-shell .call-recording { background: #fff0f1; color: #a8243c; padding: 6px 10px; border-radius: 20px; font-weight: 600; }
+.call-recording:not([data-state=Recording]) i { background: #ce7900; }
+.call-shell .voice-interview-scene { flex: 1; overflow: visible; border: 0; border-radius: 0; }
+.call-shell .voice-interview-scene__surface {
+    --orb-size: clamp(220px, 43dvh, 370px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 18px 0;
+    background: radial-gradient(ellipse at 50% 39%, #fff 0%, #f6f9ff 44%, #edf3fd 100%);
+}
+.call-shell .audio-orb { position: relative; inset: auto; display: block; background: none; }
+.call-shell .audio-orb__canvas { width: var(--orb-size); height: var(--orb-size); }
+.call-shell .audio-orb__visual { overflow: visible; filter: drop-shadow(0 16px 24px #546cfa26); }
+.call-shell .audio-orb .voice-interview-scene__identity { display: none; }
+.turn-focus { min-height: 142px; text-align: center; width: min(55%, 530px); padding: 0 8px; }
+.turn-focus:has(> [hidden]:only-child) { min-height: 0; }
+.turn-focus [role=status],.turn-focus > p { justify-content: center; font-size: 17px; font-weight: 600; }
+.turn-focus [role=status] svg { color: var(--room-blue); }
+.turn-content > :not(:first-child) { margin-top: 8px; justify-content: center; }
+.turn-status [role=timer] {
+    display: inline-flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 4px;
+    background: none;
+    margin-top: 12px;
+    border: 0;
+    padding: 0;
+    color: #2344a6;
+}
+.turn-status [role=timer] span:last-child { letter-spacing: -.045em; font-size: 42px; line-height: 1.08; }
+.turn-status [data-urgent=true] { color: #a45300; }
+.turn-status [data-final=true] { color: #ba173b; }
+.call-shell .voice-interview-scene__preview { right: 2.5vw; bottom: 24px; width: clamp(170px,18vw,270px); border: 3px solid white; border-radius: 16px; box-shadow: 0 10px 30px #1f3e731a; }
+.call-shell .voice-interview-scene__camera-frame { aspect-ratio: 16/9; background: #182642; color: white; }
+.call-shell .voice-interview-scene__camera-name { padding: 6px 10px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.call-shell .voice-interview-scene__preview button { color: #14223d; padding: 10px; border-radius: 9px; }
+.call-shell .voice-interview-scene__preview--compact { width: 110px; }
+.call-shell .voice-interview-scene__preview--compact .voice-interview-scene__camera-frame { height: 46px; }
+.call-shell .call-toolbar { min-height: 76px; padding: 14px 2.5vw; gap: 10px; }
+.call-shell .call-toolbar button { border-radius: 11px; font-weight: 550; font-size: 13px; }
+.call-shell .call-toolbar .call-send:not(:disabled) { background: var(--room-blue); }
+.call-shell .call-toolbar .call-leave { background: #fff3f4; }
+.call-shell .call-input-meter__track { mask-size: auto; mask-image: repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px); }
+.call-shell .call-leave-confirmation { position: fixed; z-index: 5; left: 50%; bottom: 100px; transform: translateX(-50%); width: min(94%,560px); padding: 20px; border-radius: 16px; background: white; box-shadow: 0 12px 44px #10275430; }
+@media(max-height:800px) and (min-width:801px) {
+    .interview-public.prejoin-shell { padding: 12px 20px; }
+    .prejoin-heading .prejoin-brand { margin-bottom: 6px; }
+    .interview-prejoin .prejoin-heading { margin-bottom: 14px; }
+    .prejoin-shell > main { max-width: 1020px; }
+    .interview-prejoin .prejoin-panel h2 { padding: 12px 18px; }
+    .interview-prejoin .prejoin-field { gap: 5px; margin-bottom: 8px; }
+    .interview-prejoin .prejoin-meter-row { padding: 10px; gap: 6px; margin-bottom: 10px; }
+    .interview-prejoin .prejoin-readiness { padding: 10px 18px; }
+    .interview-prejoin .prejoin-consent { margin-top: 12px; padding: 7px 16px; }
+    .interview-prejoin .prejoin-test-actions { margin-top: 8px; }
+    .interview-prejoin .prejoin-meta { margin-top: 4px; }
+    .interview-prejoin .prejoin-panel-body { padding: 12px 18px; gap: 9px; }
+    .interview-prejoin .prejoin-footer { margin-top: 10px; padding-top: 12px; }
+}
+@media(max-width:1050px) {
+    .call-shell .call-toolbar button:not(.call-send) span { display: none; }
+    .call-shell .call-toolbar button { min-width: 44px; }
+    .call-shell .call-header { grid-template-columns: auto 1fr auto; }
+}
+@media(max-width:800px) {
+    .interview-prejoin .prejoin-grid { grid-template-columns: minmax(0,1fr); }
+    .call-shell .call-header { gap: 8px; }
+    .call-shell .call-header h1 { font-size: 14px; }
+    .call-shell .voice-interview-scene__preview { width: 126px; }
+    .call-shell .call-toolbar { justify-content: center; }
+}
+@media(max-width:640px) {
+    .call-shell .call-header { grid-template-columns: auto 1fr; padding: 10px 14px; }
+    .call-shell .call-header > div:nth-child(2) { grid-row: 2; grid-column: 1/-1; }
+    .call-shell .voice-interview-scene__surface { --orb-size: min(60vw,33dvh); padding-top: 100px; }
+    .call-shell .voice-interview-scene__preview { bottom: auto; top: 10px; right: 12px; width: 104px; }
+    .call-shell .call-toolbar { flex-direction: column; padding: 10px 16px max(10px,env(safe-area-inset-bottom)); }
+    .call-shell .call-toolbar > div { width: 100%; justify-content: space-between; }
+    .turn-focus { width: 100%; }
+    .interview-public.prejoin-shell { padding: 16px 12px; }
+    .interview-prejoin .prejoin-camera-toolbar { flex-wrap: wrap; }
+}
+@media(max-height:530px) and (min-width:641px) {
+    .call-shell .voice-interview-scene__surface { --orb-size: 180px; flex-direction: row; justify-content: flex-start; padding: 4px 4vw; }
+    .turn-focus { width: 36%; min-height: 0; }
+    .call-shell .call-toolbar { padding-block: 6px; min-height: 56px; }
+    .call-shell .call-header { min-height: 48px; padding-block: 4px; }
+}
