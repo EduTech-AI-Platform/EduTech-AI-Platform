@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# Generated from the installed MediaPipe package to keep JS and WASM versions aligned.
+/public/mediapipe/wasm/
 *.local
 
 # Editor directories and files

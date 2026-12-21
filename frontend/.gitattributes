@@ -1,0 +1,3 @@
+# Preserve upstream model bytes so checksums are stable across Windows/Linux checkouts.
+public/human/models/* -text
+public/models/*.task -text
