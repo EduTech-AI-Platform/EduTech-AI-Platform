@@ -1,0 +1,259 @@
+[
+  {
+    "id": 1,
+    "topicId": 1,
+    "topicName": "[NFP] ORM Framework - Hibernate",
+    "orderNo": 1,
+    "name": "Hibernate Mapping and Relationship",
+    "isActive": true,
+    "sessions": [
+      {
+        "id": 101,
+        "chapterId": 1,
+        "chapterName": "Hibernate Mapping and Relationship",
+        "topicId": 1,
+        "topicName": "[NFP] ORM Framework - Hibernate",
+        "sessionNo": 1,
+        "content": "Session 1",
+        "note": null,
+        "isActive": true,
+        "activities": [
+          {
+            "id": 301,
+            "sessionId": 101,
+            "orderNo": 1,
+            "content": "Hibernate Introduction\nHibernate Mapping\nHibernate\nMapping associations and relationships",
+            "learningObjectives": null,
+            "deliveryTypeId": 1,
+            "deliveryTypeCode": "CONCEPT_LECTURE",
+            "deliveryTypeName": "Concept/Lecture",
+            "trainingFormatId": 1,
+            "trainingFormatCode": "ONLINE",
+            "trainingFormatName": "Online",
+            "durationMinutes": 240,
+            "materialsNote": "https://www.linkedin.com/learning/java-persistence-with-jpa-and-hibernate/mapping-entity-fields-to-table-columns",
+            "isActive": true,
+            "updatedAt": null,
+            "updatedBy": null
+          }
+        ]
+      },
+      {
+        "id": 102,
+        "chapterId": 1,
+        "chapterName": "Hibernate Mapping and Relationship",
+        "topicId": 1,
+        "topicName": "[NFP] ORM Framework - Hibernate",
+        "sessionNo": 2,
+        "content": "Session 2",
+        "note": null,
+        "isActive": true,
+        "activities": [
+          {
+            "id": 302,
+            "sessionId": 102,
+            "orderNo": 1,
+            "content": "Long Assignment - problem 1",
+            "learningObjectives": null,
+            "deliveryTypeId": 2,
+            "deliveryTypeCode": "ASSIGNMENT_LAB",
+            "deliveryTypeName": "Assignment/Lab",
+            "trainingFormatId": 2,
+            "trainingFormatCode": "OFFLINE",
+            "trainingFormatName": "Offline",
+            "durationMinutes": 240,
+            "materialsNote": null,
+            "isActive": true,
+            "updatedAt": null,
+            "updatedBy": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "topicId": 1,
+    "topicName": "[NFP] ORM Framework - Hibernate",
+    "orderNo": 2,
+    "name": "Queries and Criteria",
+    "isActive": true,
+    "sessions": [
+      {
+        "id": 103,
+        "chapterId": 2,
+        "chapterName": "Queries and Criteria",
+        "topicId": 1,
+        "topicName": "[NFP] ORM Framework - Hibernate",
+        "sessionNo": 3,
+        "content": "Session 3",
+        "note": null,
+        "isActive": true,
+        "activities": [
+          {
+            "id": 303,
+            "sessionId": 103,
+            "orderNo": 1,
+            "content": "Hibernate Queries and Criteria",
+            "learningObjectives": null,
+            "deliveryTypeId": 1,
+            "deliveryTypeCode": "CONCEPT_LECTURE",
+            "deliveryTypeName": "Concept/Lecture",
+            "trainingFormatId": 1,
+            "trainingFormatCode": "ONLINE",
+            "trainingFormatName": "Online",
+            "durationMinutes": 240,
+            "materialsNote": "https://www.linkedin.com/learning/java-persistence-with-jpa-and-hibernate/jpql-queries",
+            "isActive": true,
+            "updatedAt": null,
+            "updatedBy": null
+          }
+        ]
+      },
+      {
+        "id": 104,
+        "chapterId": 2,
+        "chapterName": "Queries and Criteria",
+        "topicId": 1,
+        "topicName": "[NFP] ORM Framework - Hibernate",
+        "sessionNo": 4,
+        "content": "Session 4",
+        "note": null,
+        "isActive": true,
+        "activities": [
+          {
+            "id": 304,
+            "sessionId": 104,
+            "orderNo": 1,
+            "content": "Long Assignment - problem 2",
+            "learningObjectives": null,
+            "deliveryTypeId": 2,
+            "deliveryTypeCode": "ASSIGNMENT_LAB",
+            "deliveryTypeName": "Assignment/Lab",
+            "trainingFormatId": 2,
+            "trainingFormatCode": "OFFLINE",
+            "trainingFormatName": "Offline",
+            "durationMinutes": 240,
+            "materialsNote": null,
+            "isActive": true,
+            "updatedAt": null,
+            "updatedBy": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "topicId": 1,
+    "topicName": "[NFP] ORM Framework - Hibernate",
+    "orderNo": 3,
+    "name": "Hibernate Caching and Validator",
+    "isActive": true,
+    "sessions": [
+      {
+        "id": 105,
+        "chapterId": 3,
+        "chapterName": "Hibernate Caching and Validator",
+        "topicId": 1,
+        "topicName": "[NFP] ORM Framework - Hibernate",
+        "sessionNo": 5,
+        "content": "Session 5",
+        "note": null,
+        "isActive": true,
+        "activities": [
+          {
+            "id": 305,
+            "sessionId": 105,
+            "orderNo": 1,
+            "content": "Hibernate Caching and Validator\nFirst-level cache\nSecond-level cache\nBean validation",
+            "learningObjectives": null,
+            "deliveryTypeId": 1,
+            "deliveryTypeCode": "CONCEPT_LECTURE",
+            "deliveryTypeName": "Concept/Lecture",
+            "trainingFormatId": 1,
+            "trainingFormatCode": "ONLINE",
+            "trainingFormatName": "Online",
+            "durationMinutes": 240,
+            "materialsNote": "Prepare the sample Hibernate project.\nBring a laptop with the development environment installed.",
+            "isActive": true,
+            "updatedAt": null,
+            "updatedBy": null
+          }
+        ]
+      },
+      {
+        "id": 106,
+        "chapterId": 3,
+        "chapterName": "Hibernate Caching and Validator",
+        "topicId": 1,
+        "topicName": "[NFP] ORM Framework - Hibernate",
+        "sessionNo": 6,
+        "content": "Session 6",
+        "note": null,
+        "isActive": true,
+        "activities": [
+          {
+            "id": 306,
+            "sessionId": 106,
+            "orderNo": 1,
+            "content": "Long Assignment - problem 3",
+            "learningObjectives": null,
+            "deliveryTypeId": 2,
+            "deliveryTypeCode": "ASSIGNMENT_LAB",
+            "deliveryTypeName": "Assignment/Lab",
+            "trainingFormatId": 2,
+            "trainingFormatCode": "OFFLINE",
+            "trainingFormatName": "Offline",
+            "durationMinutes": 240,
+            "materialsNote": null,
+            "isActive": true,
+            "updatedAt": null,
+            "updatedBy": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "topicId": 1,
+    "topicName": "[NFP] ORM Framework - Hibernate",
+    "orderNo": 4,
+    "name": "Final Test",
+    "isActive": true,
+    "sessions": [
+      {
+        "id": 107,
+        "chapterId": 4,
+        "chapterName": "Final Test",
+        "topicId": 1,
+        "topicName": "[NFP] ORM Framework - Hibernate",
+        "sessionNo": 7,
+        "content": "Session 7",
+        "note": null,
+        "isActive": true,
+        "activities": [
+          {
+            "id": 307,
+            "sessionId": 107,
+            "orderNo": 1,
+            "content": "Final Exam",
+            "learningObjectives": null,
+            "deliveryTypeId": 3,
+            "deliveryTypeCode": "EXAM",
+            "deliveryTypeName": "Exam",
+            "trainingFormatId": 1,
+            "trainingFormatCode": "ONLINE",
+            "trainingFormatName": "Online",
+            "durationMinutes": 240,
+            "materialsNote": null,
+            "isActive": true,
+            "updatedAt": null,
+            "updatedBy": null
+          }
+        ]
+      }
+    ]
+  }
+]

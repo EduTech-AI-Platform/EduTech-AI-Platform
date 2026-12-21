@@ -1,0 +1,93 @@
+.forum-quill-wrapper .ql-toolbar.ql-snow {
+  border: 0;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  background-color: #f8fafc;
+  border-top-left-radius: 0.75rem;
+  border-top-right-radius: 0.75rem;
+  padding: 8px 12px;
+}
+
+.dark .forum-quill-wrapper .ql-toolbar.ql-snow {
+  background-color: rgba(30, 41, 59, 0.55);
+}
+
+.forum-quill-wrapper .ql-container.ql-snow {
+  border: 0;
+  font-family: inherit;
+}
+
+.forum-quill-wrapper .ql-editor {
+  min-height: 260px;
+  max-height: 480px;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 14px 16px;
+}
+
+.forum-quill-wrapper .ql-editor.ql-blank::before {
+  font-style: italic;
+  color: #94a3b8;
+  left: 16px;
+  right: 16px;
+}
+
+/* Synchronized image layout for both Quill editor and rendered HTML content */
+.forum-quill-wrapper .ql-editor img:only-child,
+.forum-rich-content img:only-child {
+  display: block;
+  margin: 12px auto;
+  max-width: 100%;
+  width: auto;
+  max-height: 440px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.forum-quill-wrapper .ql-editor img:not(:only-child),
+.forum-rich-content img:not(:only-child) {
+  display: inline-block;
+  width: calc(50% - 6px);
+  height: 240px;
+  object-fit: cover;
+  margin: 4px 6px 4px 0;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+.dark .forum-quill-wrapper .ql-editor img,
+.dark .forum-rich-content img {
+  border-color: #334155;
+}
+
+.forum-rich-content img {
+  cursor: zoom-in;
+  transition: opacity 0.15s ease;
+}
+
+.forum-rich-content img:hover {
+  opacity: 0.94;
+}
+
+@media (max-width: 639px) {
+  .forum-quill-wrapper .ql-editor img:not(:only-child),
+  .forum-rich-content img:not(:only-child) {
+    width: 100%;
+    height: auto;
+    max-height: 360px;
+    object-fit: contain;
+    margin: 6px 0;
+  }
+}
+
+.forum-quill-wrapper .ql-editor pre.ql-syntax,
+.forum-quill-wrapper .ql-editor pre {
+  border-radius: 8px;
+  background-color: #020617;
+  color: #f1f5f9;
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}

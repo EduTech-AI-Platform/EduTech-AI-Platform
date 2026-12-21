@@ -1,0 +1,186 @@
+/* These layout rules apply only while the student calendar is mounted. */
+html:has(.student-calendar-page),
+body:has(.student-calendar-page),
+main:has(> .student-calendar-page) {
+  overflow: hidden;
+}
+main:has(> .student-calendar-page) { padding: 0; }
+header:has(+ main > .student-calendar-page) { display: none; }
+div:has(> main > .student-calendar-page) { height: 100dvh; max-height: 100dvh; }
+
+.student-calendar-page,
+.student-calendar-detail {
+  --calendar-highlight: #6d5dd3;
+  --calendar-highlight-foreground: white;
+  --calendar-warning: #946200;
+  --calendar-event-background: color-mix(in srgb, var(--calendar-highlight) 8%, var(--background));
+  --calendar-event-hover: color-mix(in srgb, var(--calendar-highlight) 15%, var(--background));
+  --calendar-event-border: color-mix(in srgb, var(--calendar-highlight) 45%, var(--border));
+  background: var(--background);
+  color: var(--foreground);
+}
+.dark .student-calendar-page,
+.dark .student-calendar-detail {
+  --calendar-highlight: #aaa0ff;
+  --calendar-highlight-foreground: #1d1734;
+  --calendar-warning: #d8b373;
+}
+.student-calendar-page {
+  position: relative;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.student-calendar-page[data-sidebar-open="false"] { grid-template-columns: 0 minmax(0, 1fr); }
+.student-calendar-page button,
+.student-calendar-page select,
+.student-calendar-page input { font: inherit; }
+.student-calendar-page button { cursor: pointer; }
+.student-calendar-page button:disabled { cursor: default; opacity: .45; }
+.student-calendar-page button:focus-visible,
+.student-calendar-page select:focus-visible,
+.student-calendar-page input:focus-visible { outline: 2px solid var(--calendar-highlight); outline-offset: -2px; }
+.student-calendar-page * { scrollbar-width: thin; scrollbar-color: var(--muted-foreground) transparent; }
+
+.student-calendar-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--sidebar-border);
+  background: var(--sidebar);
+}
+.student-calendar-page[data-sidebar-open="false"] .student-calendar-sidebar { visibility: hidden; }
+.student-calendar-sidebar > h1 { flex-shrink: 0; padding: 22px 20px; font-size: 24px; font-weight: 700; letter-spacing: -.4px; }
+.student-sidebar-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.student-mini-calendar { padding: 14px 18px 20px; }
+.student-mini-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
+.student-mini-heading h2 { font-size: 16px; font-weight: 600; }
+.student-mini-heading > div { display: flex; }
+.student-mini-weekdays,
+.student-mini-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.student-mini-weekdays span { padding: 5px 0; text-align: center; font-size: 13.75px; font-weight: 600; color: var(--sidebar-foreground); }
+.student-mini-days button { display: flex; align-items: center; justify-content: center; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 3px; font-size: 13.75px; color: var(--sidebar-foreground); }
+.student-mini-days button:hover { background: var(--sidebar-accent); }
+.student-mini-days .outside-month { color: var(--muted-foreground); }
+.student-mini-days .today { color: var(--calendar-highlight); font-weight: 700; }
+.student-mini-days .selected { border-color: var(--calendar-highlight); background: var(--calendar-highlight); color: var(--calendar-highlight-foreground); font-weight: 700; }
+.student-calendar-class-list { padding: 22px 14px; border-top: 1px solid var(--sidebar-border); }
+.student-calendar-class-list h2 { margin-bottom: 8px; font-size: 16px; font-weight: 600; }
+.student-calendar-class-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; border-radius: 4px; text-align: left; }
+.student-calendar-class-toggle:hover { background: var(--sidebar-accent); }
+.student-calendar-class-toggle > svg:first-child { transition: transform .15s ease; }
+.student-calendar-class-toggle > svg:nth-child(2) { color: var(--calendar-highlight); }
+.student-calendar-class { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 4px; text-align: left; }
+.student-calendar-class > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-calendar-class:hover { background: var(--sidebar-accent); }
+.student-calendar-class[aria-pressed="true"] { color: var(--sidebar-foreground); }
+.student-class-check { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 17px; height: 17px; border: 1px solid var(--muted-foreground); border-radius: 4px; }
+.student-class-check.checked { border-color: var(--calendar-highlight); background: var(--calendar-highlight); color: var(--calendar-highlight-foreground); }
+.student-unpublished-dot { width: 6px; height: 6px; flex-shrink: 0; margin-left: auto; border-radius: 50%; background: var(--calendar-warning); }
+.student-sidebar-note { padding: 4px 12px; color: var(--muted-foreground); font-size: 13.75px; }
+.student-calendar-up-next { display: flex; flex-direction: column; gap: 6px; width: calc(100% - 32px); margin: 4px 16px 20px; padding: 14px 12px; border-left: 2px solid var(--calendar-highlight); background: var(--calendar-event-background); text-align: left; }
+.student-calendar-up-next:hover { background: var(--calendar-event-hover); }
+.student-calendar-up-next strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.student-calendar-up-next > span:not(:first-child) { font-size: 12.5px; color: var(--muted-foreground); }
+.student-sidebar-label { font-size: 12.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--calendar-highlight); }
+.student-next-time { display: flex; align-items: center; gap: 6px; }
+.student-sidebar-footer { flex-shrink: 0; padding: 15px 20px; border-top: 1px solid var(--sidebar-border); color: var(--muted-foreground); font-size: 12.5px; }
+.student-sidebar-footer p { margin-top: 5px; color: var(--muted-foreground); }
+
+.student-calendar-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.student-calendar-toolbar { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 20px; min-height: 66px; padding: 12px 16px; overflow-x: auto; border-bottom: 1px solid var(--border); background: var(--card); }
+.student-toolbar-navigation,
+.student-toolbar-actions { display: flex; flex-shrink: 0; align-items: center; gap: 7px; }
+.student-toolbar-actions { gap: 12px; }
+.student-calendar-icon-button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 4px; color: var(--foreground); background: transparent; }
+.student-calendar-icon-button:hover { background: var(--accent); color: var(--foreground); }
+.student-toolbar-divider { width: 1px; height: 25px; margin: 0 6px; background: var(--border); }
+.student-calendar-toolbar-button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 9px; min-height: 36px; padding: 6px 10px; border: 1px solid transparent; border-radius: 5px; color: var(--foreground); font-weight: 600 !important; white-space: nowrap; }
+.student-calendar-toolbar-button:hover { background: var(--accent); }
+.student-calendar-toolbar-button svg { color: var(--calendar-highlight); }
+.student-calendar-period { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; margin-left: 10px; padding: 4px 8px; border-radius: 4px; }
+.student-calendar-period:hover { background: var(--accent); }
+.student-calendar-period:focus-within { outline: 2px solid var(--calendar-highlight); outline-offset: -2px; }
+.student-calendar-period h2 { font-size: 17.5px; font-weight: 600; white-space: nowrap; }
+.student-calendar-period input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.student-calendar-period input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.student-calendar-view-picker { display: inline-flex; align-items: center; gap: 10px; min-height: 38px; padding: 7px 12px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--foreground); font-size: 17.5px !important; font-weight: 600 !important; }
+.student-calendar-view-picker:hover,
+.student-calendar-view-picker[data-state="open"] { background: var(--accent); }
+.student-calendar-view-picker > svg { flex-shrink: 0; pointer-events: none; }
+.student-calendar-view-picker > svg:last-child { margin-left: 2px; }
+/* The menu is portalled, so it uses the application's root theme tokens. */
+.student-calendar-view-menu { width: 264px; padding: 5px; border: 1px solid var(--border); border-radius: 6px; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.student-calendar-view-menu .student-view-menu-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: 3px; color: var(--popover-foreground); font-size: 16px; line-height: 24px; cursor: pointer; }
+.student-calendar-view-menu .student-view-menu-item > span:first-child { display: none; }
+.student-calendar-view-menu .student-view-menu-item[data-highlighted] { background: var(--accent); color: var(--accent-foreground); }
+.student-view-menu-check { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 19px; height: 20px; }
+.student-view-menu-icon { color: var(--muted-foreground); }
+.student-calendar-view-menu .student-view-menu-icon,
+.student-calendar-view-menu .student-view-menu-check svg { width: 19px; height: 19px; }
+.student-calendar-view-menu .student-view-menu-separator { margin: 5px -5px; background: var(--border); }
+.student-calendar-notice { display: flex; flex-shrink: 0; align-items: center; gap: 8px; min-height: 31px; padding: 5px 12px; border-bottom: 1px solid color-mix(in srgb, var(--calendar-warning) 30%, var(--border)); background: color-mix(in srgb, var(--calendar-warning) 8%, var(--background)); color: var(--calendar-warning); font-size: 12.5px; }
+.student-calendar-notice > svg { flex-shrink: 0; }
+.student-calendar-notice > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-calendar-notice > button { margin-left: auto; flex-shrink: 0; color: var(--calendar-highlight); text-decoration: underline; }
+.student-calendar-canvas { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.student-calendar-canvas[data-view="month"],
+.student-calendar-canvas[data-view="week"] { overflow: hidden; }
+.student-calendar-canvas:not([data-view="month"]) { padding: 20px; }
+.student-calendar-statusbar { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 10px; min-height: 25px; padding: 3px 12px; border-top: 1px solid var(--border); background: var(--card); font-size: 12.5px; color: var(--muted-foreground); }
+.student-calendar-loading { display: grid; gap: 12px; padding: 24px; }
+.student-calendar-error { padding: 40px 24px; text-align: center; }
+.student-calendar-error > p + p { margin-top: 8px; }
+.student-calendar-backdrop { display: none; }
+
+.student-month-view { height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.student-month-grid { display: grid; grid-template-rows: 35px minmax(0, 1fr); width: 100%; min-width: 770px; height: 100%; }
+.student-month-weekdays { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--border); background: var(--card); }
+.student-month-weekdays > div { min-width: 0; padding: 7px 10px; border-right: 1px solid var(--border); color: var(--muted-foreground); font-size: 13.75px; font-weight: 400; }
+.student-month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; }
+.student-month-day { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 5px 4px 4px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--background); }
+.student-month-day.selected-day { z-index: 1; box-shadow: inset 0 0 0 1px var(--calendar-highlight); }
+.student-month-date { display: flex; align-items: center; min-height: 28px; padding-left: 5px; margin-bottom: 3px; color: var(--muted-foreground); font-size: 15px; }
+.student-month-day.outside-month .student-month-date { color: var(--muted-foreground); }
+.student-month-date .today { display: inline-flex; align-items: center; justify-content: center; min-width: 27px; height: 27px; border-radius: 50%; background: var(--calendar-highlight); color: var(--calendar-highlight-foreground); font-weight: 700; }
+.student-month-sessions { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.student-month-session { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; min-height: 28px; margin-bottom: 4px; padding: 3px 6px; border: 1px solid var(--calendar-event-border); border-left: 3px solid var(--calendar-highlight); border-radius: 4px; background: var(--calendar-event-background); color: var(--foreground); text-align: left; font-size: 13.75px !important; line-height: 20px !important; }
+.student-month-session:hover { background: var(--calendar-event-hover); border-color: var(--calendar-highlight); color: var(--foreground); }
+.student-month-session-time { flex-shrink: 0; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.student-month-session-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.student-month-session > svg { flex-shrink: 0; margin-left: auto; color: var(--calendar-warning); }
+.student-calendar-page .student-event { border-color: var(--calendar-event-border); border-left: 3px solid var(--calendar-highlight); border-radius: 5px; background: var(--calendar-event-background); color: var(--foreground); box-shadow: none; }
+.student-calendar-page .student-event:hover { background: var(--calendar-event-hover); }
+.student-calendar-page .student-event .rounded-full { background: var(--calendar-highlight); }
+.student-calendar-page .student-event svg { color: var(--muted-foreground); }
+.student-calendar-page .student-week-view { height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 0; box-shadow: none; }
+.student-week-header { position: sticky; top: 0; z-index: 20; background: var(--card); }
+.student-calendar-page .student-calendar-canvas > [role="status"] { margin: 24px; }
+
+@media (max-width: 1100px) {
+  .student-calendar-page { grid-template-columns: 235px minmax(0, 1fr); }
+  .student-calendar-toolbar { gap: 12px; padding-right: 12px; padding-left: 10px; }
+  .student-toolbar-navigation { gap: 3px; }
+  .student-toolbar-actions { gap: 5px; }
+  .student-toolbar-divider { margin: 0 3px; }
+  .student-calendar-period { margin-left: 2px; }
+}
+@media (max-width: 899px) {
+  .student-calendar-page,
+  .student-calendar-page[data-sidebar-open="false"] { grid-template-columns: minmax(0, 1fr); }
+  .student-calendar-sidebar { position: absolute; z-index: 20; top: 0; bottom: 0; left: 0; width: 260px; }
+  .student-calendar-page[data-sidebar-open="false"] .student-calendar-sidebar { display: none; }
+  .student-calendar-page[data-sidebar-open="true"] .student-calendar-backdrop { position: absolute; z-index: 15; inset: 0; display: block; border: 0; background: rgb(0 0 0 / .5); }
+  .student-calendar-toolbar { min-height: 60px; }
+  .student-calendar-period h2 { font-size: 15px; }
+  .student-calendar-canvas:not([data-view="month"]) { padding: 14px; }
+}

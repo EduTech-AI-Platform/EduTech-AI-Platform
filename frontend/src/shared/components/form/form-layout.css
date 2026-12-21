@@ -1,0 +1,37 @@
+.app-form-frame { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.app-form-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.25rem; scroll-padding-block: 1rem; }
+.app-form-body > * + * { margin-top: 1.5rem; }
+.app-form-body :is(input, textarea, select, button, [tabindex]) { scroll-margin-block: 1rem; }
+.app-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.75rem; flex-shrink: 0; border-top: 1px solid var(--border); background: var(--background); padding: 1rem 0.25rem max(0.75rem, env(safe-area-inset-bottom)); }
+.app-form-page.app-page { padding-bottom: 0; overflow: hidden; }
+.app-form-page > .app-page-header { flex-shrink: 0; }
+.app-form-page > .app-page__content { overflow: hidden; }
+.app-form-dialog { display: flex; flex-direction: column; max-height: calc(100dvh - 2rem); overflow: hidden; }
+.app-form-dialog > .app-form-frame { flex: 1 1 auto; }
+.app-form-dialog [data-slot="dialog-header"], .app-form-dialog [data-slot="sheet-header"] { flex-shrink: 0; padding-bottom: 1rem; }
+.app-form-dialog .app-form-actions { padding-inline: 0; }
+.app-form-sheet [data-slot="sheet-header"], .app-form-sheet [data-slot="sheet-footer"] { flex-shrink: 0; }
+.app-form-sheet .app-form-body { padding: 0.75rem 1rem; }
+@media (max-width: 640px) {
+  .app-form-page { --page-section-gap: 0.75rem; }
+  .app-form-page .app-page-header__description { display: none; }
+  .app-form-actions > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .app-form-actions > button { flex: 1 1 auto; }
+}
+
+.app-form-inline.app-form-frame { flex: none; }
+
+/* Opt in only from User Management. Shared primitives retain their defaults. */
+.um-form [data-slot="select-trigger"] { width: 100%; min-width: 0; }
+.um-form [data-slot="select-value"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.um-form [data-form-boolean] { justify-content: flex-start; gap: 0.75rem; }
+.um-form [data-form-boolean] > label { flex: none; }
+.um-form [data-form-boolean] > button { flex-shrink: 0; }
+.um-form-sheet { min-height: 0; overflow: hidden; }
+.um-form-sheet > [data-slot="sheet-header"], .um-form-sheet > [data-slot="sheet-footer"] { flex-shrink: 0; background: var(--background); }
+.um-form-sheet > .um-sheet-body { min-height: 0; overscroll-behavior: contain; scroll-padding-block: 1rem; }
+.um-profile-header { position: sticky; top: 0; z-index: 20; background: var(--background); padding-block: 0.75rem; border-bottom: 1px solid var(--border); }
+
+.um-form-sheet > [data-slot="sheet-footer"] { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+
+.um-assignment-page .app-page__content > section:first-child { flex-shrink: 0; }

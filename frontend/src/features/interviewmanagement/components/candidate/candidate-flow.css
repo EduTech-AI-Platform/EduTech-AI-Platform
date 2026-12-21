@@ -1,0 +1,180 @@
+.interview-public {
+    --primary: #193bb7;
+    --primary-foreground: #fff;
+    --ring: #668eff;
+    --background: #fff;
+    --card: #fff;
+    --foreground: #172033;
+    --border: #dce3ed;
+    --input: #cbd5e1;
+    color-scheme: light;
+    min-height: 100dvh;
+    background: #f5f7fb;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+}
+
+.interview-public .prejoin-brand {
+    margin-bottom: 24px;
+    color: #1e40af;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.interview-public .prejoin-brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+.interview-public .prejoin-brand-subtitle {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .04em;
+    text-align: left;
+}
+
+.interview-public.candidate-entry {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 16px;
+    padding: 32px 16px;
+}
+
+.candidate-entry > main {
+    width: min(100%, 30rem);
+    min-width: 0;
+}
+
+.interview-public :is(.candidate-card, .prejoin-welcome) {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    padding: clamp(20px, 4vw, 32px);
+    box-shadow: 0 2px 4px #0f172a06;
+}
+
+.interview-public :is(.candidate-card button, .prejoin-primary, .prejoin-secondary) {
+    min-height: 44px;
+    font-size: 14px;
+    border-radius: 8px;
+}
+
+.interview-public :is(.prejoin-primary, .call-toolbar .call-send) {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.interview-public :is(.prejoin-primary, .call-toolbar .call-send):hover:not(:disabled) {
+    background: #163395;
+}
+
+.interview-public :is(button, select, input):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.interview-public .prejoin-welcome header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+}
+
+.interview-public .prejoin-welcome header p:first-child {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.interview-public .prejoin-welcome li {
+    line-height: 1.6;
+}
+
+.interview-public .prejoin-welcome li svg {
+    color: var(--primary);
+    margin-top: 3px;
+}
+
+.interview-public :is(.prejoin-field, .prejoin-terms-link, .prejoin-consent label,
+    .prejoin-error, .prejoin-test-actions button, .prejoin-toggles button, .interview-prejoin select,
+    .call-toolbar button, .call-activity, .call-device-warning, .prejoin-panel h2) {
+    font-size: 14px;
+}
+
+.interview-public :is(.prejoin-helper, .prejoin-meter-row p, .prejoin-footer p, .prejoin-readiness) {
+    font-size: 13px;
+}
+
+.interview-public :is(.prejoin-camera-toolbar, .prejoin-toggles, .prejoin-footer, .call-toolbar__actions, .call-toolbar__devices) {
+    flex-wrap: wrap;
+}
+
+.interview-public :is(.prejoin-footer > div, .prejoin-field, .prejoin-meta span, .call-header > div) {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.interview-public .prejoin-field {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.interview-public .prejoin-readiness > span:not(.ok) svg {
+    display: none;
+}
+
+.interview-public .call-header {
+    padding-bottom: 4px;
+}
+
+.interview-public .call-header .prejoin-brand {
+    margin: 0;
+}
+
+.interview-public .call-header__status {
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.interview-public .call-input-meter {
+    width: 90px;
+}
+
+.interview-public .call-input-meter__label {
+    font-size: 11px;
+}
+
+@media (max-width: 800px) {
+    .interview-public .call-header .prejoin-brand { font-size: 15px; }
+    .interview-public .call-header__status { gap: 8px; }
+    .interview-public :is(.call-toolbar__devices, .call-toolbar__actions) {
+        width: 100%;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .interview-public .call-toolbar button { padding: 8px; min-width: 44px; }
+    .interview-public .call-toolbar .call-send { flex: 1; }
+    .interview-public .voice-interview-scene:not(:fullscreen) .voice-interview-scene__surface {
+        min-height: clamp(270px, 43dvh, 470px);
+    }
+}
+
+@media (max-width: 520px) {
+    .interview-public .prejoin-footer > div { grid-template-columns: minmax(0, 1fr); }
+    .interview-public .prejoin-camera-view { min-height: 0; }
+    .interview-public .prejoin-test-actions button { flex: 1 1 100%; min-height: 42px; }
+    .interview-public .prejoin-panel-body { padding: 16px; }
+    .interview-public .prejoin-meta { flex-direction: column; gap: 6px; }
+    .interview-public .call-header__status { flex-direction: column; align-items: flex-end; }
+    .interview-public .call-input-meter { width: 78px; }
+    .interview-public .call-input-meter__label { font-size: 10px; }
+    .interview-public .interview-call [role="timer"]:has(span) {
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+        align-items: center;
+    }
+}
