@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  useSyncExternalStore,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
@@ -16,22 +15,8 @@ import {
 import type { CopilotActionId, CopilotMessage, CopilotPendingDraft } from "./copilot.types";
 import { getAuthStorageItem } from "@/shared/auth/auth-storage";
 import { store } from "@/shared/auth/store/store";
-import { getAuthStorageItem } from "@/shared/auth/auth-storage";
-import { store } from "@/shared/auth/store/store";
 
 const DRAFT_TTL_MS = 60_000;
-const MAX_SESSIONS = 15;
-const MAX_SESSION_TITLE_LENGTH = 60;
-const SESSION_STORAGE_PREFIX = "copilot.chat.sessions.v1:";
-const EMPTY_MESSAGES: CopilotMessage[] = [];
-
-export interface CopilotChatSession {
-  id: string;
-  title: string;
-  createdAt: number;
-  updatedAt: number;
-  messages: CopilotMessage[];
-}
 const MAX_SESSIONS = 15;
 const MAX_SESSION_TITLE_LENGTH = 60;
 const SESSION_STORAGE_PREFIX = "copilot.chat.sessions.v1:";
@@ -54,12 +39,6 @@ interface CopilotContextValue {
   setPendingDraft: (draft: CopilotPendingDraft | null) => void;
   consumeDraft: (actionId: CopilotActionId) => CopilotPendingDraft | null;
   clearMessages: () => void;
-  sessions: CopilotChatSession[];
-  activeSessionId: string;
-  createSession: () => string;
-  selectSession: (id: string) => void;
-  deleteSession: (id: string) => void;
-  registerSessionChangeHandler: (handler: () => void) => () => void;
   sessions: CopilotChatSession[];
   activeSessionId: string;
   createSession: () => string;
@@ -137,85 +116,8 @@ function ScopedCopilotProvider({ children, userKey }: { children: ReactNode; use
     return stored.length ? stored : [makeSession()];
   });
   const [selectedSessionId, setActiveSessionId] = useState(() => readSessions(scopedUserKey)[0]?.id ?? "");
-  const scopedUserKey = userKey;
-  const [sessions, setSessions] = useState<CopilotChatSession[]>(() => {
-    const stored = readSessions(scopedUserKey);
-    return stored.length ? stored : [makeSession()];
-  });
-  const [selectedSessionId, setActiveSessionId] = useState(() => readSessions(scopedUserKey)[0]?.id ?? "");
   const [pendingDraft, setPendingDraftState] = useState<CopilotPendingDraft | null>(null);
   const pendingDraftRef = useRef<CopilotPendingDraft | null>(null);
-  const sessionChangeHandlers = useRef(new Set<() => void>());
-
-  const activeSession = sessions.find(session => session.id === selectedSessionId) ?? sessions[0];
-  const activeSessionId = activeSession?.id ?? "";
-  const messages = activeSession?.messages ?? EMPTY_MESSAGES;
-
-  useEffect(() => {
-    const payload = sessions.slice(0, MAX_SESSIONS).map(session => ({
-      id: session.id,
-      title: session.title,
-      createdAt: session.createdAt,
-      updatedAt: session.updatedAt,
-      messages: session.messages.map(cleanMessage),
-    }));
-    try {
-      localStorage.setItem(`${SESSION_STORAGE_PREFIX}${encodeURIComponent(scopedUserKey)}`, JSON.stringify(payload));
-    } catch {
-      // Session state remains usable in memory when browser storage is blocked or full.
-    }
-  }, [sessions, scopedUserKey]);
-
-  const registerSessionChangeHandler = useCallback((handler: () => void) => {
-    sessionChangeHandlers.current.add(handler);
-    return () => { sessionChangeHandlers.current.delete(handler); };
-  }, []);
-
-  const cancelSessionWork = useCallback(() => {
-    sessionChangeHandlers.current.forEach(handler => handler());
-    setPendingDraftState(null);
-    pendingDraftRef.current = null;
-  }, []);
-
-  const setMessages = useCallback<Dispatch<SetStateAction<CopilotMessage[]>>>((next) => {
-    setSessions(previous => previous.map(session => {
-      if (session.id !== activeSessionId) return session;
-      const updatedMessages = typeof next === "function" ? next(session.messages) : next;
-      const firstUserMessage = updatedMessages.find(message => message.role === "user")?.content.trim();
-      const title = session.title === "New chat" && firstUserMessage
-        ? (firstUserMessage.length > MAX_SESSION_TITLE_LENGTH ? `${firstUserMessage.slice(0, MAX_SESSION_TITLE_LENGTH - 1).trimEnd()}…` : firstUserMessage)
-        : session.title;
-      return { ...session, title, updatedAt: Date.now(), messages: updatedMessages.map(cleanMessage) };
-    }).sort((left, right) => right.updatedAt - left.updatedAt).slice(0, MAX_SESSIONS));
-  }, [activeSessionId]);
-
-  const createSession = useCallback(() => {
-    cancelSessionWork();
-    const session = makeSession();
-    setSessions(previous => [session, ...previous].sort((left, right) => right.updatedAt - left.updatedAt).slice(0, MAX_SESSIONS));
-    setActiveSessionId(session.id);
-    return session.id;
-  }, [cancelSessionWork]);
-
-  const selectSession = useCallback((id: string) => {
-    if (id === activeSessionId || !sessions.some(session => session.id === id)) return;
-    cancelSessionWork();
-    setActiveSessionId(id);
-  }, [activeSessionId, sessions, cancelSessionWork]);
-
-  const deleteSession = useCallback((id: string) => {
-    const wasActive = id === activeSessionId;
-    if (wasActive) cancelSessionWork();
-    const remaining = sessions.filter(session => session.id !== id);
-    if (!remaining.length) {
-      const replacement = makeSession();
-      setSessions([replacement]);
-      setActiveSessionId(replacement.id);
-      return;
-    }
-    setSessions(remaining);
-    if (wasActive) setActiveSessionId(remaining[0].id);
-  }, [activeSessionId, sessions, cancelSessionWork]);
   const sessionChangeHandlers = useRef(new Set<() => void>());
 
   const activeSession = sessions.find(session => session.id === selectedSessionId) ?? sessions[0];
@@ -303,7 +205,6 @@ function ScopedCopilotProvider({ children, userKey }: { children: ReactNode; use
   }, [setPendingDraft]);
 
   const clearMessages = useCallback(() => setMessages([]), [setMessages]);
-  const clearMessages = useCallback(() => setMessages([]), [setMessages]);
 
   const value = useMemo<CopilotContextValue>(() => ({
     open,
@@ -314,14 +215,6 @@ function ScopedCopilotProvider({ children, userKey }: { children: ReactNode; use
     setPendingDraft,
     consumeDraft,
     clearMessages,
-    sessions,
-    activeSessionId: activeSession?.id ?? activeSessionId,
-    createSession,
-    selectSession,
-    deleteSession,
-    registerSessionChangeHandler,
-  }), [open, setOpen, messages, setMessages, pendingDraft, setPendingDraft, consumeDraft, clearMessages, sessions, activeSession,
-    activeSessionId, createSession, selectSession, deleteSession, registerSessionChangeHandler]);
     sessions,
     activeSessionId: activeSession?.id ?? activeSessionId,
     createSession,

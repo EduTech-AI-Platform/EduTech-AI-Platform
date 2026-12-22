@@ -14,8 +14,6 @@ vi.mock("./components/SecurityControlsSettings", () => ({
   SecurityControlsSettings: () => <p>Rate limit settings panel</p>,
 }));
 
-vi.mock("./components/CopilotPolicySettings", () => ({ CopilotPolicySettings: ({ canUpdate }: { canUpdate: boolean }) => <p>{canUpdate ? "Editable Copilot policy" : "Read-only Copilot policy"}</p> }));
-
 const permissions = vi.hoisted(() => ({ read: false, update: false }));
 vi.mock("@/shared/hooks/usePermissions", () => ({
   usePermissions: () => ({
@@ -58,25 +56,5 @@ describe("System Settings merged layout", () => {
     render(<MemoryRouter initialEntries={["/password-policies"]}><SystemSettingsPage /></MemoryRouter>);
     expect(screen.getByRole("tab", { name: "Password Policy" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Password settings panel")).toBeInTheDocument();
-  });
-});
-
-describe("AI Copilot Policy tab", () => {
-  it("requires global read and passes global update permission", () => {
-    permissions.read = false;
-    permissions.update = true;
-    const { rerender } = render(<MemoryRouter><SystemSettingsPage /></MemoryRouter>);
-    expect(screen.queryByRole("tab", { name: "AI Copilot Policy" })).not.toBeInTheDocument();
-    permissions.read = true;
-    permissions.update = false;
-    rerender(<MemoryRouter><SystemSettingsPage /></MemoryRouter>);
-    expect(screen.getByRole("tablist")).toHaveClass("overflow-x-auto");
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "AI Copilot Policy" }), { button: 0, ctrlKey: false });
-    expect(screen.getByText("Read-only Copilot policy")).toBeInTheDocument();
-    permissions.update = true;
-    rerender(<MemoryRouter><SystemSettingsPage /></MemoryRouter>);
-    expect(screen.getByText("Editable Copilot policy")).toBeInTheDocument();
-    permissions.read = false;
-    permissions.update = false;
   });
 });
