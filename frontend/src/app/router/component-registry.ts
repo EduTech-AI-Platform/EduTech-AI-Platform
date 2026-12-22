@@ -124,6 +124,7 @@ import SecurityAlertsManagementPage from "@/app/pages/dashboard/SecurityAlertsMa
 import ForumListPage from "@/features/forum/pages/ForumListPage";
 import ForumCreateQuestionPage from "@/features/forum/pages/ForumCreateQuestionPage";
 import ForumDetailPage from "@/features/forum/pages/ForumDetailPage";
+import TestingStudioPage from "@/features/testing-studio/pages/TestingStudioPage";
 import LearningAssistantPage from "@/features/learningassistant/pages/LearningAssistantPage";
 import AdminSkillMappingPage from "@/features/learningassistant/pages/AdminSkillMappingPage";
 import InterviewQuestionsPage from "@/features/testmanagement/pages/interview-questions/InterviewQuestionsPage";
@@ -441,6 +442,7 @@ const routeDefinitions: RouteConfig[] = [
   { path: "/forum", component: ForumListPage },
   { path: "/forum/new", component: ForumCreateQuestionPage },
   { path: "/forum/:id", component: ForumDetailPage },
+  { path: "/testing-studio", component: TestingStudioPage },
   { path: "/learning-assistant", component: LearningAssistantPage },
   { path: "/learning-assistant/take/:assessmentId", component: AttemptTakePage, layout: "standalone" },
   { path: "/admin/skill-mappings", component: AdminSkillMappingPage, requiredPermission: "SKILL_READ" },

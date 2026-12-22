@@ -72,6 +72,22 @@ it("previews deactivated users and exports exactly the applied criteria", async 
   expect(screen.getByRole("button", { name: "Export Excel" })).toBeDisabled();
   expect(screen.getByText(/Filters changed/)).toBeInTheDocument();
 });
+it("applies a user search and switches the account report to matching user details", async () => {
+  await show();
+  const search = screen.getByRole("searchbox", { name: "Search users" });
+  expect(search).toHaveAttribute("placeholder", "Account, name or email");
+  fireEvent.change(search, { target: { value: "report@example.test" } });
+  fireEvent.click(screen.getByRole("button", { name: "View report" }));
+
+  await screen.findByText("report@example.test");
+  expect(screen.getByRole("button", { name: "User details" })).toHaveAttribute("aria-pressed", "true");
+  await waitFor(() => expect(userReportApi.preview).toHaveBeenCalledWith(
+    "USER_ACCOUNT_OVERVIEW", expect.objectContaining({ search: "report@example.test" }), 0, 20, expect.any(AbortSignal),
+  ));
+  expect(userReportApi.summary).toHaveBeenCalledWith(
+    "USER_ACCOUNT_OVERVIEW", expect.objectContaining({ search: "report@example.test" }), expect.any(AbortSignal),
+  );
+});
 it("exports selected CSV columns and user type and prevents deselecting the last column", async () => {
   await show();
   fireEvent.click(screen.getByRole("button", { name: "User details" }));

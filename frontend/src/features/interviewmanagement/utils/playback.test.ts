@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TranscriptSegment } from "../types/interview.types";
 import { activeSegmentIndex, playableUrl, toMediaSeconds, toTranscriptMs } from "./playback";
 
@@ -9,6 +9,8 @@ const SEGMENTS: TranscriptSegment[] = [
 ];
 
 describe("playback", () => {
+    beforeEach(() => vi.stubEnv("VITE_API_URL", ""));
+    afterEach(() => vi.unstubAllEnvs());
     it("turns the time of the recording into the time of the transcript and back using the offset of the track", () => {
         expect(toTranscriptMs(12.5, 800)).toBe(13300);
         expect(toMediaSeconds(13300, 800)).toBe(12.5);

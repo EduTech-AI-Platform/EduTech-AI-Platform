@@ -90,4 +90,35 @@ describe("RoleAssignmentsPage", () => {
       { roleId: 5, scopeType: "GLOBAL", departmentId: null },
     ]));
   });
+
+  it("searches users on the server and resets the selected user and page", async () => {
+    const matches = { content: [{ id: 202, email: "alex@example.test", firstName: "Alex", lastName: "Nguyen" }], totalPages: 1, totalElements: 1 };
+    vi.mocked(userRoleAssignmentApi.getUsers).mockImplementation(async (_pagination, search) =>
+      (search ? matches : { content: [{ id: 101, email: "learner@example.test", firstName: "Learner" }], totalPages: 4, totalElements: 80 }) as never,
+    );
+    const store = configureStore({ reducer: { auth: authReducer } });
+    store.dispatch(setLogin({ token: "token", email: "manager@example.test", firstName: "Department", lastName: "Manager", role: "DEPARTMENT_MANAGER", roles: ["DEPARTMENT_MANAGER"], permissions: [], rolePermissions: {} }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<Provider store={store}><QueryClientProvider client={queryClient}><RoleSwitchProvider><RoleAssignmentsPage /></RoleSwitchProvider></QueryClientProvider></Provider>);
+
+    const search = await screen.findByRole("searchbox", { name: "Search users" });
+    fireEvent.change(search, { target: { value: "alex" } });
+    await waitFor(() => expect(userRoleAssignmentApi.getUsers).toHaveBeenCalledWith(expect.objectContaining({ page: 0, size: 25 }), "alex"));
+    expect(await screen.findByRole("option", { name: /Alex Nguyen — alex@example\.test/ })).toBeInTheDocument();
+    expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+  });
+
+  it("shows an explicit empty state when no user matches the search", async () => {
+    vi.mocked(userRoleAssignmentApi.getUsers).mockImplementation(async (_pagination, search) =>
+      ({ content: search ? [] : [{ id: 101, email: "learner@example.test", firstName: "Learner" }], totalPages: 1, totalElements: search ? 0 : 1 }) as never,
+    );
+    const store = configureStore({ reducer: { auth: authReducer } });
+    store.dispatch(setLogin({ token: "token", email: "manager@example.test", firstName: "Department", lastName: "Manager", role: "DEPARTMENT_MANAGER", roles: ["DEPARTMENT_MANAGER"], permissions: [], rolePermissions: {} }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<Provider store={store}><QueryClientProvider client={queryClient}><RoleSwitchProvider><RoleAssignmentsPage /></RoleSwitchProvider></QueryClientProvider></Provider>);
+
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Search users" }), { target: { value: "missing" } });
+    expect(await screen.findByText("No users match “missing”.")).toBeInTheDocument();
+    expect(screen.getByLabelText("User")).toBeDisabled();
+  });
 });

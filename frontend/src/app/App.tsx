@@ -22,7 +22,6 @@ import GuestExamPage from "@/features/testmanagement/pages/guest/GuestExamPage";
 import AttemptReportPage from "@/features/testmanagement/pages/attempt/AttemptReportPage";
 import { WebSocketNotificationProvider } from "@/shared/notification";
 import { SlideGenerationQueueProvider } from "@/features/coursemanagement/context/SlideGenerationQueueContext";
-import { SlideQueueFloatingWidget } from "@/features/coursemanagement/components/online-course-studio/SlideQueueFloatingWidget";
 import { interviewRoutes } from "@/features/interviewmanagement/routes";
 import { DEPARTMENT_ADMIN_PATHS, isDepartmentAdminRoutePath } from "@/shared/utils/admin-workspace.utils";
 
@@ -199,7 +198,6 @@ function StaffApp() {
                 <WebSocketNotificationProvider>
                     <SlideGenerationQueueProvider>
                         <AppRoutes />
-                        <SlideQueueFloatingWidget />
                     </SlideGenerationQueueProvider>
                 </WebSocketNotificationProvider>
             </RoleSwitchProvider>

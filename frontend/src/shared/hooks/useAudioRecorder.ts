@@ -32,7 +32,7 @@ export interface UseAudioRecorderReturn {
   clearRecording: () => void;
 }
 
-const MAX_DURATION_SECONDS = 60;
+const MAX_DURATION_SECONDS = 120;
 const MAX_BYTES = 5 * 1024 * 1024;
 const CHUNK_INTERVAL_MS = 1000;
 const STOP_MARGIN_MS = 100;

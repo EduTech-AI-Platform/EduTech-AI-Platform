@@ -23,31 +23,41 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+export type MediaQueueJobKind = "SLIDE" | "VIDEO";
+
 export interface TrackedSlideJob {
   jobId: string;
+  kind: MediaQueueJobKind;
   courseId: string;
   lessonId: string;
   lessonTitle: string;
   courseTitle?: string;
+  step?: LessonMediaJob["step"];
+  stage?: LessonMediaJob["stage"];
   status: LessonMediaJob["status"];
   progressPercent: number;
   statusMessage?: string;
   errorMessage?: string;
   slideCount?: number;
+  videoDurationSeconds?: number;
   updatedAt: string;
 }
 
 export interface TrackSlideJobInput {
   jobId: string;
+  kind?: MediaQueueJobKind;
   courseId: string;
   lessonId: string;
   lessonTitle: string;
   courseTitle?: string;
+  step?: LessonMediaJob["step"];
+  stage?: LessonMediaJob["stage"];
   status?: LessonMediaJob["status"];
   progressPercent?: number;
   statusMessage?: string;
   errorMessage?: string;
   slideCount?: number;
+  videoDurationSeconds?: number;
   updatedAt?: string;
 }
 
@@ -78,6 +88,33 @@ const STORAGE_PREFIX = "edutech.slideQueueTracker.v1::";
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 3000;
 
+function resolveJobKind(step?: LessonMediaJob["step"]): MediaQueueJobKind {
+  if (
+    step === "VIDEO_COMPOSE" ||
+    step === "REGENERATE_SLIDES" ||
+    step === "PROMPT_PLAN" ||
+    step === "PROMPT_VIDEO"
+  ) {
+    return "VIDEO";
+  }
+  return "SLIDE";
+}
+
+function queueKey(
+  kind: MediaQueueJobKind,
+  courseId: string,
+  lessonId: string,
+): string {
+  return `${kind}::${courseId}::${lessonId}`;
+}
+
+function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+}
+
 function isJobActive(status: LessonMediaJob["status"]): boolean {
   return status === "QUEUED" || status === "RUNNING";
 }
@@ -87,15 +124,22 @@ function readStoredJobs(storageKey: string): TrackedSlideJob[] {
   try {
     const raw = window.localStorage.getItem(storageKey);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as TrackedSlideJob[];
+    const parsed = JSON.parse(raw) as Array<
+      Omit<TrackedSlideJob, "kind"> & { kind?: MediaQueueJobKind }
+    >;
     if (!Array.isArray(parsed)) return [];
     const cutoff = Date.now() - TWO_HOURS_MS;
-    return parsed.filter((item) => {
-      if (!item || !item.jobId || !item.courseId || !item.lessonId) return false;
-      if (isJobActive(item.status)) return true;
-      const ts = Date.parse(item.updatedAt);
-      return Number.isFinite(ts) && ts >= cutoff;
-    });
+    return parsed
+      .filter((item) => {
+        if (!item || !item.jobId || !item.courseId || !item.lessonId) return false;
+        if (isJobActive(item.status)) return true;
+        const ts = Date.parse(item.updatedAt);
+        return Number.isFinite(ts) && ts >= cutoff;
+      })
+      .map((item) => ({
+        ...item,
+        kind: item.kind ?? resolveJobKind(item.step),
+      }));
   } catch {
     return [];
   }
@@ -110,8 +154,13 @@ function writeStoredJobs(storageKey: string, jobs: TrackedSlideJob[]): void {
   }
 }
 
-function buildStudioUrl(courseId: string, lessonId: string): string {
-  return `/ai-slide-studio?courseId=${encodeURIComponent(courseId)}&lessonId=${encodeURIComponent(lessonId)}`;
+function buildStudioUrl(
+  kind: MediaQueueJobKind,
+  courseId: string,
+  lessonId: string,
+): string {
+  const path = kind === "VIDEO" ? "/ai-video-studio" : "/ai-slide-studio";
+  return `${path}?courseId=${encodeURIComponent(courseId)}&lessonId=${encodeURIComponent(lessonId)}`;
 }
 
 export function SlideGenerationQueueProvider({
@@ -128,7 +177,7 @@ export function SlideGenerationQueueProvider({
     getHomePathByRole(activeRole, hasPermission) === "/student";
   const enabled = isAuthenticated && !isStudentView;
 
-  const storageKey = `${STORAGE_PREFIX}${user.email || "staff"}`;
+  const storageKey = `${STORAGE_PREFIX}${user?.email || "staff"}`;
   const [jobs, setJobs] = useState<TrackedSlideJob[]>(() =>
     enabled ? readStoredJobs(storageKey) : [],
   );
@@ -141,7 +190,9 @@ export function SlideGenerationQueueProvider({
   const seenActiveIdsRef = useRef<Set<string>>(new Set());
   const notifiedIdsRef = useRef<Set<string>>(new Set());
   const jobsRef = useRef<TrackedSlideJob[]>(jobs);
-  jobsRef.current = jobs;
+  useEffect(() => {
+    jobsRef.current = jobs;
+  }, [jobs]);
 
   useEffect(() => {
     if (!enabled) {
@@ -169,8 +220,10 @@ export function SlideGenerationQueueProvider({
       if (notifiedIdsRef.current.has(job.jobId)) return;
       notifiedIdsRef.current.add(job.jobId);
 
-      const studioUrl = buildStudioUrl(job.courseId, job.lessonId);
+      const isVideo = job.kind === "VIDEO";
+      const studioUrl = buildStudioUrl(job.kind, job.courseId, job.lessonId);
       const succeeded = job.status === "SUCCEEDED";
+      const awaitingReview = job.status === "AWAITING_REVIEW";
 
       void queryClient.invalidateQueries({
         queryKey: onlineCourseKeys.mediaJob(job.courseId, job.lessonId),
@@ -178,6 +231,72 @@ export function SlideGenerationQueueProvider({
       void queryClient.invalidateQueries({
         queryKey: onlineCourseKeys.courseMediaJobsPrefix(job.courseId),
       });
+      if (isVideo) {
+        void queryClient.invalidateQueries({
+          queryKey: onlineCourseKeys.all,
+        });
+      }
+
+      if (isVideo) {
+        if (succeeded) {
+          toast.success(`Video ready: ${job.lessonTitle}`, {
+            duration: 8000,
+            description: job.videoDurationSeconds
+              ? `Video generated (${formatDuration(job.videoDurationSeconds)}). Click to open AI Video Studio.`
+              : "Click to open AI Video Studio.",
+            action: {
+              label: "Open AI Video Studio",
+              onClick: () => navigate(studioUrl),
+            },
+          });
+        } else if (awaitingReview) {
+          toast.info(`Video outline ready: ${job.lessonTitle}`, {
+            duration: 8000,
+            description: "Click to review outline in AI Video Studio.",
+            action: {
+              label: "Review Outline",
+              onClick: () => navigate(studioUrl),
+            },
+          });
+        } else {
+          toast.error(`Video generation failed: ${job.lessonTitle}`, {
+            duration: 8000,
+            description: job.errorMessage || "Open AI Video Studio to retry.",
+            action: {
+              label: "Open Video Studio",
+              onClick: () => navigate(studioUrl),
+            },
+          });
+        }
+
+        dispatch(
+          addNotification({
+            id: `video-gen-${job.jobId}-${job.status}`,
+            type: "VIDEO_GENERATION",
+            title: succeeded
+              ? `AI Video Ready: ${job.lessonTitle}`
+              : awaitingReview
+                ? `AI Video Outline Ready: ${job.lessonTitle}`
+                : `AI Video Generation Failed: ${job.lessonTitle}`,
+            message: succeeded
+              ? job.videoDurationSeconds
+                ? `Video generated (${formatDuration(job.videoDurationSeconds)})${job.courseTitle ? ` for ${job.courseTitle}` : ""}. Click to review in AI Video Studio.`
+                : "Click to review your generated video in AI Video Studio."
+              : awaitingReview
+                ? "Video outline is ready for review in AI Video Studio."
+                : job.errorMessage || "Video generation encountered an error.",
+            severity: succeeded ? "SUCCESS" : awaitingReview ? "INFO" : "ERROR",
+            timestamp: new Date().toISOString(),
+            actionUrl: studioUrl,
+            metadata: {
+              jobId: job.jobId,
+              courseId: job.courseId,
+              lessonId: job.lessonId,
+            },
+          }),
+        );
+        return;
+      }
 
       if (succeeded) {
         toast.success(`Slides ready: ${job.lessonTitle}`, {
@@ -230,7 +349,9 @@ export function SlideGenerationQueueProvider({
   useEffect(() => {
     for (const item of jobs) {
       if (
-        (item.status === "SUCCEEDED" || item.status === "FAILED") &&
+        (item.status === "SUCCEEDED" ||
+          item.status === "FAILED" ||
+          item.status === "AWAITING_REVIEW") &&
         seenActiveIdsRef.current.has(item.jobId) &&
         !notifiedIdsRef.current.has(item.jobId)
       ) {
@@ -244,14 +365,18 @@ export function SlideGenerationQueueProvider({
       if (!remoteJobs || remoteJobs.length === 0) return;
 
       setJobs((prev) => {
-        const byLessonKey = new Map<string, TrackedSlideJob>();
+        const byQueueKey = new Map<string, TrackedSlideJob>();
         for (const existing of prev) {
-          byLessonKey.set(`${existing.courseId}::${existing.lessonId}`, existing);
+          byQueueKey.set(
+            queueKey(existing.kind, existing.courseId, existing.lessonId),
+            existing,
+          );
         }
 
         for (const remote of remoteJobs) {
-          const key = `${remote.courseId}::${remote.lessonId}`;
-          const prevItem = byLessonKey.get(key);
+          const kind = resolveJobKind(remote.step);
+          const key = queueKey(kind, remote.courseId, remote.lessonId);
+          const prevItem = byQueueKey.get(key);
           const remoteIsActive = isJobActive(remote.status);
 
           if (remoteIsActive) {
@@ -260,6 +385,7 @@ export function SlideGenerationQueueProvider({
 
           const merged: TrackedSlideJob = {
             jobId: remote.id,
+            kind,
             courseId: remote.courseId,
             lessonId: remote.lessonId,
             lessonTitle:
@@ -267,19 +393,23 @@ export function SlideGenerationQueueProvider({
               remote.topicPrompt ||
               `Lesson #${remote.lessonId}`,
             courseTitle: prevItem?.courseTitle,
+            step: remote.step ?? prevItem?.step,
+            stage: remote.stage ?? prevItem?.stage,
             status: remote.status,
             progressPercent: remote.progressPercent ?? (remoteIsActive ? 0 : 100),
             statusMessage: remote.statusMessage,
             errorMessage: remote.errorMessage,
             slideCount:
               remote.slideDeck?.length || prevItem?.slideCount,
+            videoDurationSeconds:
+              remote.videoDurationSeconds ?? prevItem?.videoDurationSeconds,
             updatedAt: remote.updatedAt || new Date().toISOString(),
           };
 
-          byLessonKey.set(key, merged);
+          byQueueKey.set(key, merged);
         }
 
-        return Array.from(byLessonKey.values())
+        return Array.from(byQueueKey.values())
           .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
           .slice(0, 20);
       });
@@ -291,8 +421,9 @@ export function SlideGenerationQueueProvider({
   useEffect(() => {
     if (!enabled || shouldUseMockMediaAdapter()) return;
     let cancelled = false;
-    void lessonMediaApi
-      .getRecentSlideJobs()
+    const fetchRecent =
+      lessonMediaApi.getRecentMediaJobs ?? lessonMediaApi.getRecentSlideJobs;
+    void fetchRecent()
       .then((remote) => {
         if (!cancelled && remote.length > 0) {
           mergeRemoteJobs(remote);
@@ -316,24 +447,31 @@ export function SlideGenerationQueueProvider({
     if (!enabled || !hasActiveJobs || shouldUseMockMediaAdapter()) return;
 
     const pollOnce = async () => {
+      const activeList = jobsRef.current.filter((j) => isJobActive(j.status));
+      let remoteIds = new Set<string>();
+
       try {
-        const remote = await lessonMediaApi.getRecentSlideJobs();
+        const fetchRecent =
+          lessonMediaApi.getRecentMediaJobs ?? lessonMediaApi.getRecentSlideJobs;
+        const remote = await fetchRecent();
         if (remote.length > 0) {
           mergeRemoteJobs(remote);
-          return;
+          remoteIds = new Set(remote.map((r) => r.id));
         }
       } catch {
-        // fall through to per-lesson fallback below
+        // fall through to per-job fallback below
       }
 
-      const activeList = jobsRef.current.filter((j) => isJobActive(j.status));
-      if (activeList.length === 0) return;
+      const missingActive = activeList.filter((j) => !remoteIds.has(j.jobId));
+      if (missingActive.length === 0) return;
+
       const fetched = await Promise.all(
-        activeList.map((item) =>
-          lessonMediaApi
-            .getLessonJob(item.courseId, item.lessonId)
-            .catch(() => null),
-        ),
+        missingActive.map((item) => {
+          const request = lessonMediaApi.getJobById
+            ? lessonMediaApi.getJobById(item.jobId, item.courseId, item.lessonId)
+            : lessonMediaApi.getLessonJob(item.courseId, item.lessonId);
+          return request.catch(() => null);
+        }),
       );
       const valid = fetched.filter((j): j is LessonMediaJob => Boolean(j));
       if (valid.length > 0) {
@@ -353,20 +491,25 @@ export function SlideGenerationQueueProvider({
       if (!enabled || inputs.length === 0) return;
 
       setJobs((prev) => {
-        const byLessonKey = new Map<string, TrackedSlideJob>();
+        const byQueueKey = new Map<string, TrackedSlideJob>();
         for (const existing of prev) {
-          byLessonKey.set(`${existing.courseId}::${existing.lessonId}`, existing);
+          byQueueKey.set(
+            queueKey(existing.kind, existing.courseId, existing.lessonId),
+            existing,
+          );
         }
 
         for (const input of inputs) {
+          const kind = input.kind ?? resolveJobKind(input.step);
           const status = input.status ?? "QUEUED";
           if (isJobActive(status)) {
             seenActiveIdsRef.current.add(input.jobId);
           }
-          const key = `${input.courseId}::${input.lessonId}`;
-          const prevItem = byLessonKey.get(key);
+          const key = queueKey(kind, input.courseId, input.lessonId);
+          const prevItem = byQueueKey.get(key);
           const nextItem: TrackedSlideJob = {
             jobId: input.jobId,
+            kind,
             courseId: input.courseId,
             lessonId: input.lessonId,
             lessonTitle:
@@ -374,24 +517,24 @@ export function SlideGenerationQueueProvider({
               prevItem?.lessonTitle ||
               `Lesson #${input.lessonId}`,
             courseTitle: input.courseTitle ?? prevItem?.courseTitle,
+            step: input.step ?? prevItem?.step,
+            stage: input.stage ?? prevItem?.stage,
             status,
             progressPercent: input.progressPercent ?? (isJobActive(status) ? 0 : 100),
             statusMessage: input.statusMessage,
             errorMessage: input.errorMessage,
             slideCount: input.slideCount ?? prevItem?.slideCount,
+            videoDurationSeconds:
+              input.videoDurationSeconds ?? prevItem?.videoDurationSeconds,
             updatedAt: input.updatedAt ?? new Date().toISOString(),
           };
-          byLessonKey.set(key, nextItem);
+          byQueueKey.set(key, nextItem);
         }
 
-        return Array.from(byLessonKey.values())
+        return Array.from(byQueueKey.values())
           .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
           .slice(0, 20);
       });
-
-      if (inputs.some((i) => isJobActive(i.status ?? "QUEUED"))) {
-        setIsExpanded(true);
-      }
     },
     [enabled],
   );

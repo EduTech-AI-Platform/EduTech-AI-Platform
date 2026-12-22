@@ -205,10 +205,10 @@ export function ForumWorkspaceShell({
         <div className="sticky -top-6 z-20 -mx-2 -mt-6 bg-background px-2 pt-6 pb-2">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-xs">
           {/* Left: Search bar + Compact Sort */}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+          <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-2.5">
             <form
               onSubmit={handleSearchFormSubmit}
-              className="flex min-w-[220px] flex-1 items-center sm:max-w-md"
+              className="flex min-w-[200px] flex-1 items-center sm:max-w-md"
             >
               <div className="relative w-full">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -301,18 +301,16 @@ export function ForumWorkspaceShell({
               </div>
             )}
 
-            <Button
-              variant={isAdmin ? "outline" : "default"}
-              className={
-                isAdmin
-                  ? "h-9 rounded-full bg-background px-3.5 text-xs font-medium"
-                  : "h-9 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
-              }
-              onClick={() => navigate("/forum/new")}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5" />
-              Đặt câu hỏi
-            </Button>
+            {!isAdmin && (
+              <Button
+                variant="default"
+                className="h-9 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
+                onClick={() => navigate("/forum/new")}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Đặt câu hỏi
+              </Button>
+            )}
           </div>
           </div>
         </div>
@@ -433,49 +431,6 @@ export function ForumWorkspaceShell({
                   </button>
                 )}
               </div>
-
-              <div className="mt-3 border-t pt-3">
-                <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Của tôi
-                </p>
-                <div className="flex flex-col gap-1">
-                  <button
-                    type="button"
-                    onClick={() => handlePersonalFilterClick("mine")}
-                    className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm transition ${
-                      activeTab === "posts" && activeMineOnly
-                        ? "bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300"
-                        : "text-foreground hover:bg-muted/60"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <UserRound className="h-4 w-4 shrink-0 text-indigo-600" />
-                      Câu hỏi của tôi
-                    </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-                      {stats?.myQuestions ?? 0}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePersonalFilterClick("answered")}
-                    className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm transition ${
-                      activeTab === "posts" && activeAnsweredByMeOnly
-                        ? "bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300"
-                        : "text-foreground hover:bg-muted/60"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <MessageCircle className="h-4 w-4 shrink-0 text-indigo-600" />
-                      Đã trả lời
-                    </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-                      {stats?.myAnsweredQuestions ?? 0}
-                    </span>
-                  </button>
-                </div>
-              </div>
             </div>
 
             <div className="rounded-2xl border bg-card p-4 shadow-xs">
@@ -559,8 +514,52 @@ export function ForumWorkspaceShell({
             })}
           </section>
 
-          {/* Right Sidebar: Activity Trend (Instructor/Admin only) + Urgent Hotspots */}
+          {/* Right Sidebar: My Activity (non-Admin) + Activity Trend (Instructor/Admin only) + Urgent Hotspots */}
           <aside className="flex flex-col gap-4 lg:sticky lg:top-[84px] lg:col-span-3 lg:max-h-[calc(100vh-110px)] lg:self-start lg:overflow-y-auto">
+            {!isAdmin && (
+              <div className="rounded-2xl border bg-card p-4 shadow-xs">
+                <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Của tôi
+                </p>
+                <div className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handlePersonalFilterClick("mine")}
+                    className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm transition ${
+                      activeTab === "posts" && activeMineOnly
+                        ? "bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300"
+                        : "text-foreground hover:bg-muted/60"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <UserRound className="h-4 w-4 shrink-0 text-indigo-600" />
+                      Câu hỏi của tôi
+                    </span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+                      {stats?.myQuestions ?? 0}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePersonalFilterClick("answered")}
+                    className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm transition ${
+                      activeTab === "posts" && activeAnsweredByMeOnly
+                        ? "bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300"
+                        : "text-foreground hover:bg-muted/60"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <MessageCircle className="h-4 w-4 shrink-0 text-indigo-600" />
+                      Đã trả lời
+                    </span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+                      {stats?.myAnsweredQuestions ?? 0}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
             {isInstructorOrAdmin && <ForumTrendWidget />}
             <HotspotListWidget />
           </aside>

@@ -1,5 +1,7 @@
 export type DeckReviewStatus = "DRAFT" | "IN_REVIEW" | "APPROVED" | "CHANGES_REQUESTED";
 
+export type SlideAspectRatio = "LANDSCAPE_16_9" | "PORTRAIT_9_16" | "PORTRAIT_4_5";
+
 export type SlideTextAlign = "LEFT" | "CENTER" | "RIGHT";
 
 export type OutlineUsageMode = "STRICT_DOCX" | "GUIDE_AND_RESEARCH";
@@ -78,6 +80,9 @@ export interface TemplateLayoutDescriptor {
   subtitleBox?: PlaceholderBox | null;
   bodyBoxes?: PlaceholderBox[] | null;
   previewImageUrl?: string | null;
+  sourceSlideIndex?: number | null;
+  visualHint?: string | null;
+  backgroundType?: string | null;
 }
 
 export interface TemplateThemePalette {
@@ -176,6 +181,9 @@ export interface DeckReview {
   templateId?: string | null;
   template?: SlideTemplate | null;
   outlineId?: string | null;
+  aspectRatio?: SlideAspectRatio;
+  pageWidth?: number;
+  pageHeight?: number;
   slides: ReviewSlideItem[];
   updatedAt: string;
 }
@@ -239,6 +247,12 @@ export interface BulkPatchSlidesInput {
   clearLayoutSpec?: boolean;
   stylePatch?: SlideStyleConfig;
   resetStyle?: boolean;
+}
+
+export interface UpdateDeckTemplateInput {
+  expectedVersion?: number;
+  templateId: string | null;
+  resetSlideLayouts?: boolean;
 }
 
 export interface BulkDeleteSlidesInput {

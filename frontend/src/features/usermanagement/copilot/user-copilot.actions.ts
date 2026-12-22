@@ -1,8 +1,14 @@
 import type { CopilotActionDefinition } from "@/shared/components/copilot/copilot.types";
+import {
+  createDepartment, createLocation, createSkill, createSkillCategory, createUser, createUserLevel,
+} from "./user-copilot.executors";
 
 export const USER_COPILOT_ACTIONS = [
   {
     id: "CREATE_USER",
+    supportsBatch: true,
+    executeCreate: createUser,
+    invalidateQueryKeys: [["user"]],
     label: "Create User",
     requiredPermission: "USER_CREATE",
     targetRoute: "/users/create",
@@ -38,6 +44,9 @@ export const USER_COPILOT_ACTIONS = [
   },
   {
     id: "CREATE_SKILL",
+    supportsBatch: true,
+    executeCreate: createSkill,
+    invalidateQueryKeys: [["skill"], ["relation"], ["user-edit-skill-options"]],
     label: "Create Skill",
     requiredPermission: "SKILL_CREATE",
     targetRoute: "/skills",
@@ -49,6 +58,9 @@ export const USER_COPILOT_ACTIONS = [
   },
   {
     id: "CREATE_USER_LEVEL",
+    supportsBatch: true,
+    executeCreate: createUserLevel,
+    invalidateQueryKeys: [["user_level"], ["relation"], ["user-create-level-options"], ["user-edit-level-options"]],
     label: "Create User Level",
     requiredPermission: "USER_LEVEL_CREATE",
     targetRoute: "/user-levels",
@@ -60,6 +72,9 @@ export const USER_COPILOT_ACTIONS = [
   },
   {
     id: "CREATE_SKILL_CATEGORY",
+    supportsBatch: true,
+    executeCreate: createSkillCategory,
+    invalidateQueryKeys: [["skill-categories"], ["skill-category"], ["relation", "skill", "categoryId"]],
     label: "Create Skill Category",
     requiredPermission: "SKILL_CATEGORY_CREATE",
     targetRoute: "/skill-categories/create",
@@ -71,6 +86,9 @@ export const USER_COPILOT_ACTIONS = [
   },
   {
     id: "CREATE_LOCATION",
+    supportsBatch: true,
+    executeCreate: createLocation,
+    invalidateQueryKeys: [["locations-all"], ["relation", "department", "locationId"]],
     label: "Create Location",
     requiredPermission: "LOCATION_CREATE",
     targetRoute: "/location-department",
@@ -82,6 +100,9 @@ export const USER_COPILOT_ACTIONS = [
   },
   {
     id: "CREATE_DEPARTMENT",
+    supportsBatch: true,
+    executeCreate: createDepartment,
+    invalidateQueryKeys: [["department"], ["relation"], ["user-create-department-tree"], ["user-edit-department-tree"]],
     label: "Create Department",
     requiredPermission: "DEPARTMENT_CREATE",
     targetRoute: "/location-department",

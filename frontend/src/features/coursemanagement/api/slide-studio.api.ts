@@ -11,6 +11,7 @@ import type {
   ReorderSlidesInput,
   ReviewDeckInput,
   SlideTemplate,
+  UpdateDeckTemplateInput,
 } from "@/features/coursemanagement/types/slide-studio.types";
 
 const BASE = "/v1/lesson-media";
@@ -234,6 +235,17 @@ export const slideStudioApi = {
   async reviewDeck(deckId: string, input: ReviewDeckInput): Promise<DeckReview> {
     const res = await axiosInstance.post<DeckReview>(
       `${BASE}/decks/${encodeURIComponent(deckId)}/review`,
+      input,
+    );
+    return res.data;
+  },
+
+  async updateDeckTemplate(
+    deckId: string,
+    input: UpdateDeckTemplateInput,
+  ): Promise<DeckReview> {
+    const res = await axiosInstance.patch<DeckReview>(
+      `${BASE}/decks/${encodeURIComponent(deckId)}/template`,
       input,
     );
     return res.data;

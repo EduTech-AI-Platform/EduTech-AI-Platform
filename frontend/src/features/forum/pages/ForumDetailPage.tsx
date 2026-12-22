@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowUp,
   Check,
@@ -13,13 +18,10 @@ import {
   Eye,
   Flag,
   Flame,
+  Loader2,
   Lock,
   LockOpen,
   Pencil,
-  RotateCcw,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { MainLayout } from "@/shared/components/layout/MainLayout";
@@ -36,15 +38,14 @@ import { QuestionFormModal } from "../components/QuestionFormModal";
 import { InstructorReviewDialog } from "../components/InstructorReviewDialog";
 import { LockQuestionDialog } from "../components/LockQuestionDialog";
 import { ReportDialog } from "../components/ReportDialog";
-import {
-  ForumRichTextContent,
-  ForumRichTextEditor,
-  hasRichTextContent,
-} from "../components/ForumRichTextEditor";
+import { ForumRichTextContent } from "../components/ForumRichTextEditor";
+import { ForumAnswerItem } from "../components/ForumAnswerItem";
+import { NewAnswerForm } from "../components/NewAnswerForm";
 import type {
   AnswerResponse,
   CreateQuestionRequest,
   InstructorReviewAction,
+  PageResponse,
   QuestionDetailResponse,
   ReportTargetType,
 } from "../types/forum.types";
@@ -92,15 +93,6 @@ export default function ForumDetailPage() {
   const questionId = Number(id);
 
   const [editQuestionOpen, setEditQuestionOpen] = useState(false);
-  const [newAnswerContent, setNewAnswerContent] = useState("");
-  const [isUploadingNewAnswer, setIsUploadingNewAnswer] = useState(false);
-  const [newAnswerError, setNewAnswerError] = useState<string | null>(null);
-
-  const [editingAnswerId, setEditingAnswerId] = useState<number | null>(null);
-  const [editAnswerContent, setEditAnswerContent] = useState("");
-  const [editAnswerCode, setEditAnswerCode] = useState<string | null>(null);
-  const [isUploadingEditAnswer, setIsUploadingEditAnswer] = useState(false);
-  const [editAnswerError, setEditAnswerError] = useState<string | null>(null);
 
   const tagsQuery = useQuery({
     queryKey: ["forum", "tags"],
@@ -114,27 +106,46 @@ export default function ForumDetailPage() {
   const [warningTarget, setWarningTarget] = useState<AnswerResponse | null>(null);
   const [votingAnswerId, setVotingAnswerId] = useState<number | null>(null);
   const [lockDialogOpen, setLockDialogOpen] = useState(false);
-  const [visibleAnswersCount, setVisibleAnswersCount] = useState(5);
   const [reportTarget, setReportTarget] = useState<{
     targetType: ReportTargetType;
     targetId: number;
   } | null>(null);
 
-  useEffect(() => {
-    setVisibleAnswersCount(5);
-  }, [questionId]);
+  const isValidQuestionId = Number.isFinite(questionId) && questionId > 0;
 
   const detailQuery = useQuery({
     queryKey: ["forum", "question", questionId],
     queryFn: () => forumApi.getQuestionDetail(questionId),
-    enabled: Number.isFinite(questionId) && questionId > 0,
+    enabled: isValidQuestionId,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 
-  const invalidateQuestion = () => {
+  const answersQuery = useInfiniteQuery({
+    queryKey: ["forum", "answers", questionId],
+    queryFn: ({ pageParam }) =>
+      forumApi.getAnswersByQuestion(questionId, { page: pageParam, size: 5 }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) =>
+      lastPage.page + 1 < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    enabled: isValidQuestionId,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const answers = useMemo(
+    () => answersQuery.data?.pages.flatMap((p) => p.items) ?? [],
+    [answersQuery.data],
+  );
+  const totalAnswersCount =
+    answersQuery.data?.pages[0]?.totalElements ?? detailQuery.data?.answerCount ?? answers.length;
+
+  const invalidateQuestion = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["forum", "question", questionId] });
+    queryClient.invalidateQueries({ queryKey: ["forum", "answers", questionId] });
     queryClient.invalidateQueries({ queryKey: ["forum", "questions"] });
     queryClient.invalidateQueries({ queryKey: ["forum", "stats"] });
-  };
+  }, [queryClient, questionId]);
 
   const updateQuestionMutation = useMutation({
     mutationFn: (payload: CreateQuestionRequest) => forumApi.updateQuestion(questionId, payload),
@@ -166,16 +177,13 @@ export default function ForumDetailPage() {
   });
 
   const createAnswerMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (content: string) =>
       forumApi.createAnswer(questionId, {
-        content: newAnswerContent.trim(),
+        content,
         codeSnippet: null,
       }),
     onSuccess: () => {
       toast.success("Đã gửi câu trả lời.");
-      setNewAnswerContent("");
-      setNewAnswerError(null);
-      setVisibleAnswersCount((prev) => prev + 1);
       invalidateQuestion();
     },
     onError: (error) => {
@@ -184,16 +192,30 @@ export default function ForumDetailPage() {
   });
 
   const updateAnswerMutation = useMutation({
-    mutationFn: (answerId: number) =>
-      forumApi.updateAnswer(answerId, {
-        content: editAnswerContent.trim(),
-        codeSnippet: editAnswerCode,
-      }),
-    onSuccess: () => {
+    mutationFn: ({
+      answerId,
+      content,
+      codeSnippet,
+    }: {
+      answerId: number;
+      content: string;
+      codeSnippet: string | null;
+    }) => forumApi.updateAnswer(answerId, { content, codeSnippet }),
+    onSuccess: (updated) => {
       toast.success("Đã cập nhật câu trả lời.");
-      setEditingAnswerId(null);
-      setEditAnswerError(null);
-      invalidateQuestion();
+      queryClient.setQueryData<InfiniteData<PageResponse<AnswerResponse>> | undefined>(
+        ["forum", "answers", questionId],
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                pages: prev.pages.map((page) => ({
+                  ...page,
+                  items: page.items.map((ans) => (ans.id === updated.id ? updated : ans)),
+                })),
+              }
+            : prev,
+      );
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, "Không thể cập nhật câu trả lời."));
@@ -299,17 +321,20 @@ export default function ForumDetailPage() {
       setVotingAnswerId(answerId);
     },
     onSuccess: (res, answerId) => {
-      queryClient.setQueryData<QuestionDetailResponse | undefined>(
-        ["forum", "question", questionId],
+      queryClient.setQueryData<InfiniteData<PageResponse<AnswerResponse>> | undefined>(
+        ["forum", "answers", questionId],
         (prev) =>
           prev
             ? {
                 ...prev,
-                answers: prev.answers.map((ans) =>
-                  ans.id === answerId
-                    ? { ...ans, voteCount: res.count, votedByCurrentUser: res.active }
-                    : ans,
-                ),
+                pages: prev.pages.map((page) => ({
+                  ...page,
+                  items: page.items.map((ans) =>
+                    ans.id === answerId
+                      ? { ...ans, voteCount: res.count, votedByCurrentUser: res.active }
+                      : ans,
+                  ),
+                })),
               }
             : prev,
       );
@@ -349,21 +374,28 @@ export default function ForumDetailPage() {
     onSuccess: (_, vars) => {
       toast.success("Đã gửi báo cáo vi phạm tới Quản trị viên.");
       setReportTarget(null);
-      queryClient.setQueryData<QuestionDetailResponse | undefined>(
-        ["forum", "question", questionId],
-        (prev) => {
-          if (!prev) return prev;
-          if (vars.targetType === "QUESTION") {
-            return { ...prev, reportedByCurrentUser: true };
-          }
-          return {
-            ...prev,
-            answers: prev.answers.map((ans) =>
-              ans.id === vars.targetId ? { ...ans, reportedByCurrentUser: true } : ans,
-            ),
-          };
-        },
-      );
+      if (vars.targetType === "QUESTION") {
+        queryClient.setQueryData<QuestionDetailResponse | undefined>(
+          ["forum", "question", questionId],
+          (prev) => (prev ? { ...prev, reportedByCurrentUser: true } : prev),
+        );
+      } else {
+        queryClient.setQueryData<InfiniteData<PageResponse<AnswerResponse>> | undefined>(
+          ["forum", "answers", questionId],
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  pages: prev.pages.map((page) => ({
+                    ...page,
+                    items: page.items.map((ans) =>
+                      ans.id === vars.targetId ? { ...ans, reportedByCurrentUser: true } : ans,
+                    ),
+                  })),
+                }
+              : prev,
+        );
+      }
       queryClient.invalidateQueries({ queryKey: ["forum", "moderation"] });
     },
     onError: (error) => {
@@ -371,41 +403,64 @@ export default function ForumDetailPage() {
     },
   });
 
-  const handleInstructorQuickAction = (answer: AnswerResponse, action: "VERIFY" | "CLEAR") => {
-    const overwritingOther =
-      answer.verifiedById != null &&
-      userId != null &&
-      answer.verifiedById !== userId &&
-      (answer.isInstructorVerified || Boolean(answer.instructorWarning));
+  const handleInstructorQuickAction = useCallback(
+    (answer: AnswerResponse, action: "VERIFY" | "CLEAR") => {
+      const overwritingOther =
+        answer.verifiedById != null &&
+        userId != null &&
+        answer.verifiedById !== userId &&
+        (answer.isInstructorVerified || Boolean(answer.instructorWarning));
 
-    if (
-      overwritingOther &&
-      !window.confirm(
-        "Câu trả lời này đã được một Giảng viên khác thẩm định trước đó. Bạn có chắc muốn ghi đè không?",
-      )
-    ) {
-      return;
-    }
+      if (
+        overwritingOther &&
+        !window.confirm(
+          "Câu trả lời này đã được một Giảng viên khác thẩm định trước đó. Bạn có chắc muốn ghi đè không?",
+        )
+      ) {
+        return;
+      }
 
-    instructorReviewMutation.mutate({ answerId: answer.id, action });
-  };
+      instructorReviewMutation.mutate({ answerId: answer.id, action });
+    },
+    [instructorReviewMutation, userId],
+  );
 
-  const handlePostAnswer = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!hasRichTextContent(newAnswerContent)) {
-      setNewAnswerError("Vui lòng nhập nội dung câu trả lời.");
-      return;
-    }
-    setNewAnswerError(null);
-    createAnswerMutation.mutate();
-  };
+  const handleToggleAnswerVote = useCallback(
+    (answerId: number) => toggleAnswerVoteMutation.mutate(answerId),
+    [toggleAnswerVoteMutation],
+  );
 
-  const startEditAnswer = (answer: AnswerResponse) => {
-    setEditingAnswerId(answer.id);
-    setEditAnswerContent(answer.content);
-    setEditAnswerCode(answer.codeSnippet ?? null);
-    setEditAnswerError(null);
-  };
+  const handleToggleAccept = useCallback(
+    (answerId: number) => toggleAcceptMutation.mutate(answerId),
+    [toggleAcceptMutation],
+  );
+
+  const handleOpenAnswerWarning = useCallback((answer: AnswerResponse) => {
+    setWarningTarget(answer);
+  }, []);
+
+  const handleOpenAnswerReport = useCallback((answerId: number) => {
+    setReportTarget({ targetType: "ANSWER", targetId: answerId });
+  }, []);
+
+  const handleSaveAnswerEdit = useCallback(
+    async (answerId: number, content: string, codeSnippet: string | null) => {
+      await updateAnswerMutation.mutateAsync({ answerId, content, codeSnippet });
+    },
+    [updateAnswerMutation],
+  );
+
+  const handleDeleteAnswer = useCallback(
+    (answerId: number) => deleteAnswerMutation.mutate(answerId),
+    [deleteAnswerMutation],
+  );
+
+  const handleSubmitNewAnswer = useCallback(
+    async (content: string) => {
+      await createAnswerMutation.mutateAsync(content);
+    },
+    [createAnswerMutation],
+  );
 
   const question = detailQuery.data;
   const isQuestionAuthor = Boolean(question && userId != null && question.authorId === userId);
@@ -638,17 +693,25 @@ export default function ForumDetailPage() {
 
                 {/* Vote & Stuck interactive buttons */}
                 <div className="mt-5 flex flex-wrap items-center gap-2 border-t pt-4">
-                  {isQuestionAuthor ? (
+                  {isQuestionAuthor || isAdmin ? (
                     <>
                       <span
-                        title="Số lượt bình chọn hữu ích cho câu hỏi của bạn"
+                        title={
+                          isAdmin
+                            ? "Số lượt bình chọn hữu ích (chế độ Quản trị chỉ xem)"
+                            : "Số lượt bình chọn hữu ích cho câu hỏi của bạn"
+                        }
                         className="inline-flex cursor-default items-center gap-1.5 rounded-xl border bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground select-none"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                         Hữu ích ({question.voteCount})
                       </span>
                       <span
-                        title="Số học viên cùng gặp lỗi này"
+                        title={
+                          isAdmin
+                            ? "Số học viên cùng gặp lỗi này (chế độ Quản trị chỉ xem)"
+                            : "Số học viên cùng gặp lỗi này"
+                        }
                         className="inline-flex cursor-default items-center gap-1.5 rounded-xl border bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground select-none"
                       >
                         <Flame className="h-3.5 w-3.5 text-rose-500" />
@@ -707,387 +770,84 @@ export default function ForumDetailPage() {
                 </div>
               </article>
 
-              {/* Answers Section */}
+              {/* Answers Section (DB-paginated with "Load more" + React.memo items) */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                   <h2 className="text-base font-bold text-foreground">
-                    {question.answers.length} Câu trả lời
+                    {totalAnswersCount} Câu trả lời
                   </h2>
                   <span className="text-xs text-muted-foreground">
                     Ưu tiên: Đáp án được chọn → Giảng viên xác nhận → Nhiều lượt hữu ích nhất
                   </span>
                 </div>
 
-                {question.answers.length === 0 ? (
+                {answersQuery.isLoading ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-32 w-full rounded-2xl" />
+                    <Skeleton className="h-32 w-full rounded-2xl" />
+                  </div>
+                ) : answers.length === 0 ? (
                   <div className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
                     Chưa có câu trả lời nào. Hãy chia sẻ cách xử lý của bạn bên dưới!
                   </div>
                 ) : (
-                  question.answers.slice(0, visibleAnswersCount).map((answer) => {
-                    const isAnswerAuthor = userId != null && answer.authorId === userId;
-                    const isReviewedOrAccepted =
-                      answer.isAccepted ||
-                      answer.isInstructorVerified ||
-                      Boolean(answer.instructorWarning);
-                    const canEditAnswer =
-                      isAnswerAuthor && !question.isLocked && !isReviewedOrAccepted;
-                    const canDeleteAnswer = isAdmin || (isAnswerAuthor && !question.isLocked);
-                    const answerAuthorRole = answer.authorRole?.trim().toUpperCase() ?? "";
-                    const isAnswerByStaff =
-                      answerAuthorRole === "INSTRUCTOR" || answerAuthorRole === "ADMIN";
-                    const canReviewThisAnswer =
-                      canInstructorReview && !question.isLocked && !isAnswerByStaff;
-                    const isEditing = editingAnswerId === answer.id;
-                    const isHighlighted = answer.isInstructorVerified || answer.isAccepted;
-
-                    return (
-                      <div
-                        key={answer.id}
-                        className={`rounded-2xl border bg-card p-5 shadow-xs transition ${
-                          isHighlighted
-                            ? "border-emerald-300 bg-emerald-50/20 dark:border-emerald-800 dark:bg-emerald-950/15"
-                            : answer.instructorWarning
-                              ? "border-amber-300 bg-amber-50/20 dark:border-amber-800 dark:bg-amber-950/15"
-                              : ""
-                        }`}
-                      >
-                        {/* Top status badges */}
-                        {(answer.isInstructorVerified || answer.isAccepted) && (
-                          <div className="mb-3 flex flex-wrap items-center gap-2">
-                            {answer.isInstructorVerified && (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white shadow-xs">
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                Giảng viên xác nhận (Instructor Verified)
-                              </span>
-                            )}
-                            {answer.isAccepted && (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800">
-                                <Check className="h-3.5 w-3.5" />
-                                Đáp án được chọn (Accepted)
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Instructor Warning Box */}
-                        {answer.instructorWarning && (
-                          <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                            <div>
-                              <p className="font-semibold">Cảnh báo từ Giảng viên:</p>
-                              <p className="mt-0.5 whitespace-pre-wrap">{answer.instructorWarning}</p>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Answer Content or Inline Edit Form */}
-                        {isEditing ? (
-                          <div className="space-y-3">
-                            <ForumRichTextEditor
-                              value={editAnswerContent}
-                              onChange={(html) => {
-                                setEditAnswerContent(html);
-                                if (editAnswerError) setEditAnswerError(null);
-                              }}
-                              onUploadingChange={setIsUploadingEditAnswer}
-                              placeholder="Nội dung câu trả lời..."
-                              disabled={updateAnswerMutation.isPending}
-                              minHeightClass="min-h-[130px]"
-                            />
-                            {editAnswerError && (
-                              <p className="text-xs font-medium text-destructive">
-                                {editAnswerError}
-                              </p>
-                            )}
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setEditingAnswerId(null)}
-                              >
-                                Hủy
-                              </Button>
-                              <Button
-                                size="sm"
-                                className="bg-blue-600 text-white hover:bg-blue-700"
-                                disabled={updateAnswerMutation.isPending || isUploadingEditAnswer}
-                                onClick={() => {
-                                  if (!hasRichTextContent(editAnswerContent)) {
-                                    setEditAnswerError("Nội dung câu trả lời không được để trống.");
-                                    return;
-                                  }
-                                  updateAnswerMutation.mutate(answer.id);
-                                }}
-                              >
-                                {isUploadingEditAnswer
-                                  ? "Đang tải ảnh..."
-                                  : updateAnswerMutation.isPending
-                                    ? "Đang lưu..."
-                                    : "Lưu thay đổi"}
-                              </Button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <ForumRichTextContent content={answer.content} />
-                            {answer.codeSnippet && <CodeBlock code={answer.codeSnippet} />}
-                          </>
-                        )}
-
-                        {/* Answer Footer: Author + Actions */}
-                        {!isEditing && (
-                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                              <span className="font-semibold text-foreground">
-                                {answer.authorName}
-                              </span>
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase">
-                                {answer.authorRole}
-                              </span>
-                              {answer.authorId === question.authorId && (
-                                <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
-                                  Tác giả
-                                </span>
-                              )}
-                              <span>•</span>
-                              <span>{formatRelativeTime(answer.createdAt)}</span>
-                              {answer.editedAt && <span className="italic">(đã chỉnh sửa)</span>}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {isAnswerAuthor ? (
-                                <span
-                                  title="Số lượt bình chọn hữu ích cho câu trả lời của bạn"
-                                  className="inline-flex h-8 cursor-default items-center gap-1 rounded-lg border bg-muted/40 px-2.5 text-xs font-medium text-muted-foreground select-none"
-                                >
-                                  <ArrowUp className="h-3.5 w-3.5" />
-                                  Hữu ích ({answer.voteCount})
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={question.isLocked || votingAnswerId === answer.id}
-                                  title={
-                                    question.isLocked
-                                      ? "Câu hỏi đã bị khóa"
-                                      : answer.votedByCurrentUser
-                                        ? "Bấm để bỏ bình chọn hữu ích"
-                                        : "Đánh dấu câu trả lời này hữu ích"
-                                  }
-                                  onClick={() => toggleAnswerVoteMutation.mutate(answer.id)}
-                                  className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition disabled:cursor-default disabled:opacity-60 ${
-                                    answer.votedByCurrentUser
-                                      ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
-                                      : "bg-background text-foreground hover:bg-muted/60"
-                                  }`}
-                                >
-                                  <ArrowUp className="h-3.5 w-3.5" />
-                                  Hữu ích ({answer.voteCount})
-                                </button>
-                              )}
-
-                              {isQuestionAuthor && (
-                                <Button
-                                  size="sm"
-                                  variant={answer.isAccepted ? "secondary" : "outline"}
-                                  className={`h-8 rounded-lg px-2.5 text-xs ${
-                                    answer.isAccepted
-                                      ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-200"
-                                      : "border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"
-                                  }`}
-                                  disabled={toggleAcceptMutation.isPending}
-                                  onClick={() => toggleAcceptMutation.mutate(answer.id)}
-                                >
-                                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                                  {answer.isAccepted ? "Bỏ chọn đáp án" : "Xác nhận đáp án"}
-                                </Button>
-                              )}
-
-                              {canReviewThisAnswer && (
-                                <>
-                                  {answer.isInstructorVerified ? (
-                                    <Button
-                                      size="sm"
-                                      className="h-8 rounded-lg bg-emerald-600 px-2.5 text-xs text-white hover:bg-emerald-700"
-                                      disabled={instructorReviewMutation.isPending}
-                                      onClick={() => handleInstructorQuickAction(answer, "CLEAR")}
-                                    >
-                                      <ShieldCheck className="mr-1 h-3.5 w-3.5" />
-                                      Gỡ xác nhận GV
-                                    </Button>
-                                  ) : (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-8 rounded-lg border-emerald-300 px-2.5 text-xs text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"
-                                      disabled={instructorReviewMutation.isPending}
-                                      onClick={() => handleInstructorQuickAction(answer, "VERIFY")}
-                                    >
-                                      <ShieldCheck className="mr-1 h-3.5 w-3.5" />
-                                      Xác nhận GV
-                                    </Button>
-                                  )}
-
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 rounded-lg border-amber-300 px-2.5 text-xs text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
-                                    disabled={instructorReviewMutation.isPending}
-                                    onClick={() => setWarningTarget(answer)}
-                                  >
-                                    <ShieldAlert className="mr-1 h-3.5 w-3.5" />
-                                    Cảnh báo rủi ro
-                                  </Button>
-
-                                  {answer.instructorWarning && (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-8 rounded-lg px-2 text-xs text-muted-foreground"
-                                      disabled={instructorReviewMutation.isPending}
-                                      onClick={() => handleInstructorQuickAction(answer, "CLEAR")}
-                                    >
-                                      <RotateCcw className="mr-1 h-3.5 w-3.5" />
-                                      Gỡ cảnh báo
-                                    </Button>
-                                  )}
-                                </>
-                              )}
-
-                              {!isAdmin && !isAnswerAuthor && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={answer.reportedByCurrentUser}
-                                  title={
-                                    answer.reportedByCurrentUser
-                                      ? "Bạn đã báo cáo câu trả lời này và đang chờ Quản trị viên xử lý"
-                                      : "Báo cáo câu trả lời vi phạm"
-                                  }
-                                  className={`h-8 rounded-lg px-2 text-xs ${
-                                    answer.reportedByCurrentUser
-                                      ? "text-rose-600 opacity-75"
-                                      : "text-muted-foreground hover:text-rose-600"
-                                  }`}
-                                  onClick={() =>
-                                    setReportTarget({ targetType: "ANSWER", targetId: answer.id })
-                                  }
-                                >
-                                  <Flag className="mr-1 h-3.5 w-3.5" />
-                                  {answer.reportedByCurrentUser ? "Đã báo cáo" : "Báo cáo"}
-                                </Button>
-                              )}
-
-                              {canEditAnswer && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-8 rounded-lg px-2 text-xs"
-                                  onClick={() => startEditAnswer(answer)}
-                                >
-                                  <Pencil className="mr-1 h-3.5 w-3.5" />
-                                  Sửa
-                                </Button>
-                              )}
-
-                              {canDeleteAnswer && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-8 rounded-lg px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                  disabled={deleteAnswerMutation.isPending}
-                                  onClick={() => {
-                                    if (window.confirm("Bạn có chắc muốn xóa câu trả lời này?")) {
-                                      deleteAnswerMutation.mutate(answer.id);
-                                    }
-                                  }}
-                                >
-                                  <Trash2 className="mr-1 h-3.5 w-3.5" />
-                                  Xóa
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
+                  answers.map((answer) => (
+                    <ForumAnswerItem
+                      key={answer.id}
+                      answer={answer}
+                      questionAuthorId={question.authorId}
+                      isQuestionLocked={question.isLocked}
+                      isQuestionAuthor={isQuestionAuthor}
+                      currentUserId={userId}
+                      isAdmin={isAdmin}
+                      canInstructorReview={canInstructorReview}
+                      isVoting={votingAnswerId === answer.id}
+                      isAcceptPending={toggleAcceptMutation.isPending}
+                      isReviewPending={instructorReviewMutation.isPending}
+                      isUpdatePending={updateAnswerMutation.isPending}
+                      isDeletePending={deleteAnswerMutation.isPending}
+                      onToggleVote={handleToggleAnswerVote}
+                      onToggleAccept={handleToggleAccept}
+                      onInstructorQuickAction={handleInstructorQuickAction}
+                      onOpenWarningDialog={handleOpenAnswerWarning}
+                      onOpenReportDialog={handleOpenAnswerReport}
+                      onSaveEdit={handleSaveAnswerEdit}
+                      onDelete={handleDeleteAnswer}
+                    />
+                  ))
                 )}
 
-                {question.answers.length > visibleAnswersCount && (
+                {answersQuery.hasNextPage && (
                   <div className="flex justify-center pt-1">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       className="rounded-full px-5 text-xs"
-                      onClick={() => setVisibleAnswersCount((c) => c + 5)}
+                      disabled={answersQuery.isFetchingNextPage}
+                      onClick={() => answersQuery.fetchNextPage()}
                     >
-                      Xem thêm câu trả lời (còn {question.answers.length - visibleAnswersCount})
-                    </Button>
-                  </div>
-                )}
-
-                {question.answers.length > 5 && visibleAnswersCount >= question.answers.length && (
-                  <div className="flex justify-center pt-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="rounded-full px-4 text-xs text-muted-foreground"
-                      onClick={() => setVisibleAnswersCount(5)}
-                    >
-                      Thu gọn bớt câu trả lời
-                    </Button>
-                  </div>
-                )}
-              </div>
-
-              {/* Write New Answer Form */}
-              <div className="rounded-2xl border bg-card p-5 shadow-xs">
-                <h3 className="text-sm font-bold text-foreground">Viết câu trả lời của bạn</h3>
-                {question.isLocked ? (
-                  <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                    <Lock className="h-4 w-4 shrink-0" />
-                    Câu hỏi này đã bị khóa, hiện không thể gửi thêm câu trả lời mới.
-                  </div>
-                ) : (
-                  <form onSubmit={handlePostAnswer} className="mt-3 space-y-3">
-                    <div className="space-y-1.5">
-                      <ForumRichTextEditor
-                        id="new-answer-content"
-                        value={newAnswerContent}
-                        onChange={(html) => {
-                          setNewAnswerContent(html);
-                          if (newAnswerError) setNewAnswerError(null);
-                        }}
-                        onUploadingChange={setIsUploadingNewAnswer}
-                        placeholder="Chia sẻ hướng giải quyết hoặc đính kèm ảnh chụp màn hình..."
-                        disabled={createAnswerMutation.isPending}
-                        minHeightClass="min-h-[140px]"
-                      />
-                      {newAnswerError && (
-                        <p className="text-xs font-medium text-destructive">{newAnswerError}</p>
+                      {answersQuery.isFetchingNextPage ? (
+                        <>
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          Đang tải thêm...
+                        </>
+                      ) : (
+                        `Xem thêm câu trả lời (còn ${Math.max(0, totalAnswersCount - answers.length)})`
                       )}
-                    </div>
-
-                    <div className="flex justify-end">
-                      <Button
-                        type="submit"
-                        className="rounded-xl bg-blue-600 px-5 text-white hover:bg-blue-700"
-                        disabled={createAnswerMutation.isPending || isUploadingNewAnswer}
-                      >
-                        <Send className="mr-1.5 h-4 w-4" />
-                        {isUploadingNewAnswer
-                          ? "Đang tải ảnh..."
-                          : createAnswerMutation.isPending
-                            ? "Đang gửi..."
-                            : "Gửi câu trả lời"}
-                      </Button>
-                    </div>
-                  </form>
+                    </Button>
+                  </div>
                 )}
               </div>
+
+              {/* Isolated New Answer Form (hidden for Admin; typing never re-renders question/answers above) */}
+              {!isAdmin && (
+                <NewAnswerForm
+                  isLocked={question.isLocked}
+                  isSubmitting={createAnswerMutation.isPending}
+                  onSubmitAnswer={handleSubmitNewAnswer}
+                />
+              )}
 
               {/* Edit Question Modal */}
               <QuestionFormModal

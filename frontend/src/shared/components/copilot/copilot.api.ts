@@ -16,27 +16,47 @@ export const copilotApi = {
     return (await axiosInstance.get<CopilotQueryOption[]>(copilotPath + "/queries")).data;
   },
 
-  async planText(payload: CopilotTextPlanRequest): Promise<CopilotPlanResponse> {
+  async planText(payload: CopilotTextPlanRequest, signal?: AbortSignal): Promise<CopilotPlanResponse> {
     try {
-      const { data } = await axiosInstance.post<CopilotPlanResponse>(copilotPath + "/plan", payload);
+      const response = signal
+        ? await axiosInstance.post<CopilotPlanResponse>(copilotPath + "/plan", payload, { signal })
+        : await axiosInstance.post<CopilotPlanResponse>(copilotPath + "/plan", payload);
+      const { data } = response;
       return data;
     } catch (error) {
       throw new Error(getApiErrorMessage(error, planErrorMessage), { cause: error });
     }
   },
 
-  async planAudio(audio: Blob, metadata: CopilotAudioPlanMetadata): Promise<CopilotPlanResponse> {
+  async planAudio(audio: Blob, metadata: CopilotAudioPlanMetadata, signal?: AbortSignal): Promise<CopilotPlanResponse> {
     const formData = new FormData();
     formData.append("audio", audio, "copilot-audio");
     formData.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
 
     try {
-      const { data } = await axiosInstance.post<CopilotPlanResponse>(copilotPath + "/plan-audio", formData, {
+      const config = {
         headers: { "Content-Type": "multipart/form-data" },
-      });
+        ...(signal ? { signal } : {}),
+      };
+      const { data } = await axiosInstance.post<CopilotPlanResponse>(copilotPath + "/plan-audio", formData, config);
       return data;
     } catch (error) {
       throw new Error(getApiErrorMessage(error, planErrorMessage), { cause: error });
+    }
+  },
+
+  async transcribeAudio(audio: Blob, signal?: AbortSignal): Promise<{ transcript: string }> {
+    const formData = new FormData();
+    formData.append("audio", audio, "copilot-audio");
+    try {
+      const config = {
+        headers: { "Content-Type": "multipart/form-data" },
+        ...(signal ? { signal } : {}),
+      };
+      const { data } = await axiosInstance.post<{ transcript: string }>(copilotPath + "/transcribe-audio", formData, config);
+      return data;
+    } catch (error) {
+      throw new Error(getApiErrorMessage(error, "Copilot could not transcribe this recording. Please try again."), { cause: error });
     }
   },
 };

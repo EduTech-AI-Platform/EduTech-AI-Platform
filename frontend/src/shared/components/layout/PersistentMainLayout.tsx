@@ -12,7 +12,7 @@ import { LayoutTitlesContext, type LayoutPageOptions } from "./layout-context";
 function CopilotControls() {
     const { user, access, isAccessError } = usePermissions();
     const { data = [], isError } = useQuery({
-        queryKey: ["copilot-queries", user.email, access?.permissionScopes, access?.roleAssignments],
+        queryKey: ["copilot-queries", user?.email, access?.permissionScopes, access?.roleAssignments],
         queryFn: copilotApi.queries,
         enabled: !!access && !isAccessError,
         retry: false,

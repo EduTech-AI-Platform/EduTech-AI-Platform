@@ -44,6 +44,15 @@ export const forumApi = {
     return response.data;
   },
 
+  getPagedTags: async (
+    params: { q?: string; page?: number; size?: number } = {},
+  ): Promise<PageResponse<TagResponse>> => {
+    const response = await axiosInstance.get<PageResponse<TagResponse>>("/forum/tags/paged", {
+      params,
+    });
+    return response.data;
+  },
+
   createTag: async (payload: CreateTagRequest): Promise<TagResponse> => {
     const response = await axiosInstance.post<TagResponse>("/forum/tags", payload);
     return response.data;
@@ -91,6 +100,17 @@ export const forumApi = {
 
   deleteQuestion: async (id: number): Promise<void> => {
     await axiosInstance.delete(`/forum/questions/${id}`);
+  },
+
+  getAnswersByQuestion: async (
+    questionId: number,
+    params: { page?: number; size?: number } = {},
+  ): Promise<PageResponse<AnswerResponse>> => {
+    const response = await axiosInstance.get<PageResponse<AnswerResponse>>(
+      `/forum/questions/${questionId}/answers`,
+      { params },
+    );
+    return response.data;
   },
 
   createAnswer: async (

@@ -70,7 +70,7 @@ export default function AiVideoStudioPage() {
           <div className="grid gap-6 xl:grid-cols-[240px_minmax(0,1fr)]">
             <LessonSidebar key={course.id} courseId={course.id} modules={course.modules} selectedId={lesson?.id}
               onSelect={selectLesson} onAdd={() => setNewLessonOpen(true)} />
-            {lesson ? <VideoWorkspace key={`${course.id}-${lesson.id}`} courseId={course.id} lesson={lesson}
+            {lesson ? <VideoWorkspace key={`${course.id}-${lesson.id}`} courseId={course.id} courseTitle={course.title} lesson={lesson}
               published={course.published} requestedDeckId={params.get("deckId") ?? undefined} onApplyToLesson={applyToLesson} />
               : <div className="mx-auto w-full max-w-[960px] rounded-lg border border-dashed border-slate-200 p-6 text-sm text-slate-600">
                 {copy.noLessons}

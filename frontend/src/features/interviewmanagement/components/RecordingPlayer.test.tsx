@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReportMedia } from "../types/interview.types";
 import { chooseTrack } from "../utils/playback";
 import { RecordingPlayer } from "./RecordingPlayer";
@@ -8,6 +8,8 @@ const AUDIO: ReportMedia = { kind: "AUDIO", url: "/api/v1/interviews/media/s/AUD
 const VIDEO: ReportMedia = { kind: "VIDEO", url: "/api/v1/interviews/media/s/VIDEO?exp=1&sig=v", mimeType: "video/webm", durationMs: 1000, sizeBytes: 90, offsetMs: 700 };
 
 describe("RecordingPlayer", () => {
+    beforeEach(() => vi.stubEnv("VITE_API_URL", ""));
+    afterEach(() => vi.unstubAllEnvs());
     it("plays the video when there is one and the audio when there is only that", () => {
         expect(chooseTrack([AUDIO, VIDEO])).toBe(VIDEO);
         expect(chooseTrack([AUDIO])).toBe(AUDIO);

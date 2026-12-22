@@ -10,10 +10,11 @@ import { Button } from "@/shared/components/ui/button";
 import { useCurrentAccess } from "@/shared/hooks/useCurrentAccess";
 import type { DepartmentTreeDTO, RoleAssignmentOptionDTO, RoleAssignmentRequest, UserDTO, } from "@/features/usermanagement/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { UserSearchField } from "../../components/UserSearchField";
 
-const pagination = { page: 0, size: 1000, sort: "email,asc" };
+const pageSize = 25;
 const EMPTY_USERS: UserDTO[] = [];
 const EMPTY_ROLES: RoleAssignmentOptionDTO[] = [];
 const EMPTY_DEPARTMENT_TREE: DepartmentTreeDTO[] = [];
@@ -31,9 +32,17 @@ export default function RoleAssignmentsPage() {
   const validation = useFormValidation();
   const queryClient = useQueryClient();
   const accessQuery = useCurrentAccess();
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const [page, setPage] = useState(0);
+  const pagination = useMemo(() => ({ page, size: pageSize, sort: "email,asc" }), [page]);
   const usersQuery = useQuery({
-    queryKey: ["user-assignment-options", pagination],
-    queryFn: () => userRoleAssignmentApi.getUsers(pagination),
+    queryKey: ["user-assignment-options", pagination, debouncedSearch],
+    queryFn: () => userRoleAssignmentApi.getUsers(pagination, debouncedSearch),
   });
   const rolesQuery = useQuery({
     queryKey: ["role-assignment-options"],
@@ -118,6 +127,8 @@ export default function RoleAssignmentsPage() {
   };
 
   const loading = usersQuery.isLoading
+    || usersQuery.isFetching
+    || search.trim() !== debouncedSearch
     || rolesQuery.isLoading
     || departmentsQuery.isLoading
     || accessQuery.isLoading
@@ -130,12 +141,23 @@ export default function RoleAssignmentsPage() {
       width="reading" pathName={{ "user-role-assignments": "Role Assignments" }}>
 
         <section className="rounded-xl border bg-card p-4">
+          <label htmlFor="assignment-search" className="mb-2 block text-sm font-medium">Search users</label>
+          <UserSearchField id="assignment-search" value={search} placeholder="Name or email" className="mb-3 h-10 w-full max-w-xl rounded-md border bg-background px-3 text-sm"
+            onValueChange={value => { setSearch(value); setPage(0); setSelectedUserId(""); }} />
+          {usersQuery.isError ? <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 text-sm text-destructive">
+            <span>Could not load users.</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => usersQuery.refetch()}>Retry</Button>
+          </div> : null}
+          {!usersQuery.isError && !usersQuery.isFetching && users.length === 0 ? <p role="status" className="mb-3 text-sm text-muted-foreground">
+            {debouncedSearch ? `No users match “${debouncedSearch}”.` : "No users are available for assignment."}
+          </p> : null}
           <label htmlFor="assignment-user" className="mb-2 block text-sm font-medium">User</label>
           <select
             id="assignment-user"
-          value={activeUserId}
+            value={activeUserId}
             onChange={(event) => { setSelectedUserId(event.target.value); validation.setErrors({}); }}
-            className="h-10 w-full max-w-xl rounded-md border bg-background px-3 text-sm"
+            disabled={users.length === 0 || usersQuery.isFetching}
+            className="h-10 w-full max-w-xl rounded-md border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
           >
             {users.map((user) => (
               <option key={user.id} value={user.id}>
@@ -143,10 +165,15 @@ export default function RoleAssignmentsPage() {
               </option>
             ))}
           </select>
+          <div className="mt-2 flex items-center gap-2">
+            <Button type="button" variant="outline" disabled={page === 0} onClick={() => { setPage(page - 1); setSelectedUserId(""); }}>Previous</Button>
+            <span aria-live="polite">Page {page + 1} of {Math.max(1, usersQuery.data?.totalPages ?? 1)}</span>
+            <Button type="button" variant="outline" disabled={usersQuery.isFetching || page + 1 >= (usersQuery.data?.totalPages ?? 1)} onClick={() => { setPage(page + 1); setSelectedUserId(""); }}>Next</Button>
+          </div>
         </section>
 
         {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading assignments…</p> : null}
-        {!loading && activeUserId ? (
+        {!loading && !usersQuery.isError && activeUserId ? (
           <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card p-4"><FormBody><FormValidationSummary errors={validation.errors} />
             {rows.length === 0 ? (
               <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">

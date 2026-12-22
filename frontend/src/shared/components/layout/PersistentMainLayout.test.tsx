@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PageScaffold } from "@/shared/components/page/PageScaffold";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
@@ -21,7 +22,7 @@ vi.mock("@/shared/hooks/useSidebarMenus", () => ({ useActiveModuleGroups: () => 
 function Page({ name }: { name: string }) { return <MainLayout pathName={{ page: name }}><h1>{name} content</h1></MainLayout>; }
 function HistoryControls() { const navigate = useNavigate(); return <button onClick={() => navigate(-1)}>History back</button>; }
 function mount(path = "/dashboard") {
-    return render(<MemoryRouter initialEntries={[path]}><HistoryControls /><Routes>
+    return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[path]}><HistoryControls /><Routes>
         <Route element={<PersistentMainLayout />}>
             <Route path="/permissions" element={<PageScaffold title="Permissions"><p>Permission data</p></PageScaffold>} />
             <Route path="/dashboard" element={<Page name="Dashboard" />} />
@@ -33,7 +34,7 @@ function mount(path = "/dashboard") {
             <Route path="/interview-questions" element={<Page name="Interview Question Sets" />} />
         </Route>
         <Route path="/login" element={<h1>Login</h1>} />
-    </Routes></MemoryRouter>);
+    </Routes></MemoryRouter></QueryClientProvider>);
 }
 describe("Persistent sidebar navigation", () => {
     beforeEach(() => {

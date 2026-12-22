@@ -45,4 +45,15 @@ describe("RoleManagementPage", () => {
       permissionIds: [1, 2],
     })));
   });
+
+  it("edits the same role draft in role view", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queryClient}><RoleManagementPage /></QueryClientProvider>);
+    await screen.findByRole("checkbox", { name: "TRAINING_ADMIN: USER_UPDATE" });
+    fireEvent.change(screen.getByLabelText("View permissions by"), { target: { value: "role" } });
+    expect(screen.getByLabelText("USER_READ")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("USER_UPDATE"));
+    fireEvent.click(screen.getByRole("button", { name: "Save permissions" }));
+    await waitFor(() => expect(roleApi.update).toHaveBeenCalledWith("9", expect.objectContaining({ permissionIds: [1, 2] })));
+  });
 });

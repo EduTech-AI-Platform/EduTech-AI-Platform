@@ -1,4 +1,5 @@
 import { PageScaffold } from "@/shared/components/page/PageScaffold";
+import "./location-department-page.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -250,15 +251,16 @@ export default function LocationDepartmentPage() {
       title="Location & Department"
       description="Manage locations, the department hierarchy and organizational information."
       fill
+      className="um-location-department-page"
       pathName={{
         "location-department": "Location & Department",
         departments: "Location & Department",
         locations: "Location & Department",
       }}
     >
-      <div className="flex-1 flex flex-col md:flex-row gap-6 min-h-0 h-full w-full">
+      <div className="flex-1 flex flex-col md:flex-row gap-6 min-h-0 w-full">
         {/* Left Column: Location hierarchy */}
-        <div className="w-full md:w-64 lg:w-70 xl:w-72 shrink-0">
+        <div className="w-full md:w-64 lg:w-70 xl:w-72 shrink-0 min-h-[450px] md:min-h-0">
           <LocationHierarchy
             locations={locations}
             selectedLocationId={selectedLocationId}
@@ -275,7 +277,7 @@ export default function LocationDepartmentPage() {
 
         {/* Right Column: Departments standard ProTable (only after a location is chosen).
             overflow-x-auto keeps the toolbar's Create button reachable on ~1440px screens. */}
-        <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-x-auto overflow-y-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-[450px] md:min-h-0 overflow-x-auto">
           {showDepartments ? (
             <>
               <div className="shrink-0 mb-3 rounded-lg border bg-muted/30 px-4 py-3">
@@ -284,7 +286,7 @@ export default function LocationDepartmentPage() {
                   Import applies only to this location. Rows with a different location are rejected.
                 </p>
               </div>
-              <div className="flex-1 min-h-0">
+              <div className="flex-1 flex flex-col min-h-0">
                 <ProTable
                   table={tableView}
                   renderFormModal={({ open, onClose, schema, initial, onSubmit }) => {

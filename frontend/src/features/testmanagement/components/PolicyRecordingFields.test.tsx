@@ -6,7 +6,7 @@ import { PolicyRulesEditor } from "./PolicyRulesEditor";
 
 function Editor({ initial = [], interviewOnly = false }: { initial?: PolicyRule[]; interviewOnly?: boolean }) {
   const [rules, setRules] = useState(initial);
-  return <><PolicyRulesEditor interviewOnly={interviewOnly} value={rules} onChange={setRules} /><output data-testid="rules">{JSON.stringify(rules)}</output></>;
+  return <><PolicyRulesEditor targetType={interviewOnly ? "INTERVIEW" : "QUIZ"} value={rules} onChange={setRules} /><output data-testid="rules">{JSON.stringify(rules)}</output></>;
 }
 
 describe("interview recording controls", () => {

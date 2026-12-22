@@ -2,6 +2,12 @@ export type CopilotActionId = string;
 
 export type CopilotOpenMode = "page" | "modal" | "search" | "navigate";
 
+export interface CopilotExecuteContext {
+  readonly hasGlobalPermission: (code: string) => boolean;
+  /** Recheck after async lookups and immediately before sending a write. */
+  readonly isActive: () => boolean;
+}
+
 export interface CopilotActionDefinition {
   readonly id: CopilotActionId;
   readonly label: string;
@@ -12,6 +18,9 @@ export interface CopilotActionDefinition {
   readonly starterPrompt: string;
   readonly fieldLabels?: Record<string, string>;
   readonly requiredFieldLabels?: readonly string[];
+  readonly supportsBatch?: boolean;
+  readonly invalidateQueryKeys?: readonly (readonly string[])[];
+  readonly executeCreate?: (fields: Record<string, unknown>, context: CopilotExecuteContext) => Promise<void>;
 }
 
 export interface CopilotChatTurn {
@@ -43,7 +52,13 @@ export interface CopilotQueryResult {
   truncated: boolean;
 }
 
-export interface CopilotPlanResponse {
+export interface CopilotPlanItem {
+  fields: Record<string, unknown>;
+  missingFields: string[];
+  warnings: string[];
+}
+
+export interface CopilotPlanResponse extends CopilotPlanItem {
   status: "READY" | "NEED_CLARIFICATION" | "UNSUPPORTED" | "ANSWER";
   result?: CopilotQueryResult | null;
   actionId: CopilotActionId | null;
@@ -51,9 +66,8 @@ export interface CopilotPlanResponse {
   openMode: CopilotOpenMode | null;
   transcript: string;
   assistantMessage: string;
-  fields: Record<string, unknown>;
-  missingFields: string[];
-  warnings: string[];
+  items?: CopilotPlanItem[];
+  omittedItemCount?: number;
 }
 
 export interface CopilotMessage extends CopilotChatTurn {

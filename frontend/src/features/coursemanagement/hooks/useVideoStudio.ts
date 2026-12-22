@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { buildTranscriptFromSlides, lessonMediaApi, shouldUseMockMediaAdapter, TTS_VOICE_OPTIONS } from "../api/lesson-media.api";
 import { copy } from "../components/video-studio/video-studio.copy";
+import { useSlideGenerationQueue } from "../context/SlideGenerationQueueContext";
 import { isPromptVideoJob, type LessonMediaJob } from "../types/lesson-media.types";
 import type { OnlineLesson, OnlineSlideItem, OnlineTranscriptCue } from "../types/online-course.types";
 import { isVideoJob } from "../utils/video-studio-view";
@@ -25,9 +26,15 @@ export type VideoAction =
   | { type: "slides"; voiceId: string }
   | { type: "regenerateSlides"; voiceId: string; slideIds: string[] };
 
-export function useVideoStudio(courseId: string, lesson: OnlineLesson, onApplyToLesson: ApplyVideoToLesson) {
+export function useVideoStudio(
+  courseId: string,
+  lesson: OnlineLesson,
+  onApplyToLesson: ApplyVideoToLesson,
+  courseTitle?: string,
+) {
   const lessonId = lesson.id;
   const client = useQueryClient();
+  const { trackJobs } = useSlideGenerationQueue();
   const jobKey = onlineCourseKeys.mediaJob(courseId, lessonId);
   const media = useLessonMediaJobQuery(courseId, lessonId);
   const job = media.data;
@@ -46,7 +53,28 @@ export function useVideoStudio(courseId: string, lesson: OnlineLesson, onApplyTo
     enabled: Boolean(planId),
   });
 
-  const prompt = usePromptVideoMutation(courseId, lessonId);
+  const trackVideoJob = useCallback((mediaJob: LessonMediaJob) => {
+    trackJobs([{
+      jobId: mediaJob.id,
+      kind: "VIDEO",
+      courseId,
+      lessonId,
+      lessonTitle: lesson.title || mediaJob.topicPrompt || `Lesson #${lessonId}`,
+      courseTitle,
+      step: mediaJob.step,
+      stage: mediaJob.stage,
+      status: mediaJob.status,
+      progressPercent: mediaJob.progressPercent,
+      statusMessage: mediaJob.statusMessage,
+      errorMessage: mediaJob.errorMessage,
+      videoDurationSeconds: mediaJob.videoDurationSeconds,
+      updatedAt: mediaJob.updatedAt,
+    }]);
+  }, [courseId, courseTitle, lesson.title, lessonId, trackJobs]);
+
+  const prompt = usePromptVideoMutation(courseId, lessonId, {
+    onEnqueued: (queuedJob) => trackVideoJob(queuedJob),
+  });
   const compose = useComposeLessonVideoMutation();
   const regenerate = useRegenerateSlidesMutation();
   const rollback = useRollbackMediaMutation();
@@ -91,17 +119,23 @@ export function useVideoStudio(courseId: string, lesson: OnlineLesson, onApplyTo
     if (activeJob) setPreviousVideo(activeJob);
     try {
       if (action.type === "prompt") {
-        await acceptJob(await prompt.mutateAsync(action.action));
+        const result = await prompt.mutateAsync(action.action);
+        if (!feedback) trackVideoJob(result);
+        await acceptJob(result);
       } else {
-        const params = { courseId, lessonId, deckId: deck?.deckId, version: deck?.deckVersion ?? deck?.version, slides, voiceId: action.voiceId };
+        const params = { courseId, lessonId, deckId: deck?.deckId, version: deck?.deckVersion ?? deck?.version, slides, voiceId: action.voiceId, onEnqueued: trackVideoJob };
         if (action.type === "slides") {
           const invalidNotes = slides.findIndex(slide => !slide.narrationScript.trim()
             || new TextEncoder().encode(slide.narrationScript).length > 5000);
           if (invalidNotes >= 0) throw new Error(`Slide ${invalidNotes + 1}: speaker notes are required and must not exceed 5000 UTF-8 bytes.`);
-          await acceptJob(await compose.mutateAsync({ ...params, topicPrompt: deck?.topicPrompt || lesson.title, objectives: deck?.objectives }), action.voiceId, 120);
+          const result = await compose.mutateAsync({ ...params, topicPrompt: deck?.topicPrompt || lesson.title, objectives: deck?.objectives });
+          trackVideoJob(result);
+          await acceptJob(result, action.voiceId, 120);
         } else {
           if (!action.slideIds.length) return false;
-          await acceptJob(await regenerate.mutateAsync({ ...params, slideIds: action.slideIds }), action.voiceId, 120);
+          const result = await regenerate.mutateAsync({ ...params, slideIds: action.slideIds });
+          trackVideoJob(result);
+          await acceptJob(result, action.voiceId, 120);
         }
       }
       return true;
