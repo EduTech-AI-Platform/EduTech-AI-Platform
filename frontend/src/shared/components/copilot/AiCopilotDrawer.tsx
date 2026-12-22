@@ -2,6 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { History, Maximize2, Mic, Minimize2, Send, Sparkles, Square, SquarePen, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { History, Maximize2, Mic, Minimize2, Send, Sparkles, Square, SquarePen, Trash2, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -25,12 +29,15 @@ const MAX_PROMPT_LENGTH = 2000;
 const MAX_HISTORY_TURNS = 6;
 const VOICE_DURATION_KEY = "copilot.voice.maxDurationSeconds";
 const VOICE_DURATIONS = [15, 30, 60, 120] as const;
+const VOICE_DURATION_KEY = "copilot.voice.maxDurationSeconds";
+const VOICE_DURATIONS = [15, 30, 60, 120] as const;
 const RECORDING_BAR_STYLES = [
   "h-1.5 [animation-delay:-300ms]",
   "h-3 [animation-delay:-100ms]",
   "h-2.5 [animation-delay:-200ms]",
   "h-2",
 ];
+type RecordingStopIntent = "plan" | "transcribe";
 type RecordingStopIntent = "plan" | "transcribe";
 
 function formatRecordingTime(seconds: number): string {
@@ -90,6 +97,7 @@ function ProposedFields({ item, action }: { item: CopilotPlanItem; action: Copil
   const fields = Object.entries(item.fields);
   return (
     <>
+    <>
       {fields.length > 0 && (
         <table aria-label="Proposed fields" className="w-full table-fixed text-left text-sm">
           <tbody className="divide-y">
@@ -105,10 +113,13 @@ function ProposedFields({ item, action }: { item: CopilotPlanItem; action: Copil
         </table>
       )}
       {item.missingFields.length > 0 && (
+      {item.missingFields.length > 0 && (
         <p className="text-sm text-muted-foreground wrap-anywhere">
+          Still needed in form: {item.missingFields.map((key) => getFieldLabel(action, key)).join(", ")}
           Still needed in form: {item.missingFields.map((key) => getFieldLabel(action, key)).join(", ")}
         </p>
       )}
+      {item.warnings.length > 0 && (
       {item.warnings.length > 0 && (
         <p className="text-sm text-muted-foreground">
           Some unverified details were skipped — please review in the form.
@@ -225,10 +236,10 @@ export function AiCopilotDrawer({ queries = [] }: { queries?: CopilotQueryOption
   const scopes = access?.permissionScopes ?? {};
   const menuRoutes = new Set(access?.menuGroups?.flatMap(group => group.modules
     .filter(item => !item.requiredPermissionCode || hasPermission(item.requiredPermissionCode))
-    .map(item => item.url)));
+    .map(item => item.url)
+    .filter((url): url is string => typeof url === "string" && url.trim().length > 0)));
   // Refreshes can reorder permission lists and menus without changing what the user can do.
   const session = JSON.stringify([
-    user?.email,
     (access?.roleAssignments ?? []).map(role => JSON.stringify([role.roleCode, role.scopeType, role.departmentId])).sort(),
     [...(access?.permissionCodes ?? [])].sort(),
     [...(access?.globalPermissionCodes ?? [])].sort(),
@@ -238,20 +249,42 @@ export function AiCopilotDrawer({ queries = [] }: { queries?: CopilotQueryOption
       return [code, global, [...departmentIds].sort((a, b) => a - b)];
     }),
     [...menuRoutes].sort(),
-    isAccessError,
   ]);
   const previousSession = useRef(session);
-  const allowedActions = getAllowedCopilotActions(hasPermission);
-  const allowed = !isAccessError && (allowedActions.length > 0 || queries.length > 0);
+  const previousIdentity = useRef(user?.email);
+  const previousAccessReady = useRef(!!access && !isAccessError);
+  const accessReady = !!access && !isAccessError;
+  const allowedActions = getAllowedCopilotActions(hasPermission)
+    .filter(({ id }) => !effectivePolicy || (effectivePolicy.enabled && effectivePolicy.allowedActionIds.includes(id)));
+  const availableQueries = effectivePolicy ? effectivePolicy.queries : queries;
+  const policyDisabled = effectivePolicy?.enabled === false;
+  const allowed = accessReady && !policyDisabled && (allowedActions.length > 0 || availableQueries.length > 0);
+  const policyKey = effectivePolicy ? JSON.stringify([
+    effectivePolicy.enabled, effectivePolicy.voiceEnabled, effectivePolicy.directCreateEnabled,
+    effectivePolicy.batchCreateEnabled, [...effectivePolicy.allowedActionIds].sort(),
+    effectivePolicy.queries.map(query => query.id ?? "").sort(),
+  ]) : "default";
 
   useLayoutEffect(() => {
-    if (!allowed || previousSession.current !== session) {
+    const identityChanged = !isAccessError && !!previousIdentity.current && previousIdentity.current !== user?.email;
+    const accessChanged = accessReady && previousAccessReady.current && previousSession.current !== session;
+    if (identityChanged || accessChanged) {
       setOpen(false);
       clearMessages();
       setPendingDraft(null);
+    } else if (!allowed && !policyDisabled) {
+      setOpen(false);
+      setPendingDraft(null);
+    } else if (policyDisabled) {
+      setPendingDraft(null);
     }
-    previousSession.current = session;
-  }, [allowed, session, setOpen, clearMessages, setPendingDraft]);
+    if (accessReady) {
+      previousSession.current = session;
+      previousIdentity.current = user?.email;
+      previousAccessReady.current = true;
+    }
+
+  }, [accessReady, allowed, policyDisabled, session, user?.email, isAccessError, setOpen, clearMessages, setPendingDraft]);
 
   return allowed ? <CopilotConversation key={session} allowedActions={allowedActions} menuRoutes={menuRoutes}
     queries={queries} hasPermission={hasPermission} hasGlobalPermission={hasGlobalPermission} /> : null;
@@ -259,8 +292,11 @@ export function AiCopilotDrawer({ queries = [] }: { queries?: CopilotQueryOption
 
 function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermission, hasGlobalPermission }: {
   queries: CopilotQueryOption[];
+  effectivePolicy?: CopilotEffectivePolicy;
   allowedActions: readonly CopilotActionDefinition[];
   menuRoutes: ReadonlySet<string>;
+  hasPermission: (code: string) => boolean;
+  hasGlobalPermission: (code: string) => boolean;
   hasPermission: (code: string) => boolean;
   hasGlobalPermission: (code: string) => boolean;
 }) {
@@ -281,6 +317,10 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
   const [expanded, setExpanded] = useState(false);
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const recordingStopIntent = useRef<RecordingStopIntent>("plan");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const recordingStopIntent = useRef<RecordingStopIntent>("plan");
   const [starterActionId, setStarterActionId] = useState<string | null>(null);
   const starter = allowedActions.find(({ id }) => id === starterActionId);
   const [planning, setPlanning] = useState(false);
@@ -289,7 +329,13 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
     const stored = Number(localStorage.getItem(VOICE_DURATION_KEY));
     return VOICE_DURATIONS.includes(stored as typeof VOICE_DURATIONS[number]) ? stored : 60;
   });
+  const [voiceDuration, setVoiceDuration] = useState(() => {
+    const stored = Number(localStorage.getItem(VOICE_DURATION_KEY));
+    return VOICE_DURATIONS.includes(stored as typeof VOICE_DURATIONS[number]) ? stored : 60;
+  });
   const request = useRef<symbol | null>(null);
+  const requestAbort = useRef<AbortController | null>(null);
+  const transcriptionAbort = useRef<AbortController | null>(null);
   const requestAbort = useRef<AbortController | null>(null);
   const transcriptionAbort = useRef<AbortController | null>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
@@ -305,6 +351,10 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
     request.current = null;
     creation.current = null;
   }, []);
+  useLayoutEffect(() => () => {
+    request.current = null;
+    creation.current = null;
+  }, []);
 
   useEffect(() => {
     if (conversationRef.current) {
@@ -315,7 +365,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
   function planMetadata(message?: string): CopilotAudioPlanMetadata {
     const fromQueryExample = queries.some(query => query.example === message);
     const actionIds = fromQueryExample ? [] : allowedActions.map(({ id }) => id);
-    actionIds.push("QUERY_DATA");
+    if (!effectivePolicy || effectivePolicy.allowedActionIds.includes("QUERY_DATA")) actionIds.push("QUERY_DATA");
     return {
       currentRoute: pathname.slice(0, 300),
       allowedActionIds: actionIds,
@@ -336,11 +386,23 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
   }, []);
 
   async function requestPlan(run: (signal: AbortSignal) => Promise<CopilotPlanResponse>, message?: string) {
+  const cancelPlannerWork = useCallback(() => {
+    requestAbort.current?.abort();
+    requestAbort.current = null;
+    transcriptionAbort.current?.abort();
+    transcriptionAbort.current = null;
+    request.current = null;
+    setPlanning(false);
+  }, []);
+
+  async function requestPlan(run: (signal: AbortSignal) => Promise<CopilotPlanResponse>, message?: string) {
     if (request.current) return;
 
     const id = Symbol();
     const controller = new AbortController();
+    const controller = new AbortController();
     request.current = id;
+    requestAbort.current = controller;
     requestAbort.current = controller;
     setPlanning(true);
     setStarterActionId(null);
@@ -352,8 +414,15 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
     try {
       const plan = await run(controller.signal);
       if (controller.signal.aborted || request.current !== id) return;
+      const plan = await run(controller.signal);
+      if (controller.signal.aborted || request.current !== id) return;
       const transcript = plan.transcript.trim();
-      const reply = newMessage("assistant", formatAssistantReply(plan, message ?? transcript), plan);
+      const queryError = plan.actionId === "QUERY_DATA" && plan.status === "ANSWER" && !plan.result;
+      const notice = "Could not retrieve the requested data. Please try again.";
+      const reply = queryError
+        ? newMessage("assistant", notice, { ...plan, assistantMessage: notice })
+        : newMessage("assistant", formatAssistantReply(plan, message ?? transcript), plan);
+      if (queryError) setFreshQueryErrors(previous => new Set(previous).add(reply.id));
       const turns = !message && transcript ? [newMessage("user", transcript), reply] : [reply];
       setMessages((previous) => [...previous, ...turns]);
     } catch {
@@ -364,12 +433,14 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
       if (request.current === id) {
         request.current = null;
         requestAbort.current = null;
+        requestAbort.current = null;
         setPlanning(false);
       }
     }
   }
 
   const recorder = useAudioRecorder({
+    maxDurationSeconds: voiceDuration,
     maxDurationSeconds: voiceDuration,
     onRecordingComplete: (audio) => {
       if (recordingStopIntent.current === "transcribe") {
@@ -387,7 +458,23 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
         });
         return;
       }
+      if (recordingStopIntent.current === "transcribe") {
+        recordingStopIntent.current = "plan";
+        const controller = new AbortController();
+        transcriptionAbort.current = controller;
+        void copilotApi.transcribeAudio(audio, controller.signal).then(({ transcript }) => {
+          if (transcriptionAbort.current !== controller || controller.signal.aborted) return;
+          setPrompt(transcript);
+          composerRef.current?.focus();
+        }).catch(() => {
+          if (!controller.signal.aborted) setVoiceError("Copilot could not transcribe this recording. Please try again.");
+        }).finally(() => {
+          if (transcriptionAbort.current === controller) transcriptionAbort.current = null;
+        });
+        return;
+      }
       const metadata = planMetadata();
+      void requestPlan(signal => copilotApi.planAudio(audio, metadata, signal));
       void requestPlan(signal => copilotApi.planAudio(audio, metadata, signal));
     },
   });
@@ -413,7 +500,11 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
   const recording = recorder.status === "recording";
   const startingRecording = recordingStart !== null;
   const showingRecordingControls = recording || startingRecording;
-  const canSend = !planning && !showingRecordingControls && Boolean(prompt.trim());
+  const enabled = effectivePolicy?.enabled ?? true;
+  const voiceEnabled = enabled && (effectivePolicy?.voiceEnabled ?? true);
+  const directCreateEnabled = enabled && (effectivePolicy?.directCreateEnabled ?? true);
+  const batchCreateEnabled = enabled && (effectivePolicy?.batchCreateEnabled ?? true);
+  const canSend = enabled && !planning && !showingRecordingControls && Boolean(prompt.trim());
 
   useEffect(() => {
     if (open && showingRecordingControls !== wasRecording.current) {
@@ -431,6 +522,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
     setPrompt("");
     recorder.clearRecording();
     void requestPlan(signal => copilotApi.planText({ ...metadata, message }, signal), message);
+    void requestPlan(signal => copilotApi.planText({ ...metadata, message }, signal), message);
   }
 
   async function startVoiceRecording() {
@@ -447,6 +539,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
 
   function cancelRecording() {
     recordingStopIntent.current = "plan";
+    recordingStopIntent.current = "plan";
     setRecordingStart(null);
     recorder.clearRecording();
   }
@@ -461,6 +554,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
     setCreating(false);
     setReviews({});
     setStarterActionId(null);
+    cancelPlannerWork();
     cancelPlannerWork();
     setPrompt("");
     cancelRecording();
@@ -551,6 +645,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
         side="right"
         showCloseButton={false}
         className={`w-full gap-0 overflow-hidden p-0 sm:max-w-none motion-reduce:animate-none ${expanded ? "lg:w-[760px] max-w-[92vw]" : "lg:w-[420px]"}`}
+        className={`w-full gap-0 overflow-hidden p-0 sm:max-w-none motion-reduce:animate-none ${expanded ? "lg:w-[760px] max-w-[92vw]" : "lg:w-[420px]"}`}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           leavingForAction.current = false;
@@ -568,6 +663,8 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
         }}
       >
         <SheetHeader className="flex-row items-center justify-between gap-2 border-b px-4 py-2.5 sm:px-5">
+          <SheetTitle ref={titleRef} tabIndex={-1} className="flex shrink-0 items-center gap-2 whitespace-nowrap outline-none">
+            <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
           <SheetTitle ref={titleRef} tabIndex={-1} className="flex shrink-0 items-center gap-2 whitespace-nowrap outline-none">
             <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
             AI Copilot
@@ -599,6 +696,8 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
             >
               <Trash2 aria-hidden="true" className="size-4" />
               <span className={expanded ? "inline" : "sr-only"}>Clear chat</span>
+              <Trash2 aria-hidden="true" className="size-4" />
+              <span className={expanded ? "inline" : "sr-only"}>Clear chat</span>
             </Button>
             <SheetClose asChild>
               <Button type="button" variant="ghost" size="icon" className="size-11 sm:size-9" aria-label="Close AI Copilot">
@@ -618,7 +717,8 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
         </SheetHeader>
 
         <div ref={conversationRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-          {messages.length === 0 && !planning && (
+          {!enabled && <p role="status" className="text-sm text-muted-foreground">AI Copilot is currently disabled by your administrator.</p>}
+          {enabled && messages.length === 0 && !planning && (
             <div className="space-y-3">
               {queries.length > 0 && (
                 <div className="space-y-2 border-b pb-4">
@@ -655,7 +755,17 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
             </div>
           )}
           <div role="log" aria-label="Conversation" className="space-y-3">
-            {messages.map(({ id, role, content, plan }) => {
+            {enabled && messages.map(({ id, role, content, plan, review }) => {
+              if (plan?.actionId === "QUERY_DATA" && plan.status === "ANSWER") {
+                if (!plan.result && freshQueryErrors.has(id)) {
+                  return <p key={id} className="text-sm text-muted-foreground">Could not retrieve the requested data. Please try again.</p>;
+                }
+                const source = plan.result?.queryId;
+                if (!source || !queries.some(query => query.id === source)
+                  || (effectivePolicy && !effectivePolicy.allowedActionIds.includes("QUERY_DATA"))) return null;
+              }
+              if (plan?.actionId && plan.actionId !== "QUERY_DATA" && effectivePolicy
+                && !effectivePolicy.allowedActionIds.includes(plan.actionId)) return null;
               const action = plan ? getActionForPlan(plan, allowedActions, canNavigate) : undefined;
               const items = plan && action ? reviewItems(plan, action) : [];
               const clarification = plan?.status === "NEED_CLARIFICATION"
@@ -697,6 +807,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
             aria-label="Message"
             placeholder="Ask Copilot…"
             value={prompt}
+            disabled={!enabled}
             maxLength={MAX_PROMPT_LENGTH}
             className="max-h-32 min-h-16 resize-none"
             onChange={(event) => {
@@ -729,8 +840,11 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermissio
             {recording && <Button type="button" variant="outline" size="icon" className="size-10 shrink-0 rounded-full" aria-label="Stop and transcribe" onClick={() => { recordingStopIntent.current = "transcribe"; recorder.stopRecording(); }}><Square aria-hidden="true" /></Button>}
             {recording && <Button type="button" size="icon" className="size-10 shrink-0 rounded-full bg-blue-600 text-white hover:bg-blue-700" aria-label="Send recording now" onClick={() => { recordingStopIntent.current = "plan"; recorder.stopRecording(); }}><Send aria-hidden="true" /></Button>}
           </div>}
+            {recording && <Button type="button" variant="outline" size="icon" className="size-10 shrink-0 rounded-full" aria-label="Stop and transcribe" onClick={() => { recordingStopIntent.current = "transcribe"; recorder.stopRecording(); }}><Square aria-hidden="true" /></Button>}
+            {recording && <Button type="button" size="icon" className="size-10 shrink-0 rounded-full bg-blue-600 text-white hover:bg-blue-700" aria-label="Send recording now" onClick={() => { recordingStopIntent.current = "plan"; recorder.stopRecording(); }}><Send aria-hidden="true" /></Button>}
+          </div>}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {!showingRecordingControls && (
+            {voiceEnabled && !showingRecordingControls && (
               <Button
                 ref={recordRef}
                 type="button" variant="outline" size="sm" className="h-11 sm:h-9"

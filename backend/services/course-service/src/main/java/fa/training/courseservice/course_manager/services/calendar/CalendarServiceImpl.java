@@ -16,6 +16,7 @@ import fa.training.courseservice.course_manager.dtos.responses.CalendarDetailRes
 import fa.training.courseservice.course_manager.dtos.responses.CalendarOverviewChartResponse;
 import fa.training.courseservice.course_manager.dtos.responses.CalendarVersionSummaryResponse;
 import fa.training.courseservice.course_manager.dtos.responses.OccupiedRoomSlotResponse;
+import fa.training.courseservice.course_manager.dtos.responses.OccupiedTrainerSlotResponse;
 import fa.training.courseservice.course_manager.dtos.responses.StudentScheduleResponses.ClassOption;
 import fa.training.courseservice.course_manager.dtos.responses.StudentScheduleResponses.Classes;
 import fa.training.courseservice.course_manager.dtos.responses.StudentScheduleResponses.Item;
@@ -1121,5 +1122,137 @@ public class CalendarServiceImpl implements CalendarService {
                     .activityName(sa.getName())
                     .build();
         }).filter(r -> r.getDate() != null).toList();
+    }
+
+    private LocalDate occupiedFromDate(CalendarVersion version) {
+        LocalDate from = version.getActualLearningStartDate() != null
+                ? version.getActualLearningStartDate()
+                : (version.getClassStartDate() != null ? version.getClassStartDate() : LocalDate.now());
+        LocalDate today = LocalDate.now();
+        if (from.isAfter(today)) from = today;
+        return from.minusDays(7);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OccupiedTrainerSlotResponse> getOccupiedTrainers(Long versionId) {
+        CalendarVersion version = calendarVersionRepository.findById(versionId)
+                .filter(v -> Boolean.TRUE.equals(v.getIsActive()))
+                .orElseThrow(() -> new ResourceNotFoundException("CalendarVersion not found with id: " + versionId));
+
+        Long currentClassId = version.getTrainingClass() != null ? version.getTrainingClass().getId() : -1L;
+        List<ScheduledActivity> occupiedActivities = scheduledActivityRepository.findActiveOccupiedTrainers(currentClassId, occupiedFromDate(version));
+
+        Map<String, OccupiedTrainerSlotResponse> slotMap = new HashMap<>();
+
+        for (ScheduledActivity sa : occupiedActivities) {
+            Long trainerId = sa.getPicId();
+            if (trainerId == null) continue;
+
+            LocalDate date = sa.getCalendarDay() != null ? sa.getCalendarDay().getLearningDate() : null;
+            if (date == null) continue;
+
+            String trainerName = sa.getPicName() != null ? sa.getPicName() : ("Trainer #" + trainerId);
+            Long slotSectionId = sa.getSlotSection() != null ? sa.getSlotSection().getId() : null;
+            LocalTime fromTime = sa.getFromTime() != null ? sa.getFromTime() : (sa.getSlotSection() != null ? sa.getSlotSection().getStartTime() : null);
+            LocalTime toTime = sa.getToTime() != null ? sa.getToTime() : (sa.getSlotSection() != null ? sa.getSlotSection().getEndTime() : null);
+
+            var trainingClass = (sa.getCalendarDay() != null &&
+                    sa.getCalendarDay().getCalendarBlock() != null &&
+                    sa.getCalendarDay().getCalendarBlock().getCalendarVersion() != null)
+                    ? sa.getCalendarDay().getCalendarBlock().getCalendarVersion().getTrainingClass()
+                    : null;
+
+            Long classId = trainingClass != null ? trainingClass.getId() : null;
+            String classCode = trainingClass != null ? trainingClass.getCode() : null;
+            String className = trainingClass != null ? trainingClass.getName() : null;
+
+            String key = trainerId + "_" + date + "_" + slotSectionId + "_" + fromTime + "_" + toTime;
+            slotMap.put(key, OccupiedTrainerSlotResponse.builder()
+                    .trainerId(trainerId)
+                    .trainerName(trainerName)
+                    .trainerEmail(null)
+                    .date(date)
+                    .slotSectionId(slotSectionId)
+                    .fromTime(fromTime)
+                    .toTime(toTime)
+                    .classId(classId)
+                    .classCode(classCode)
+                    .className(className)
+                    .activityName(sa.getName())
+                    .build());
+        }
+
+        List<CalendarBlock> activeBlocks = calendarBlockRepository.findActiveBlocksWithTrainers(currentClassId);
+        for (CalendarBlock cb : activeBlocks) {
+            if (cb.getTrainerIds() == null || cb.getTrainerIds().isEmpty() || cb.getCalendarDays() == null) continue;
+            var trainingClass = cb.getCalendarVersion() != null ? cb.getCalendarVersion().getTrainingClass() : null;
+            Long classId = trainingClass != null ? trainingClass.getId() : null;
+            String classCode = trainingClass != null ? trainingClass.getCode() : null;
+            String className = trainingClass != null ? trainingClass.getName() : null;
+
+            for (CalendarDay cd : cb.getCalendarDays()) {
+                if (Boolean.TRUE.equals(cd.getIsOffDay()) || cd.getLearningDate() == null) continue;
+                LocalDate date = cd.getLearningDate();
+
+                if (cd.getScheduledActivities() != null && !cd.getScheduledActivities().isEmpty()) {
+                    for (ScheduledActivity sa : cd.getScheduledActivities()) {
+                        Long slotSectionId = sa.getSlotSection() != null ? sa.getSlotSection().getId() : null;
+                        LocalTime fromTime = sa.getFromTime() != null ? sa.getFromTime() : (sa.getSlotSection() != null ? sa.getSlotSection().getStartTime() : null);
+                        LocalTime toTime = sa.getToTime() != null ? sa.getToTime() : (sa.getSlotSection() != null ? sa.getSlotSection().getEndTime() : null);
+
+                        for (Long trainerId : cb.getTrainerIds()) {
+                            if (trainerId == null) continue;
+                            String key = trainerId + "_" + date + "_" + slotSectionId + "_" + fromTime + "_" + toTime;
+                            if (!slotMap.containsKey(key)) {
+                                slotMap.put(key, OccupiedTrainerSlotResponse.builder()
+                                        .trainerId(trainerId)
+                                        .trainerName("Trainer #" + trainerId)
+                                        .trainerEmail(null)
+                                        .date(date)
+                                        .slotSectionId(slotSectionId)
+                                        .fromTime(fromTime)
+                                        .toTime(toTime)
+                                        .classId(classId)
+                                        .classCode(classCode)
+                                        .className(className)
+                                        .activityName(sa.getName() != null ? sa.getName() : cb.getTitle())
+                                        .build());
+                            }
+                        }
+                    }
+                } else if (cb.getSlotPattern() != null && cb.getSlotPattern().getSlotSections() != null) {
+                    for (SlotSection ss : cb.getSlotPattern().getSlotSections()) {
+                        if (!Boolean.TRUE.equals(ss.getIsActive())) continue;
+                        if (ss.getDayOfWeek() != null && !ss.getDayOfWeek().equals(date.getDayOfWeek())) continue;
+                        Long slotSectionId = ss.getId();
+                        LocalTime fromTime = ss.getStartTime();
+                        LocalTime toTime = ss.getEndTime();
+
+                        for (Long trainerId : cb.getTrainerIds()) {
+                            if (trainerId == null) continue;
+                            String key = trainerId + "_" + date + "_" + slotSectionId + "_" + fromTime + "_" + toTime;
+                            if (!slotMap.containsKey(key)) {
+                                slotMap.put(key, OccupiedTrainerSlotResponse.builder()
+                                        .trainerId(trainerId)
+                                        .trainerName("Trainer #" + trainerId)
+                                        .trainerEmail(null)
+                                        .date(date)
+                                        .slotSectionId(slotSectionId)
+                                        .fromTime(fromTime)
+                                        .toTime(toTime)
+                                        .classId(classId)
+                                        .classCode(classCode)
+                                        .className(className)
+                                        .activityName(cb.getTitle())
+                                        .build());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return new ArrayList<>(slotMap.values());
     }
 }

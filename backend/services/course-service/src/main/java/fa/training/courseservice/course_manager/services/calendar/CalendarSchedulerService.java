@@ -493,8 +493,8 @@ public class CalendarSchedulerService {
                         SlotSection sec = findMatchingSlotSection(pattern, day.getDayOfWeek(), actSecNo);
                         if (sec != null) {
                             act.setSlotSection(sec);
-                            act.setFromTime(sec.getStartTime());
-                            act.setToTime(sec.getEndTime());
+                            if (act.getFromTime() == null) act.setFromTime(sec.getStartTime());
+                            if (act.getToTime() == null) act.setToTime(sec.getEndTime());
                         }
                     }
                 }
@@ -899,10 +899,19 @@ public class CalendarSchedulerService {
             clearDays(block);
 
             SlotPattern pattern = block.getSlotPattern();
+            LocalDate tempDate = block.getStartDate() != null
+                    ? block.getStartDate()
+                    : (version.getActualLearningStartDate() != null
+                            ? version.getActualLearningStartDate()
+                            : (version.getClassStartDate() != null
+                                    ? version.getClassStartDate()
+                                    : LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))));
             if (sessions == null || sessions.isEmpty()) {
                 CalendarDay defaultDay = CalendarDay.builder()
                         .calendarBlock(block)
                         .dayNo(1)
+                        .date(tempDate)
+                        .dayOfWeek(tempDate.getDayOfWeek())
                         .name(topic.getName())
                         .isOffDay(false)
                         .isFixedDate(false)
@@ -925,7 +934,7 @@ public class CalendarSchedulerService {
             } else {
                 int dayNo = 1;
                 for (TopicSession session : sessions) {
-                    CalendarDay day = createDayFromSession(block, session, dayNo++, null, pattern, false);
+                    CalendarDay day = createDayFromSession(block, session, dayNo++, tempDate, pattern, false);
                     block.getCalendarDays().add(day);
                 }
             }

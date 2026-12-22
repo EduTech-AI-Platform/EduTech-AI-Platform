@@ -1,4 +1,5 @@
 FROM amazoncorretto:21-al2023 AS build
+RUN dnf install -y tar gzip && dnf clean all
 WORKDIR /workspace
 RUN dnf install -y tar gzip && dnf clean all
 COPY .mvn .mvn

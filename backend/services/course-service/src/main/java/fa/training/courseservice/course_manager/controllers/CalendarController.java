@@ -9,6 +9,7 @@ import fa.training.courseservice.course_manager.dtos.responses.CalendarBlockResp
 import fa.training.courseservice.course_manager.dtos.responses.CalendarDetailResponse;
 import fa.training.courseservice.course_manager.dtos.responses.CalendarOverviewChartResponse;
 import fa.training.courseservice.course_manager.dtos.responses.CalendarVersionSummaryResponse;
+import fa.training.courseservice.course_manager.dtos.responses.OccupiedTrainerSlotResponse;
 import fa.training.courseservice.course_manager.dtos.responses.OccupiedRoomSlotResponse;
 import fa.training.courseservice.course_manager.dtos.responses.StudentScheduleResponses.Classes;
 import fa.training.courseservice.course_manager.dtos.responses.StudentScheduleResponses.Next;
@@ -249,5 +250,12 @@ public class CalendarController {
             classSecurityService.assertCanManageCalendar(classSecurityService.resolveClassIdByVersionId(versionId));
         }
         return ResponseEntity.ok(calendarService.reloadFromTopicSyllabus(versionId));
+    }
+
+    @GetMapping("/calendars/{versionId}/occupied-trainers")
+    @Operation(summary = "Get occupied trainer slots from other active classes overlapping with this calendar version")
+    @PreAuthorize("hasAnyAuthority('CALENDAR_READ', 'CLASS_READ', 'ROLE_ADMIN') or hasRole('ADMIN')")
+    public ResponseEntity<List<OccupiedTrainerSlotResponse>> getOccupiedTrainers(@PathVariable Long versionId) {
+        return ResponseEntity.ok(calendarService.getOccupiedTrainers(versionId));
     }
 }

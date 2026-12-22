@@ -9,6 +9,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 
+$gatewayProps = Join-Path $projectRoot 'backend\services\api-gateway\src\main\resources\application.properties'
+$gatewayPropsExample = Join-Path $projectRoot 'backend\services\api-gateway\src\main\resources\application-example.properties'
+if (-not (Test-Path $gatewayProps) -and (Test-Path $gatewayPropsExample)) {
+    Copy-Item $gatewayPropsExample $gatewayProps
+}
+
 function Wait-HttpOk {
     param(
         [string]$Name,
@@ -56,6 +62,11 @@ if ($Docker) {
     }
     Write-Host 'Starting Phase 1-3 infra + backend services via Docker Compose...' -ForegroundColor Yellow
     & docker @composeArgs
+    if ($Build) {
+        Write-Host 'Cleaning dangling Docker images and old build cache...' -ForegroundColor DarkCyan
+        docker image prune -f | Out-Null
+        docker builder prune -f --keep-storage 2GB | Out-Null
+    }
     if (-not $SkipFrontend) {
         Write-Host 'Starting frontend (:5173)...' -ForegroundColor Yellow
         Start-ServiceWindow `
