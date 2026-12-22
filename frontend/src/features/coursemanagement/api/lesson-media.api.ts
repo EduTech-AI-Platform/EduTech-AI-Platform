@@ -489,6 +489,59 @@ export const lessonMediaApi = {
     }
   },
 
+  async getRecentMediaJobs(): Promise<LessonMediaJob[]> {
+    if (shouldUseMockMediaAdapter()) {
+      return Object.values(readJobs()).filter(
+        (j) =>
+          j.step === "SLIDE_GENERATION" ||
+          j.step === "VIDEO_COMPOSE" ||
+          j.step === "REGENERATE_SLIDES" ||
+          j.step === "PROMPT_PLAN" ||
+          j.step === "PROMPT_VIDEO",
+      );
+    }
+
+    try {
+      const res = await axiosInstance.get<BackendMediaJobResponse[]>(
+        "/v1/lesson-media/jobs/recent",
+      );
+      return (res.data ?? []).map((dto) => mapBackendJob(dto));
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 404) {
+        return lessonMediaApi.getRecentSlideJobs();
+      }
+      if (
+        isAxiosError(err) &&
+        (err.response?.status === 401 || err.response?.status === 403)
+      ) {
+        return [];
+      }
+      throw err;
+    }
+  },
+
+  async getJobById(
+    jobId: string,
+    courseId?: string,
+    lessonId?: string,
+  ): Promise<LessonMediaJob | null> {
+    if (shouldUseMockMediaAdapter()) {
+      return Object.values(readJobs()).find((j) => j.id === jobId) ?? null;
+    }
+
+    try {
+      const res = await axiosInstance.get<BackendMediaJobResponse>(
+        `/v1/lesson-media/jobs/${jobId}`,
+      );
+      return mapBackendJob(res.data, courseId, lessonId);
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 404) {
+        return null;
+      }
+      throw err;
+    }
+  },
+
   async generateSlidesBatch(
     payload: BatchGenerateSlidesPayload,
   ): Promise<BatchGenerateSlidesResult> {
@@ -504,6 +557,7 @@ export const lessonMediaApi = {
           templateId: payload.templateId,
           outlineId: item.outlineId ?? payload.sharedOutlineId,
           outlineMode: item.outlineMode ?? payload.outlineMode,
+          aspectRatio: payload.aspectRatio,
           slideCount: item.slideCount ?? 6,
           voiceId: payload.voiceId,
         });
@@ -529,6 +583,7 @@ export const lessonMediaApi = {
       ...(payload.templateId ? { templateId: payload.templateId } : {}),
       ...(payload.sharedOutlineId ? { sharedOutlineId: payload.sharedOutlineId } : {}),
       ...(payload.outlineMode ? { outlineMode: payload.outlineMode } : {}),
+      ...(payload.aspectRatio ? { aspectRatio: payload.aspectRatio } : {}),
       ...(payload.customPrompt?.trim()
         ? { customPrompt: payload.customPrompt.trim() }
         : {}),
@@ -570,6 +625,7 @@ export const lessonMediaApi = {
     outlineId?: string;
     outlineOverrideText?: string;
     outlineMode?: OutlineUsageMode;
+    aspectRatio?: import("@/features/coursemanagement/types/slide-studio.types").SlideAspectRatio;
     slideCount?: number;
     voiceId?: string;
     useKnowledgeBase?: boolean;
@@ -599,6 +655,7 @@ export const lessonMediaApi = {
           ...(params.outlineId && params.outlineMode
             ? { outlineMode: params.outlineMode }
             : {}),
+          ...(params.aspectRatio ? { aspectRatio: params.aspectRatio } : {}),
           ...(params.useKnowledgeBase ? { useKnowledgeBase: true } : {}),
           ...(params.knowledgeDocumentIds?.length
             ? { knowledgeDocumentIds: params.knowledgeDocumentIds }

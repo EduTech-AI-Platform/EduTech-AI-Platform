@@ -2,10 +2,6 @@ import axiosInstance from "@/shared/api/axios";
 import { getApiErrorMessage } from "@/shared/utils/api-error.utils";
 import type {
   CopilotAudioPlanMetadata,
-  CopilotEffectivePolicy,
-  CopilotPolicyAdminResponse,
-  CopilotPolicySnapshot,
-  CopilotPolicyUpdateRequest,
   CopilotQueryOption,
   CopilotPlanResponse,
   CopilotTextPlanRequest,
@@ -16,18 +12,6 @@ const copilotPath = "/v1/copilot";
 const planErrorMessage = "Copilot could not prepare a plan. Please try again.";
 
 export const copilotApi = {
-  async effectivePolicy(): Promise<CopilotEffectivePolicy> {
-    return (await axiosInstance.get<CopilotEffectivePolicy>(copilotPath + "/policy/effective")).data;
-  },
-
-  async getAdminPolicy(): Promise<CopilotPolicyAdminResponse> {
-    return (await axiosInstance.get<CopilotPolicyAdminResponse>(copilotPath + "/policy")).data;
-  },
-
-  async updateAdminPolicy(payload: CopilotPolicyUpdateRequest): Promise<CopilotPolicySnapshot> {
-    return (await axiosInstance.put<CopilotPolicySnapshot>(copilotPath + "/policy", payload)).data;
-  },
-
   async queries(): Promise<CopilotQueryOption[]> {
     return (await axiosInstance.get<CopilotQueryOption[]>(copilotPath + "/queries")).data;
   },

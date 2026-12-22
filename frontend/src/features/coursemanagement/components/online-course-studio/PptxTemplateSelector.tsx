@@ -1,15 +1,16 @@
 import { shouldUseMockMediaAdapter } from "@/features/coursemanagement/api/lesson-media.api";
+import { slideStudioApi } from "@/features/coursemanagement/api/slide-studio.api";
 import {
   useDeleteSlideTemplateMutation,
   useSlideTemplatesQuery,
   useUploadSlideTemplateMutation,
 } from "@/features/coursemanagement/hooks/useSlideStudio";
-import type { SlideTemplate } from "@/features/coursemanagement/types/slide-studio.types";
+import type { SlideAspectRatio, SlideTemplate } from "@/features/coursemanagement/types/slide-studio.types";
 import { Button } from "@/shared/components/ui/button";
 import { Label } from "@/shared/components/ui/label";
 import { cn } from "@/shared/lib/utils";
-import { Check, FileUp, LayoutTemplate, Loader2, Trash2 } from "lucide-react";
-import { useRef } from "react";
+import { Check, ChevronDown, ChevronUp, FileUp, LayoutTemplate, Loader2, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 const MAX_PPTX_BYTES = 25 * 1024 * 1024;
@@ -17,8 +18,37 @@ const MAX_PPTX_BYTES = 25 * 1024 * 1024;
 interface PptxTemplateSelectorProps {
   courseId: string;
   selectedTemplateId?: string;
+  aspectRatio?: SlideAspectRatio;
   disabled?: boolean;
   onSelectTemplate: (template: SlideTemplate | null) => void;
+}
+
+function formatRatioBadge(width: number, height: number): string {
+  if (height > width && width > 0) {
+    return height / width >= 1.5 ? "9:16" : "4:5";
+  }
+  return "16:9";
+}
+
+function formatBackgroundTypeLabel(type?: string | null): string | null {
+  switch ((type || "").toUpperCase()) {
+    case "SOLID":
+      return "Solid";
+    case "GRADIENT":
+      return "Gradient";
+    case "PICTURE":
+      return "Image";
+    case "PATTERN":
+      return "Pattern";
+    case "THEME":
+      return "Theme";
+    case "ARTWORK":
+      return "Artwork";
+    case "MASTER_LAYOUT":
+      return "Master";
+    default:
+      return null;
+  }
 }
 
 function extractApiError(error: unknown, fallback: string): string {
@@ -36,10 +66,14 @@ function extractApiError(error: unknown, fallback: string): string {
 export function PptxTemplateSelector({
   courseId,
   selectedTemplateId,
+  aspectRatio = "LANDSCAPE_16_9",
   disabled,
   onSelectTemplate,
 }: PptxTemplateSelectorProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const previewCacheRef = useRef<Map<string, string>>(new Map());
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [backgroundsOpen, setBackgroundsOpen] = useState(true);
   const enabled = !shouldUseMockMediaAdapter() && /^\d+$/.test(courseId);
 
   const { data: templates = [], isLoading } = useSlideTemplatesQuery(courseId, enabled);
@@ -47,6 +81,51 @@ export function PptxTemplateSelector({
   const deleteMutation = useDeleteSlideTemplateMutation();
 
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) ?? null;
+
+  useEffect(() => {
+    const cache = previewCacheRef.current;
+    return () => {
+      if (typeof URL.revokeObjectURL === "function") {
+        cache.forEach((url) => URL.revokeObjectURL(url));
+      }
+      cache.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedTemplate || !backgroundsOpen || selectedTemplate.layouts.length === 0) {
+      return;
+    }
+    if (
+      typeof URL.createObjectURL !== "function" ||
+      typeof slideStudioApi.fetchTemplateLayoutPreview !== "function"
+    ) {
+      return;
+    }
+    let cancelled = false;
+    selectedTemplate.layouts.forEach((layout) => {
+      const cacheKey = `${selectedTemplate.id}::${layout.key}`;
+      const cached = previewCacheRef.current.get(cacheKey);
+      if (cached) {
+        setPreviewUrls((prev) => (prev[cacheKey] === cached ? prev : { ...prev, [cacheKey]: cached }));
+        return;
+      }
+      void slideStudioApi
+        .fetchTemplateLayoutPreview(selectedTemplate.id, layout.key)
+        .then((blob) => {
+          if (cancelled || !blob || blob.size === 0) return;
+          const objectUrl = URL.createObjectURL(blob);
+          previewCacheRef.current.set(cacheKey, objectUrl);
+          setPreviewUrls((prev) => ({ ...prev, [cacheKey]: objectUrl }));
+        })
+        .catch(() => {
+          // ignore individual layout preview failure
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTemplate, backgroundsOpen]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -133,7 +212,13 @@ export function PptxTemplateSelector({
                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
             )}
           >
-            <span>Default Clean 16:9 Theme</span>
+            <span>
+              {aspectRatio === "PORTRAIT_9_16"
+                ? "Default Clean 9:16 Mobile Theme"
+                : aspectRatio === "PORTRAIT_4_5"
+                  ? "Default Clean 4:5 Portrait Theme"
+                  : "Default Clean 16:9 Theme"}
+            </span>
             {!selectedTemplateId ? <Check className="h-3.5 w-3.5 text-blue-600" /> : null}
           </button>
 
@@ -157,6 +242,9 @@ export function PptxTemplateSelector({
                 >
                   <p className="truncate text-xs font-medium text-slate-900">{tpl.name}</p>
                   <div className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-500">
+                    <span className="rounded bg-slate-100 px-1 py-0.2 font-semibold text-slate-700">
+                      {formatRatioBadge(tpl.pageWidth, tpl.pageHeight)}
+                    </span>
                     <span>
                       {tpl.pageWidth}×{tpl.pageHeight}
                     </span>
@@ -193,15 +281,71 @@ export function PptxTemplateSelector({
       )}
 
       {selectedTemplate ? (
-        <div className="rounded bg-white px-2.5 py-1.5 text-[11px] text-slate-600">
-          Layouts:{" "}
-          <span className="font-mono text-[10px] text-slate-800">
-            {selectedTemplate.layouts
-              .slice(0, 5)
-              .map((l) => l.key)
-              .join(", ")}
-            {selectedTemplate.layouts.length > 5 ? ` +${selectedTemplate.layouts.length - 5}` : ""}
-          </span>
+        <div className="rounded border border-slate-200 bg-white p-2">
+          <button
+            type="button"
+            onClick={() => setBackgroundsOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between text-left text-[11px] font-semibold text-slate-700"
+          >
+            <span>Extracted Backgrounds ({selectedTemplate.layouts.length})</span>
+            {backgroundsOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 text-slate-500" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+            )}
+          </button>
+          {backgroundsOpen ? (
+            <div className="mt-2 grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">
+              {selectedTemplate.layouts.map((layout) => {
+                const cacheKey = `${selectedTemplate.id}::${layout.key}`;
+                const previewUrl = previewUrls[cacheKey];
+                const bgLabel = formatBackgroundTypeLabel(layout.backgroundType);
+                return (
+                  <div
+                    key={layout.key}
+                    className="overflow-hidden rounded border border-slate-200 bg-slate-50"
+                  >
+                    <div
+                      className="relative w-full overflow-hidden border-b border-slate-100"
+                      style={{
+                        aspectRatio: `${selectedTemplate.pageWidth || 960} / ${selectedTemplate.pageHeight || 540}`,
+                        backgroundColor: selectedTemplate.themePalette.backgroundColor || "#F8FAFC",
+                      }}
+                    >
+                      {previewUrl ? (
+                        <img
+                          src={previewUrl}
+                          alt={`${layout.name} background preview`}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center px-1 text-center text-[9px] font-medium text-slate-400">
+                          {layout.key}
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-0.5 p-1">
+                      <p className="truncate text-[10px] font-semibold text-slate-800">
+                        {layout.name}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {bgLabel ? (
+                          <span className="rounded bg-blue-50 px-1 text-[9px] font-medium text-blue-700">
+                            {bgLabel}
+                          </span>
+                        ) : null}
+                        {layout.recommendedRole && layout.recommendedRole !== "OTHER" ? (
+                          <span className="rounded bg-slate-200/80 px-1 text-[9px] text-slate-700">
+                            {layout.recommendedRole}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -18,7 +18,7 @@ import { formatAssistantReply, formatFieldValue, getFieldLabel } from "./copilot
 import { copilotApi } from "./copilot.api";
 import { CopilotResult } from "./CopilotResult";
 import type {
-  CopilotActionDefinition, CopilotAudioPlanMetadata, CopilotEffectivePolicy, CopilotMessage, CopilotPlanItem, CopilotPlanResponse, CopilotQueryOption, CopilotReview, CopilotReviewStatus,
+  CopilotActionDefinition, CopilotAudioPlanMetadata, CopilotMessage, CopilotPlanItem, CopilotPlanResponse, CopilotQueryOption,
 } from "./copilot.types";
 
 const MAX_PROMPT_LENGTH = 2000;
@@ -59,8 +59,8 @@ function getActionForPlan(
   return route === action.targetRoute ? action : undefined;
 }
 
-type ItemStatus = CopilotReviewStatus;
-type Review = CopilotReview;
+type ItemStatus = "selected" | "excluded" | "creating" | "created" | "failed" | "unconfirmed";
+type Review = Partial<Record<number, ItemStatus>>;
 
 function isReadOnly(status?: ItemStatus) {
   return status === "created" || status === "unconfirmed";
@@ -131,23 +131,19 @@ function ItemProgress({ status }: { status?: ItemStatus }) {
 }
 
 function ActionConfirmation({
-  action, items, review, busy, directCreateEnabled, batchCreateEnabled, hasBatchWarning, omittedItemCount, hiddenItemCount, onConfirm, onSelect, onCreate,
+  action, items, review, busy, hasBatchWarning, omittedItemCount, onConfirm, onSelect, onCreate,
 }: {
   action: CopilotActionDefinition;
   items: CopilotPlanItem[];
   review: Review;
   busy: boolean;
-  directCreateEnabled: boolean;
-  batchCreateEnabled: boolean;
   hasBatchWarning: boolean;
   omittedItemCount: number;
-  hiddenItemCount: number;
   onConfirm: (item: CopilotPlanItem) => void;
   onSelect: (index: number, checked: boolean) => void;
   onCreate: (indices: number[]) => void;
 }) {
   const batch = items.length > 1;
-  const selectableBatch = batch && directCreateEnabled && batchCreateEnabled && !!action.executeCreate;
   const ready = (index: number) => !items[index].missingFields.length && !!action.executeCreate;
   const selected = items.flatMap((_, index) =>
     ready(index) && (!review[index] || review[index] === "selected") ? [index] : []);
@@ -160,9 +156,6 @@ function ActionConfirmation({
       {hasBatchWarning && (
         <p className="text-sm text-muted-foreground">Some details or items were skipped. Review this list before creating.</p>
       )}
-      {hiddenItemCount > 0 && (
-        <p className="text-sm text-muted-foreground">Additional items are unavailable while batch creation is disabled.</p>
-      )}
       {omittedItemCount > 0 && (
         <p className="text-sm text-muted-foreground">{omittedItemCount} requested {omittedItemCount === 1 ? "item was" : "items were"} omitted because it could not be prepared. Review your request before creating.</p>
       )}
@@ -170,23 +163,18 @@ function ActionConfirmation({
         <ol className="divide-y">
           {items.map((item, index) => (
             <li key={index} className="space-y-2 py-3">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                {selectableBatch && <input type="checkbox" aria-label={`Item ${index + 1}`} className="size-4 accent-primary"
-                  checked={selected.includes(index) || index === current}
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" className="size-4 accent-primary" checked={selected.includes(index) || index === current}
                   disabled={busy || !ready(index) || isReadOnly(review[index]) || review[index] === "failed"}
-                  onChange={event => onSelect(index, event.target.checked)} />}
+                  onChange={event => onSelect(index, event.target.checked)} />
                 Item {index + 1}
-              </div>
+              </label>
               <ProposedFields item={item} action={action} />
               <ItemProgress status={review[index]} />
               {!isReadOnly(review[index]) && (
                 <div className="flex justify-center">
                   <Button type="button" variant="outline" size="sm" className="h-10" disabled={busy}
-                    onClick={() => onConfirm(item)}>{selectableBatch ? "Open in form" : "Open & Prefill Form"}</Button>
-                  {!selectableBatch && directCreateEnabled && action.executeCreate && (
-                    <Button type="button" size="sm" disabled={busy || !ready(index)}
-                      onClick={() => onCreate([index])}>Create Now</Button>
-                  )}
+                    onClick={() => onConfirm(item)}>Open in form</Button>
                 </div>
               )}
             </li>
@@ -204,7 +192,7 @@ function ActionConfirmation({
             {action.openMode === "navigate" ? "Go to page" : "Open & Prefill Form"}
           </Button>
         )}
-        {directCreateEnabled && action.executeCreate && !readOnly && (!batch || selectableBatch) && (batch || !failed.length) && (
+        {action.executeCreate && !readOnly && (batch || !failed.length) && (
           <Button type="button" size="sm" className="h-10" disabled={busy || !selected.length}
             onClick={() => onCreate(selected)}>
             {!batch ? "Create Now" : current >= 0
@@ -212,7 +200,7 @@ function ActionConfirmation({
               : `Create Selected (${selected.length})`}
           </Button>
         )}
-        {directCreateEnabled && (!batch || selectableBatch) && failed.length > 0 && (
+        {failed.length > 0 && (
           <Button type="button" size="sm" className="h-10" disabled={busy} onClick={() => onCreate(failed)}>
             Retry Failed
           </Button>
@@ -231,19 +219,16 @@ function RequiredFieldHint({ labels }: { labels?: readonly string[] }) {
   );
 }
 
-export function AiCopilotDrawer({ queries = [], effectivePolicy }: {
-  queries?: CopilotQueryOption[];
-  effectivePolicy?: CopilotEffectivePolicy;
-}) {
+export function AiCopilotDrawer({ queries = [] }: { queries?: CopilotQueryOption[] }) {
   const { hasPermission, hasGlobalPermission, user, access, isAccessError } = usePermissions();
-  const { open, setOpen, clearMessages, setPendingDraft } = useCopilot();
+  const { setOpen, clearMessages, setPendingDraft } = useCopilot();
   const scopes = access?.permissionScopes ?? {};
   const menuRoutes = new Set(access?.menuGroups?.flatMap(group => group.modules
     .filter(item => !item.requiredPermissionCode || hasPermission(item.requiredPermissionCode))
-    .map(item => item.url)
-    .filter((url): url is string => typeof url === "string" && url.trim().length > 0)));
+    .map(item => item.url)));
   // Refreshes can reorder permission lists and menus without changing what the user can do.
   const session = JSON.stringify([
+    user?.email,
     (access?.roleAssignments ?? []).map(role => JSON.stringify([role.roleCode, role.scopeType, role.departmentId])).sort(),
     [...(access?.permissionCodes ?? [])].sort(),
     [...(access?.globalPermissionCodes ?? [])].sort(),
@@ -253,52 +238,27 @@ export function AiCopilotDrawer({ queries = [], effectivePolicy }: {
       return [code, global, [...departmentIds].sort((a, b) => a - b)];
     }),
     [...menuRoutes].sort(),
+    isAccessError,
   ]);
   const previousSession = useRef(session);
-  const previousIdentity = useRef(user?.email);
-  const previousAccessReady = useRef(!!access && !isAccessError);
-  const accessReady = !!access && !isAccessError;
-  const allowedActions = getAllowedCopilotActions(hasPermission)
-    .filter(({ id }) => !effectivePolicy || (effectivePolicy.enabled && effectivePolicy.allowedActionIds.includes(id)));
-  const availableQueries = effectivePolicy ? effectivePolicy.queries : queries;
-  const policyDisabled = effectivePolicy?.enabled === false;
-  const allowed = accessReady && !policyDisabled && (allowedActions.length > 0 || availableQueries.length > 0);
-  const policyKey = effectivePolicy ? JSON.stringify([
-    effectivePolicy.enabled, effectivePolicy.voiceEnabled, effectivePolicy.directCreateEnabled,
-    effectivePolicy.batchCreateEnabled, [...effectivePolicy.allowedActionIds].sort(),
-    effectivePolicy.queries.map(query => query.id ?? "").sort(),
-  ]) : "default";
+  const allowedActions = getAllowedCopilotActions(hasPermission);
+  const allowed = !isAccessError && (allowedActions.length > 0 || queries.length > 0);
 
   useLayoutEffect(() => {
-    const identityChanged = !isAccessError && !!previousIdentity.current && previousIdentity.current !== user?.email;
-    const accessChanged = accessReady && previousAccessReady.current && previousSession.current !== session;
-    if (identityChanged || accessChanged) {
+    if (!allowed || previousSession.current !== session) {
       setOpen(false);
       clearMessages();
       setPendingDraft(null);
-    } else if (!allowed && !policyDisabled) {
-      setOpen(false);
-      setPendingDraft(null);
-    } else if (policyDisabled) {
-      setPendingDraft(null);
     }
-    if (accessReady) {
-      previousSession.current = session;
-      previousIdentity.current = user?.email;
-      previousAccessReady.current = true;
-    }
+    previousSession.current = session;
+  }, [allowed, session, setOpen, clearMessages, setPendingDraft]);
 
-  }, [accessReady, allowed, policyDisabled, session, user?.email, isAccessError, setOpen, clearMessages, setPendingDraft]);
-
-  return allowed || (policyDisabled && open && !isAccessError)
-    ? <CopilotConversation key={JSON.stringify([user?.email, session, policyKey])} allowedActions={allowedActions} menuRoutes={menuRoutes}
-      queries={policyDisabled ? [] : availableQueries} effectivePolicy={effectivePolicy}
-      hasPermission={hasPermission} hasGlobalPermission={hasGlobalPermission} /> : null;
+  return allowed ? <CopilotConversation key={session} allowedActions={allowedActions} menuRoutes={menuRoutes}
+    queries={queries} hasPermission={hasPermission} hasGlobalPermission={hasGlobalPermission} /> : null;
 }
 
-function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePolicy, hasPermission, hasGlobalPermission }: {
+function CopilotConversation({ allowedActions, menuRoutes, queries, hasPermission, hasGlobalPermission }: {
   queries: CopilotQueryOption[];
-  effectivePolicy?: CopilotEffectivePolicy;
   allowedActions: readonly CopilotActionDefinition[];
   menuRoutes: ReadonlySet<string>;
   hasPermission: (code: string) => boolean;
@@ -309,9 +269,9 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
     sessions, activeSessionId, createSession, selectSession, deleteSession, registerSessionChangeHandler,
   } = useCopilot();
   const queryClient = useQueryClient();
+  // The sheet unmounts on close. Keep the outcomes with the conversation for safe reopening.
+  const [reviews, setReviews] = useState<Record<string, Review>>({});
   const [creating, setCreating] = useState(false);
-  const [creatingItem, setCreatingItem] = useState<{ id: string; index: number } | null>(null);
-  const [freshQueryErrors, setFreshQueryErrors] = useState<Set<string>>(new Set());
   const creation = useRef<symbol | null>(null);
   const canNavigate = (route: string) => menuRoutes.has(route);
   const { pathname } = useLocation();
@@ -355,7 +315,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
   function planMetadata(message?: string): CopilotAudioPlanMetadata {
     const fromQueryExample = queries.some(query => query.example === message);
     const actionIds = fromQueryExample ? [] : allowedActions.map(({ id }) => id);
-    if (!effectivePolicy || effectivePolicy.allowedActionIds.includes("QUERY_DATA")) actionIds.push("QUERY_DATA");
+    actionIds.push("QUERY_DATA");
     return {
       currentRoute: pathname.slice(0, 300),
       allowedActionIds: actionIds,
@@ -393,12 +353,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
       const plan = await run(controller.signal);
       if (controller.signal.aborted || request.current !== id) return;
       const transcript = plan.transcript.trim();
-      const queryError = plan.actionId === "QUERY_DATA" && plan.status === "ANSWER" && !plan.result;
-      const notice = "Could not retrieve the requested data. Please try again.";
-      const reply = queryError
-        ? newMessage("assistant", notice, { ...plan, assistantMessage: notice })
-        : newMessage("assistant", formatAssistantReply(plan, message ?? transcript), plan);
-      if (queryError) setFreshQueryErrors(previous => new Set(previous).add(reply.id));
+      const reply = newMessage("assistant", formatAssistantReply(plan, message ?? transcript), plan);
       const turns = !message && transcript ? [newMessage("user", transcript), reply] : [reply];
       setMessages((previous) => [...previous, ...turns]);
     } catch {
@@ -444,11 +399,10 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
     creation.current = null;
     setPlanning(false);
     setCreating(false);
-    setCreatingItem(null);
-    setFreshQueryErrors(new Set());
     setPrompt("");
     setVoiceError(null);
     setStarterActionId(null);
+    setReviews({});
     clearRecordingRef.current();
   }), [registerSessionChangeHandler, cancelPlannerWork]);
   useEffect(() => () => {
@@ -459,11 +413,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
   const recording = recorder.status === "recording";
   const startingRecording = recordingStart !== null;
   const showingRecordingControls = recording || startingRecording;
-  const enabled = effectivePolicy?.enabled ?? true;
-  const voiceEnabled = enabled && (effectivePolicy?.voiceEnabled ?? true);
-  const directCreateEnabled = enabled && (effectivePolicy?.directCreateEnabled ?? true);
-  const batchCreateEnabled = enabled && (effectivePolicy?.batchCreateEnabled ?? true);
-  const canSend = enabled && !planning && !showingRecordingControls && Boolean(prompt.trim());
+  const canSend = !planning && !showingRecordingControls && Boolean(prompt.trim());
 
   useEffect(() => {
     if (open && showingRecordingControls !== wasRecording.current) {
@@ -484,7 +434,6 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
   }
 
   async function startVoiceRecording() {
-    if (!voiceEnabled) return;
     setVoiceError(null);
     recordingStopIntent.current = "plan";
     const requestId = Symbol();
@@ -510,6 +459,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
   function clearChat() {
     creation.current = null;
     setCreating(false);
+    setReviews({});
     setStarterActionId(null);
     cancelPlannerWork();
     setPrompt("");
@@ -533,12 +483,11 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
   }
 
   function updateReview(id: string, index: number, status: ItemStatus) {
-    setMessages(previous => previous.map(message => message.id === id
-      ? { ...message, review: { ...message.review, [index]: status } } : message));
+    setReviews(previous => ({ ...previous, [id]: { ...previous[id], [index]: status } }));
   }
 
   async function createItems(id: string, action: CopilotActionDefinition, items: CopilotPlanItem[], indices: number[]) {
-    if (!directCreateEnabled || (indices.length > 1 && !batchCreateEnabled) || creation.current || !action.executeCreate || !hasPermission(action.requiredPermission) || !allowedActions.some(({ id }) => id === action.id)) return;
+    if (creation.current || !action.executeCreate || !hasPermission(action.requiredPermission)) return;
     const token = Symbol();
     creation.current = token;
     const isActive = () => creation.current === token && hasPermission(action.requiredPermission);
@@ -549,26 +498,23 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
         // A session change unmounts the conversation. Never start the next write in a new session.
         if (!isActive()) break;
         const item = items[index];
-        if (item.missingFields.length || isReadOnly(messages.find(message => message.id === id)?.review?.[index])) continue;
-        // Persist uncertainty before the write so a policy refresh cannot make it retryable.
-        setCreatingItem({ id, index });
-        updateReview(id, index, "unconfirmed");
+        if (item.missingFields.length || isReadOnly(reviews[id]?.[index])) continue;
+        updateReview(id, index, "creating");
         try {
           await action.executeCreate(item.fields, { hasGlobalPermission, isActive });
           refresh = true;
-          updateReview(id, index, "created");
+          if (creation.current === token) updateReview(id, index, "created");
         } catch (error) {
           // The server may have committed before the connection was lost. Never retry blindly.
           const uncertain = isUnconfirmed(error);
           if (uncertain) refresh = true;
-          updateReview(id, index, uncertain ? "unconfirmed" : "failed");
+          if (creation.current === token) updateReview(id, index, uncertain ? "unconfirmed" : "failed");
         }
       }
     } finally {
       if (creation.current === token) {
         creation.current = null;
         setCreating(false);
-        setCreatingItem(null);
       }
       // Refresh once per run. Refetch failures must never make successful writes retryable.
       if (refresh) {
@@ -580,7 +526,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
 
   function confirmPlan(plan: CopilotPlanResponse) {
     const action = getActionForPlan(plan, allowedActions, canNavigate);
-    if (!enabled || !action || !plan.targetRoute || creation.current || !hasPermission(action.requiredPermission)) return;
+    if (!action || !plan.targetRoute || creation.current || !hasPermission(action.requiredPermission)) return;
 
     if (action.openMode !== "navigate") {
       setPendingDraft({
@@ -635,12 +581,12 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
               {expanded ? <Minimize2 aria-hidden="true" className="size-4" /> : <Maximize2 aria-hidden="true" className="size-4" />}
             </Button>
             <Button type="button" variant="ghost" size={expanded ? "sm" : "icon"} className={expanded ? "h-9 gap-1.5" : "size-9"}
-              title="New chat" disabled={!enabled} onClick={startNewChat}>
+              title="New chat" onClick={startNewChat}>
               <SquarePen aria-hidden="true" className="size-4" />
               <span className={expanded ? "inline" : "sr-only"}>New chat</span>
             </Button>
             <Button type="button" variant="ghost" size={expanded ? "sm" : "icon"} className={expanded ? "h-9 gap-1.5" : "size-9"}
-              title="Sessions" disabled={!enabled} aria-expanded={sessionsOpen} onClick={() => setSessionsOpen(value => !value)}>
+              title="Sessions" aria-expanded={sessionsOpen} onClick={() => setSessionsOpen(value => !value)}>
               <History aria-hidden="true" className="size-4" />
               <span className={expanded ? "inline" : "sr-only"}>Sessions</span>
             </Button>
@@ -648,7 +594,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
               type="button" variant="ghost" size={expanded ? "sm" : "icon"}
               className={expanded ? "h-9 gap-1.5 text-muted-foreground" : "size-9 text-muted-foreground"}
               title="Clear chat"
-              disabled={!enabled || (!messages.length && !prompt && !planning && !showingRecordingControls)}
+              disabled={!messages.length && !prompt && !planning && !showingRecordingControls}
               onClick={clearChat}
             >
               <Trash2 aria-hidden="true" className="size-4" />
@@ -660,7 +606,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
               </Button>
             </SheetClose>
           </div>
-          {enabled && sessionsOpen && <div role="group" aria-label="Chat sessions" className="absolute right-14 top-14 z-50 max-h-64 w-72 overflow-y-auto rounded-md border bg-popover p-2 shadow-md">
+          {sessionsOpen && <div role="group" aria-label="Chat sessions" className="absolute right-14 top-14 z-50 max-h-64 w-72 overflow-y-auto rounded-md border bg-popover p-2 shadow-md">
             {sessions.map(session => <div key={session.id} className="flex items-center gap-1">
               <Button type="button" variant={session.id === activeSessionId ? "secondary" : "ghost"}
                 className="min-w-0 flex-1 justify-start truncate" aria-current={session.id === activeSessionId ? "true" : undefined}
@@ -672,8 +618,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
         </SheetHeader>
 
         <div ref={conversationRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-          {!enabled && <p role="status" className="text-sm text-muted-foreground">AI Copilot is currently disabled by your administrator.</p>}
-          {enabled && messages.length === 0 && !planning && (
+          {messages.length === 0 && !planning && (
             <div className="space-y-3">
               {queries.length > 0 && (
                 <div className="space-y-2 border-b pb-4">
@@ -710,20 +655,9 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
             </div>
           )}
           <div role="log" aria-label="Conversation" className="space-y-3">
-            {enabled && messages.map(({ id, role, content, plan, review }) => {
-              if (plan?.actionId === "QUERY_DATA" && plan.status === "ANSWER") {
-                if (!plan.result && freshQueryErrors.has(id)) {
-                  return <p key={id} className="text-sm text-muted-foreground">Could not retrieve the requested data. Please try again.</p>;
-                }
-                const source = plan.result?.queryId;
-                if (!source || !queries.some(query => query.id === source)
-                  || (effectivePolicy && !effectivePolicy.allowedActionIds.includes("QUERY_DATA"))) return null;
-              }
-              if (plan?.actionId && plan.actionId !== "QUERY_DATA" && effectivePolicy
-                && !effectivePolicy.allowedActionIds.includes(plan.actionId)) return null;
+            {messages.map(({ id, role, content, plan }) => {
               const action = plan ? getActionForPlan(plan, allowedActions, canNavigate) : undefined;
-              const proposedItems = plan && action ? reviewItems(plan, action) : [];
-              const items = batchCreateEnabled ? proposedItems : proposedItems.slice(0, 1);
+              const items = plan && action ? reviewItems(plan, action) : [];
               const clarification = plan?.status === "NEED_CLARIFICATION"
                 ? allowedActions.find(({ id: actionId }) => actionId === plan.actionId)
                 : undefined;
@@ -738,11 +672,9 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
                   {clarification && <RequiredFieldHint labels={clarification.requiredFieldLabels} />}
                   {plan && action && (
                     <ActionConfirmation
-                      action={action} items={items} review={creatingItem?.id === id ? { ...review, [creatingItem.index]: "creating" } : review ?? {}} busy={creating}
-                      directCreateEnabled={directCreateEnabled} batchCreateEnabled={batchCreateEnabled}
+                      action={action} items={items} review={reviews[id] ?? {}} busy={creating}
                       hasBatchWarning={items.length > 1 && plan.warnings.length > items[0].warnings.length}
                       omittedItemCount={plan.omittedItemCount ?? 0}
-                      hiddenItemCount={proposedItems.length - items.length}
                       onConfirm={item => confirmPlan({ ...plan, fields: item.fields })}
                       onSelect={(index, checked) => updateReview(id, index, checked ? "selected" : "excluded")}
                       onCreate={indices => void createItems(id, action, items, indices)}
@@ -765,7 +697,6 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
             aria-label="Message"
             placeholder="Ask Copilot…"
             value={prompt}
-            disabled={!enabled}
             maxLength={MAX_PROMPT_LENGTH}
             className="max-h-32 min-h-16 resize-none"
             onChange={(event) => {
@@ -780,8 +711,8 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
             }}
           />
           {(recorder.error || voiceError) && <p role="alert" className="text-sm text-destructive">{recorder.error?.message ?? voiceError}</p>}
-          {voiceEnabled && !recorder.isSupported && <p className="text-xs text-muted-foreground">Voice recording is unavailable in this browser.</p>}
-          {voiceEnabled && !showingRecordingControls && <label className="flex items-center gap-2 text-xs text-muted-foreground">Auto-stop
+          {!recorder.isSupported && <p className="text-xs text-muted-foreground">Voice recording is unavailable in this browser.</p>}
+          {!showingRecordingControls && <label className="flex items-center gap-2 text-xs text-muted-foreground">Auto-stop
             <select aria-label="Recording auto-stop duration" className="rounded border bg-background px-2 py-1 text-foreground"
               value={voiceDuration} onChange={event => { const seconds = Number(event.target.value); setVoiceDuration(seconds); localStorage.setItem(VOICE_DURATION_KEY, String(seconds)); }}>
               {VOICE_DURATIONS.map(seconds => <option key={seconds} value={seconds}>{seconds}s</option>)}
@@ -799,7 +730,7 @@ function CopilotConversation({ allowedActions, menuRoutes, queries, effectivePol
             {recording && <Button type="button" size="icon" className="size-10 shrink-0 rounded-full bg-blue-600 text-white hover:bg-blue-700" aria-label="Send recording now" onClick={() => { recordingStopIntent.current = "plan"; recorder.stopRecording(); }}><Send aria-hidden="true" /></Button>}
           </div>}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {voiceEnabled && !showingRecordingControls && (
+            {!showingRecordingControls && (
               <Button
                 ref={recordRef}
                 type="button" variant="outline" size="sm" className="h-11 sm:h-9"

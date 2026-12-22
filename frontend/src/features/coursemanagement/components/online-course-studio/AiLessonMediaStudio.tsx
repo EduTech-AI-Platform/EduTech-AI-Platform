@@ -1,6 +1,10 @@
 import { isPromptVideoJob, type LessonMediaJob } from "@/features/coursemanagement/types/lesson-media.types";
 import { useSlideGenerationQueue } from "@/features/coursemanagement/context/SlideGenerationQueueContext";
-import type { NarrationLanguage, OutlineUsageMode } from "@/features/coursemanagement/types/slide-studio.types";
+import type {
+  NarrationLanguage,
+  OutlineUsageMode,
+  SlideAspectRatio,
+} from "@/features/coursemanagement/types/slide-studio.types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { onlineCourseKeys } from "@/features/coursemanagement/hooks/useOnlineCourses";
 import {
@@ -169,9 +173,30 @@ export function AiLessonMediaStudio({
     queryFn: () => lessonMediaApi.getSavedSlideDeck(courseId, lessonId), enabled: needsSavedDeck});
   const mediaJob = needsSavedDeck ? savedDeck.data : freestyle && !latestIsPrompt ? null : latestJob;
   const canEditSlides = !videoStudio;
-  const promptMutation = usePromptVideoMutation(courseId, lessonId);
-  const generateMutation = useGenerateAiSlidesMutation();
   const { trackJobs } = useSlideGenerationQueue();
+  const trackVideoJob = (videoJob: LessonMediaJob) => {
+    trackJobs([
+      {
+        jobId: videoJob.id,
+        kind: "VIDEO",
+        courseId,
+        lessonId,
+        lessonTitle: initialTopic || videoJob.topicPrompt || "Lesson video",
+        step: videoJob.step,
+        stage: videoJob.stage,
+        status: videoJob.status,
+        progressPercent: videoJob.progressPercent,
+        statusMessage: videoJob.statusMessage,
+        errorMessage: videoJob.errorMessage,
+        videoDurationSeconds: videoJob.videoDurationSeconds,
+        updatedAt: videoJob.updatedAt,
+      },
+    ]);
+  };
+  const promptMutation = usePromptVideoMutation(courseId, lessonId, {
+    onEnqueued: (queuedJob) => trackVideoJob(queuedJob),
+  });
+  const generateMutation = useGenerateAiSlidesMutation();
   const updateDeckMutation = useUpdateDeckSlidesMutation();
   const exportImagesMutation = useExportSlideImagesMutation();
   const composeMutation = useComposeLessonVideoMutation();
@@ -219,6 +244,7 @@ export function AiLessonMediaStudio({
   );
   const [customPrompt, setCustomPrompt] = useState("");
   const [narrationLanguage, setNarrationLanguage] = useState<NarrationLanguage | "">("");
+  const [aspectRatio, setAspectRatio] = useState<SlideAspectRatio>("LANDSCAPE_16_9");
   const [slideCount, setSlideCount] = useState(4);
   const [templateSelection, setTemplateSelection] = useState<string | null>();
   const [outlineSelection, setOutlineSelection] = useState<string | null>();
@@ -394,6 +420,7 @@ export function AiLessonMediaStudio({
         inputType: "SYSTEM_SLIDES",
         customPrompt: customPrompt.trim() || undefined,
         narrationLanguage: narrationLanguage || undefined,
+        aspectRatio,
         templateId: selectedTemplateId,
         outlineId: selectedOutlineId,
         outlineOverrideText: outlineOverrideText.trim() || undefined,
@@ -533,7 +560,9 @@ export function AiLessonMediaStudio({
         voiceId,
         topicPrompt,
         objectives,
+        onEnqueued: trackVideoJob,
       });
+      trackVideoJob(job);
       acceptJob(job);
       setStageMode("video");
       if (shouldUseMockMediaAdapter() || job.syncStatus === "SYNCED") await onApplyToLesson({
@@ -558,6 +587,9 @@ export function AiLessonMediaStudio({
     setPreviewVideoUrl(undefined);
     try {
       const job = await promptMutation.mutateAsync(action);
+      if (action.type !== "feedback") {
+        trackVideoJob(job);
+      }
       if (job.status !== "SUCCEEDED") return true;
       setStageMode("video");
       if (shouldUseMockMediaAdapter() || job.syncStatus === "SYNCED") await onApplyToLesson({
@@ -595,7 +627,9 @@ export function AiLessonMediaStudio({
         slideIds: selectedSlideIds,
         voiceId,
         slides: activeSlides,
+        onEnqueued: trackVideoJob,
       });
+      trackVideoJob(job);
       acceptJob(job);
       if (shouldUseMockMediaAdapter() || job.syncStatus === "SYNCED") await onApplyToLesson({
         slides: job.slideDeck,
@@ -1183,15 +1217,68 @@ export function AiLessonMediaStudio({
           <StudioCollapsibleSection
             title="PPTX Template"
             icon={<LayoutTemplate className="h-3.5 w-3.5 text-blue-600" />}
-            badge={selectedTemplateId ? "Custom" : "Default 16:9"}
+            badge={
+              selectedTemplateId
+                ? "Custom"
+                : aspectRatio === "PORTRAIT_9_16"
+                  ? "Default 9:16"
+                  : aspectRatio === "PORTRAIT_4_5"
+                    ? "Default 4:5"
+                    : "Default 16:9"
+            }
             open={openSections.template}
             onToggle={() => toggleSection("template")}
           >
+            <div className="mb-2.5 space-y-1">
+              <Label className="text-[11px] font-medium text-slate-600">
+                Slide Orientation / Aspect Ratio
+              </Label>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  { value: "LANDSCAPE_16_9", label: "16:9 Ngang" },
+                  { value: "PORTRAIT_9_16", label: "9:16 Dọc" },
+                  { value: "PORTRAIT_4_5", label: "4:5 Dọc" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setAspectRatio(opt.value);
+                      if (selectedTemplateId) {
+                        setTemplateSelection(null);
+                      }
+                    }}
+                    className={cn(
+                      "rounded border px-1.5 py-1 text-[11px] font-medium transition-colors",
+                      aspectRatio === opt.value
+                        ? "border-blue-600 bg-blue-50 text-blue-900"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <PptxTemplateSelector
               courseId={courseId}
               selectedTemplateId={selectedTemplateId}
+              aspectRatio={aspectRatio}
               disabled={busy}
-              onSelectTemplate={(tpl) => setTemplateSelection(tpl?.id ?? null)}
+              onSelectTemplate={(tpl) => {
+                setTemplateSelection(tpl?.id ?? null);
+                if (tpl) {
+                  const isPort = tpl.pageHeight > tpl.pageWidth;
+                  setAspectRatio(
+                    isPort
+                      ? tpl.pageHeight / tpl.pageWidth >= 1.5
+                        ? "PORTRAIT_9_16"
+                        : "PORTRAIT_4_5"
+                      : "LANDSCAPE_16_9",
+                  );
+                }
+              }}
             />
           </StudioCollapsibleSection>
 

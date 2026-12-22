@@ -405,6 +405,7 @@ export function useGenerateAiSlidesMutation() {
       outlineId?: string;
       outlineOverrideText?: string;
       outlineMode?: import("@/features/coursemanagement/types/slide-studio.types").OutlineUsageMode;
+      aspectRatio?: import("@/features/coursemanagement/types/slide-studio.types").SlideAspectRatio;
       slideCount?: number;
       voiceId?: string;
       useKnowledgeBase?: boolean;
@@ -497,13 +498,27 @@ export type PromptVideoAction =
 
 export const promptPlanQueryKey = (planId: string) => ["prompt-video-plan", planId];
 
-export function usePromptVideoMutation(courseId: string, lessonId: string) {
+export function usePromptVideoMutation(
+  courseId: string,
+  lessonId: string,
+  options?: {
+    onEnqueued?: (
+      job: import("@/features/coursemanagement/types/lesson-media.types").LessonMediaJob,
+      action: PromptVideoAction,
+    ) => void;
+  },
+) {
   const queryClient = useQueryClient();
   const key = onlineCourseKeys.mediaJob(courseId, lessonId);
   return useMutation({
     mutationFn: (action: PromptVideoAction) => {
+      let notifiedEnqueued = false;
       const onProgress: Parameters<typeof lessonMediaApi.generatePromptVideo>[0]["onProgress"] = job => {
         queryClient.setQueryData(key, job);
+        if (!notifiedEnqueued && action.type !== "feedback") {
+          notifiedEnqueued = true;
+          options?.onEnqueued?.(job, action);
+        }
       };
       switch (action.type) {
         case "generate":
@@ -548,7 +563,21 @@ export function useComposeLessonVideoMutation() {
       voiceId: string;
       topicPrompt?: string;
       objectives?: string;
-    }) => lessonMediaApi.composeLectureVideo({...params,onProgress: job => queryClient.setQueryData(onlineCourseKeys.mediaJob(params.courseId,params.lessonId),job)}),
+      onEnqueued?: (job: import("@/features/coursemanagement/types/lesson-media.types").LessonMediaJob) => void;
+    }) => {
+      const { onEnqueued, ...apiParams } = params;
+      let notifiedEnqueued = false;
+      return lessonMediaApi.composeLectureVideo({
+        ...apiParams,
+        onProgress: job => {
+          queryClient.setQueryData(onlineCourseKeys.mediaJob(params.courseId, params.lessonId), job);
+          if (!notifiedEnqueued) {
+            notifiedEnqueued = true;
+            onEnqueued?.(job);
+          }
+        },
+      });
+    },
     onSuccess: (data, vars) => {
       queryClient.setQueryData(onlineCourseKeys.mediaJob(vars.courseId,vars.lessonId),data);
       queryClient.invalidateQueries({queryKey: onlineCourseKeys.all});
@@ -570,7 +599,21 @@ export function useRegenerateSlidesMutation() {
       slideIds: string[];
       voiceId: string;
       slides?: OnlineSlideItem[];
-    }) => lessonMediaApi.regenerateSlides({...params,onProgress: job => queryClient.setQueryData(onlineCourseKeys.mediaJob(params.courseId,params.lessonId),job)}),
+      onEnqueued?: (job: import("@/features/coursemanagement/types/lesson-media.types").LessonMediaJob) => void;
+    }) => {
+      const { onEnqueued, ...apiParams } = params;
+      let notifiedEnqueued = false;
+      return lessonMediaApi.regenerateSlides({
+        ...apiParams,
+        onProgress: job => {
+          queryClient.setQueryData(onlineCourseKeys.mediaJob(params.courseId, params.lessonId), job);
+          if (!notifiedEnqueued) {
+            notifiedEnqueued = true;
+            onEnqueued?.(job);
+          }
+        },
+      });
+    },
     onSuccess: (data, vars) => {
       queryClient.setQueryData(onlineCourseKeys.mediaJob(vars.courseId,vars.lessonId),data);
       queryClient.invalidateQueries({queryKey: onlineCourseKeys.all});

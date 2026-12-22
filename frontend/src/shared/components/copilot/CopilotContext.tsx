@@ -55,7 +55,6 @@ function cleanMessage(message: CopilotMessage): CopilotMessage {
     id: message.id,
     role: message.role,
     content: message.content,
-    ...(message.review ? { review: message.review } : {}),
     ...(plan ? { plan: {
       status: plan.status,
       actionId: plan.actionId,

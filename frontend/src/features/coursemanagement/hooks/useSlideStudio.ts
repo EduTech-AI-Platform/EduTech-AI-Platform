@@ -10,6 +10,7 @@ import type {
   RegenerateSlideInput,
   ReorderSlidesInput,
   ReviewDeckInput,
+  UpdateDeckTemplateInput,
 } from "@/features/coursemanagement/types/slide-studio.types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -245,6 +246,19 @@ export function useReviewDeckMutation(deckId: string, courseId: string, lessonId
   const invalidate = useInvalidateDeck(deckId, courseId, lessonId);
   return useMutation({
     mutationFn: (input: ReviewDeckInput) => slideStudioApi.reviewDeck(deckId, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateDeckTemplateMutation(
+  deckId: string,
+  courseId: string,
+  lessonId: string,
+) {
+  const invalidate = useInvalidateDeck(deckId, courseId, lessonId);
+  return useMutation({
+    mutationFn: (input: UpdateDeckTemplateInput) =>
+      slideStudioApi.updateDeckTemplate(deckId, input),
     onSuccess: invalidate,
   });
 }

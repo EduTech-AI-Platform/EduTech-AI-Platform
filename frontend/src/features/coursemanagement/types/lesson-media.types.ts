@@ -140,6 +140,7 @@ export interface BatchGenerateSlidesPayload {
   templateId?: string;
   sharedOutlineId?: string;
   outlineMode?: OutlineUsageMode;
+  aspectRatio?: import("@/features/coursemanagement/types/slide-studio.types").SlideAspectRatio;
   customPrompt?: string;
   voiceId?: string;
   lessons: BatchSlideLessonItem[];

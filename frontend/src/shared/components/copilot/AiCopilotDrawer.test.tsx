@@ -13,20 +13,9 @@ import { AiCopilotDrawer } from "./AiCopilotDrawer";
 import { CopilotProvider, useCopilot } from "./CopilotContext";
 import { copilotApi } from "./copilot.api";
 import { COPILOT_ACTIONS } from "./copilot-actions";
-import type { CopilotActionDefinition, CopilotEffectivePolicy, CopilotPlanResponse } from "./copilot.types";
+import type { CopilotActionDefinition, CopilotPlanResponse } from "./copilot.types";
 
-const defaultMenuModules = [
-  { url: "/roles", requiredPermissionCode: "ROLE_READ" },
-  { url: "/courses/42", requiredPermissionCode: "COURSE_READ" },
-] as Array<{ url?: string | null; requiredPermissionCode?: string }>;
-const access = vi.hoisted(() => ({
-  granted: new Set(["SKILL_CREATE"]),
-  failed: false,
-  modules: [
-    { url: "/roles", requiredPermissionCode: "ROLE_READ" },
-    { url: "/courses/42", requiredPermissionCode: "COURSE_READ" },
-  ] as Array<{ url?: string | null; requiredPermissionCode?: string }>,
-}));
+const access = vi.hoisted(() => ({ granted: new Set(["SKILL_CREATE"]), failed: false }));
 const hasGlobalPermission = vi.hoisted(() => vi.fn(() => false));
 const navigate = vi.hoisted(() => vi.fn());
 const writeRequest = vi.hoisted(() => ({
@@ -50,7 +39,10 @@ vi.mock("@/shared/hooks/usePermissions", () => ({
     hasGlobalPermission,
     isAccessError: access.failed,
     access: { permissionCodes: [...access.granted], menuGroups: [
-      { modules: access.modules },
+      { modules: [
+        { url: "/roles", requiredPermissionCode: "ROLE_READ" },
+        { url: "/courses/42", requiredPermissionCode: "COURSE_READ" },
+      ] },
     ] },
   }),
 }));
@@ -140,18 +132,13 @@ function mount() {
   return render(<TestApp />);
 }
 
-const fullPolicy: CopilotEffectivePolicy = {
-  enabled: true, voiceEnabled: true, directCreateEnabled: true, batchCreateEnabled: true,
-  allowedActionIds: ["CREATE_SKILL", "CREATE_USER", "QUERY_DATA"], queries: [],
-};
-
-function TestApp({ client = new QueryClient(), policy, userKey }: { client?: QueryClient; policy?: typeof fullPolicy; userKey?: string }) {
+function TestApp({ client = new QueryClient() }: { client?: QueryClient }) {
   return (
     <MemoryRouter initialEntries={["/dashboard"]}>
       <QueryClientProvider client={client}>
-        <CopilotProvider userKey={userKey}>
-          <AiCopilotButton effectivePolicy={policy} />
-          <AiCopilotDrawer effectivePolicy={policy} />
+        <CopilotProvider>
+          <AiCopilotButton />
+          <AiCopilotDrawer />
           <DraftProbe />
           <input aria-label="Outside input" />
           <textarea aria-label="Outside textarea" />
@@ -181,164 +168,8 @@ describe("AI Copilot drawer", () => {
     actionDefinitions.value = null;
     access.granted = new Set(["SKILL_CREATE"]);
     access.failed = false;
-    access.modules = defaultMenuModules.map(item => ({ ...item }));
     recordingElapsedSeconds = 0;
     vi.mocked(useAudioRecorder).mockImplementation(useMockAudioRecorder);
-  });
-
-
-  it("preserves saved history through temporary policy failure and reordered permissions", () => {
-    const key = "copilot.chat.sessions.v1:policy-recovery";
-    localStorage.setItem(key, JSON.stringify([{
-      id: "session", title: "Saved", createdAt: 1, updatedAt: 1,
-      messages: [{ id: "message", role: "user", content: "Saved question" }],
-    }]));
-    const view = render(<TestApp userKey="policy-recovery" policy={fullPolicy} />);
-    view.rerender(<TestApp userKey="policy-recovery" policy={{ ...fullPolicy, enabled: false,
-      allowedActionIds: [], queries: [] }} />);
-    expect(screen.queryByRole("button", { name: "Open AI Copilot" })).not.toBeInTheDocument();
-    view.rerender(<TestApp userKey="policy-recovery" policy={{ ...fullPolicy,
-      allowedActionIds: [...fullPolicy.allowedActionIds].reverse() }} />);
-    expect(openDrawer()).toHaveTextContent("Saved question");
-    view.unmount();
-    localStorage.removeItem(key);
-  });
-
-  it("hides saved query answers after their source is revoked", () => {
-    const key = "copilot.chat.sessions.v1:query-revoked";
-    const query = { id: "skills", title: "Skills", example: "List skills" };
-    const plan = { status: "ANSWER", actionId: "QUERY_DATA", targetRoute: null, openMode: null,
-      transcript: "List skills", assistantMessage: "Sensitive answer", fields: {},
-      missingFields: [], warnings: [], result: { queryId: "skills", title: "Skills", format: "TABLE",
-        columns: ["Name"], rows: [["Sensitive row"]], scoped: false, truncated: false } };
-    localStorage.setItem(key, JSON.stringify([{
-      id: "session", title: "Saved", createdAt: 1, updatedAt: 1,
-      messages: [{ id: "message", role: "assistant", content: "Sensitive answer", plan }],
-    }]));
-    const view = render(<TestApp userKey="query-revoked" policy={{ ...fullPolicy, queries: [query] }} />);
-    openDrawer();
-    expect(screen.getByText("Sensitive row")).toBeInTheDocument();
-    view.rerender(<TestApp userKey="query-revoked" policy={{ ...fullPolicy, queries: [] }} />);
-    expect(screen.queryByText("Sensitive row")).not.toBeInTheDocument();
-    expect(screen.queryByText("Sensitive answer")).not.toBeInTheDocument();
-    view.unmount();
-    localStorage.removeItem(key);
-  });
-
-  it("shows a safe notice for a fresh query error without revealing its response text", async () => {
-    vi.mocked(copilotApi.planText).mockResolvedValue({ ...skillPlan, status: "ANSWER",
-      actionId: "QUERY_DATA", result: null, assistantMessage: "Private upstream detail" });
-    const view = render(<TestApp userKey="fresh-query-error" policy={fullPolicy} />);
-    const dialog = openDrawer();
-    sendText(dialog, "Find data");
-    expect(await within(dialog).findByText("Could not retrieve the requested data. Please try again.")).toBeInTheDocument();
-    expect(within(dialog).queryByText("Private upstream detail")).not.toBeInTheDocument();
-    view.unmount();
-    localStorage.removeItem("copilot.chat.sessions.v1:fresh-query-error");
-  });
-
-  it("hides legacy query answers without a verifiable source", () => {
-    const key = "copilot.chat.sessions.v1:legacy-query";
-    const plan = { status: "ANSWER", actionId: "QUERY_DATA", result: {
-      title: "Skills", format: "TABLE", columns: ["Name"], rows: [["Legacy secret"]], scoped: false, truncated: false,
-    } };
-    localStorage.setItem(key, JSON.stringify([{
-      id: "session", title: "Saved", createdAt: 1, updatedAt: 1,
-      messages: [{ id: "message", role: "assistant", content: "Legacy secret", plan }],
-    }]));
-    const view = render(<TestApp userKey="legacy-query" policy={fullPolicy} />);
-    openDrawer();
-    expect(screen.queryByText("Legacy secret")).not.toBeInTheDocument();
-    view.unmount();
-    localStorage.removeItem(key);
-  });
-
-  it("hides the trigger and ignores shortcuts when policy is disabled", () => {
-    render(<TestApp policy={{ ...fullPolicy, enabled: false }} />);
-    expect(screen.queryByRole("button", { name: "Open AI Copilot" })).not.toBeInTheDocument();
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(screen.queryByRole("dialog", { name: "AI Copilot" })).not.toBeInTheDocument();
-  });
-
-  it("intersects policy and RBAC for chips and planner requests", async () => {
-    access.granted = new Set(["SKILL_CREATE", "USER_CREATE"]);
-    vi.mocked(copilotApi.planText).mockResolvedValue(skillPlan);
-    render(<TestApp policy={{ ...fullPolicy, allowedActionIds: ["CREATE_SKILL", "QUERY_DATA"] }} />);
-    const dialog = openDrawer();
-    expect(within(dialog).queryByRole("button", { name: "Create User" })).not.toBeInTheDocument();
-    sendText(dialog, "Add skill");
-    expect(copilotApi.planText).toHaveBeenCalledWith(expect.objectContaining({
-      allowedActionIds: ["CREATE_SKILL", "QUERY_DATA"],
-    }), expect.any(AbortSignal));
-  });
-
-  it("hides voice controls when voice is disabled", () => {
-    render(<TestApp policy={{ ...fullPolicy, voiceEnabled: false }} />);
-    const dialog = openDrawer();
-    expect(within(dialog).queryByRole("button", { name: "Record voice" })).not.toBeInTheDocument();
-    expect(within(dialog).queryByLabelText("Recording auto-stop duration")).not.toBeInTheDocument();
-  });
-
-  it.each([
-    { directCreateEnabled: false, batchCreateEnabled: true },
-    { directCreateEnabled: true, batchCreateEnabled: false },
-  ])("limits review controls for policy %o", async flags => {
-    const skill = COPILOT_ACTIONS.find(({ id }) => id === "CREATE_SKILL")!;
-    actionDefinitions.value = [{ ...skill, executeCreate: vi.fn() }];
-    vi.mocked(copilotApi.planText).mockResolvedValue({
-      ...skillPlan, items: [
-        { fields: skillPlan.fields, missingFields: [], warnings: [] },
-        { fields: { code: "S2", name: "Second" }, missingFields: [], warnings: [] },
-      ],
-    });
-    render(<TestApp policy={{ ...fullPolicy, ...flags }} />);
-    const dialog = openDrawer();
-    sendText(dialog, "Add skills");
-    const card = await within(dialog).findByRole("region", { name: "Action Confirmation" });
-    expect(within(card).queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(within(card).queryByRole("button", { name: /Create Selected/ })).not.toBeInTheDocument();
-    if (!flags.directCreateEnabled) {
-      expect(within(card).queryByRole("button", { name: "Create Now" })).not.toBeInTheDocument();
-      expect(within(card).getAllByRole("button", { name: "Open & Prefill Form" }).length).toBeGreaterThan(0);
-    }
-  });
-
-  it("shows only the first review when a saved batch is opened with batch creation disabled", () => {
-    const skill = COPILOT_ACTIONS.find(({ id }) => id === "CREATE_SKILL")!;
-    actionDefinitions.value = [{ ...skill, executeCreate: vi.fn() }];
-    const plan = { ...skillPlan, items: [
-      { fields: { code: "FIRST" }, missingFields: [], warnings: [] },
-      { fields: { code: "SECOND" }, missingFields: [], warnings: [] },
-    ] };
-    const key = "copilot.chat.sessions.v1:batch-policy-test";
-    localStorage.setItem(key, JSON.stringify([{
-      id: "session", title: "Saved", createdAt: 1, updatedAt: 1,
-      messages: [{ id: "message", role: "assistant", content: "Review", plan }],
-    }]));
-    const view = render(<TestApp userKey="batch-policy-test" policy={{ ...fullPolicy, batchCreateEnabled: false }} />);
-    try {
-      const dialog = openDrawer();
-      const card = within(dialog).getByRole("region", { name: "Action Confirmation" });
-      expect(within(card).getByText("FIRST")).toBeInTheDocument();
-      expect(within(card).queryByText("SECOND")).not.toBeInTheDocument();
-      expect(within(card).getByText(/additional items/i)).toBeInTheDocument();
-      expect(within(card).getAllByRole("button", { name: "Create Now" })).toHaveLength(1);
-      expect(within(card).queryByRole("checkbox")).not.toBeInTheDocument();
-    } finally {
-      view.unmount();
-      localStorage.removeItem(key);
-    }
-  });
-
-  it("keeps an open drawer safe and disabled when policy is revoked", () => {
-    const client = new QueryClient();
-    const view = render(<TestApp client={client} policy={fullPolicy} />);
-    openDrawer();
-    view.rerender(<TestApp client={client} policy={{ ...fullPolicy, enabled: false }} />);
-    const dialog = screen.getByRole("dialog", { name: "AI Copilot" });
-    expect(within(dialog).getByText("AI Copilot is currently disabled by your administrator.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("textbox", { name: "Message" })).toBeDisabled();
-    expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
   });
 
   it("renders starter chips filtered by RBAC and sends text prompt to copilotApi.planText", async () => {
@@ -449,44 +280,6 @@ describe("AI Copilot drawer", () => {
       const { card } = await review({ ...batch, omittedItemCount: 2 });
       expect(card).toHaveTextContent("2 requested items were omitted because it could not be prepared");
       expect(card).not.toHaveTextContent("categoryId");
-    });
-
-
-    it("clears the local creating indicator when switching sessions during a write", async () => {
-      let finish!: () => void;
-      executeCreate.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
-      const { card } = await review({ ...skillPlan, ...first });
-      fireEvent.click(within(card).getByRole("button", { name: "Create Now" }));
-      fireEvent.click(screen.getByRole("button", { name: "New chat" }));
-      fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
-      fireEvent.click(screen.getByRole("button", { name: "Add skills" }));
-      expect(screen.queryByText("Creating…")).not.toBeInTheDocument();
-      expect(screen.getByText(/Could not confirm creation/)).toBeInTheDocument();
-      await act(async () => finish());
-      expect(screen.getByText("Created")).toBeInTheDocument();
-    });
-
-    it("keeps a pending write locked through a policy refresh", async () => {
-      let finish!: () => void;
-      executeCreate.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
-      const skill = COPILOT_ACTIONS.find(({ id }) => id === "CREATE_SKILL")!;
-      actionDefinitions.value = [{ ...skill, executeCreate }];
-      vi.mocked(copilotApi.planText).mockResolvedValue(skillPlan);
-      const view = render(<TestApp userKey="write-policy" policy={fullPolicy} />);
-      const dialog = openDrawer();
-      sendText(dialog, "Add skill");
-      const card = await within(dialog).findByRole("region", { name: "Action Confirmation" });
-      fireEvent.click(within(card).getByRole("button", { name: "Create Now" }));
-      view.rerender(<TestApp userKey="write-policy" policy={{ ...fullPolicy, enabled: false,
-        allowedActionIds: [], queries: [] }} />);
-      view.rerender(<TestApp userKey="write-policy" policy={fullPolicy} />);
-      const restored = screen.queryByRole("dialog") ?? openDrawer();
-      expect(within(restored).queryByRole("button", { name: "Create Now" })).not.toBeInTheDocument();
-      await act(async () => finish());
-      expect(within(restored).getByText("Created")).toBeInTheDocument();
-      expect(executeCreate).toHaveBeenCalledTimes(1);
-      view.unmount();
-      localStorage.removeItem("copilot.chat.sessions.v1:write-policy");
     });
 
     it("waits for confirmation, locks both buttons and preserves success across reopening", async () => {
@@ -1215,50 +1008,6 @@ describe("AI Copilot drawer", () => {
 
     expect(navigate).toHaveBeenCalledExactlyOnceWith("/roles");
     expect(screen.getByTestId("pending-draft")).toHaveTextContent("null");
-  });
-
-  it("ignores null, undefined, and empty menu URLs while preserving navigation permission checks", async () => {
-    access.granted = new Set(["USER_READ", "ROLE_READ"]);
-    access.modules = [
-      { url: null },
-      { url: undefined },
-      { url: "" },
-      { url: "   " },
-      { url: "/roles", requiredPermissionCode: "ROLE_READ" },
-      { url: "/courses/42", requiredPermissionCode: "COURSE_READ" },
-    ];
-    vi.mocked(copilotApi.planText)
-      .mockResolvedValueOnce({
-        ...skillPlan, actionId: "NAVIGATE", openMode: "navigate", targetRoute: "", assistantMessage: "Empty route",
-      })
-      .mockResolvedValueOnce({
-        ...skillPlan, actionId: "NAVIGATE", openMode: "navigate", targetRoute: "   ", assistantMessage: "Blank route",
-      })
-      .mockResolvedValueOnce({
-        ...skillPlan, actionId: "NAVIGATE", openMode: "navigate", targetRoute: "/courses/42", assistantMessage: "Forbidden route",
-      })
-      .mockResolvedValueOnce({
-        ...skillPlan, actionId: "NAVIGATE", openMode: "navigate", targetRoute: "/roles", assistantMessage: "Allowed route",
-      });
-    mount();
-    const dialog = openDrawer();
-
-    sendText(dialog, "Open empty route");
-    await within(dialog).findByText("Empty route");
-    expect(within(dialog).queryByRole("button", { name: "Go to page" })).not.toBeInTheDocument();
-
-    sendText(dialog, "Open blank route");
-    await within(dialog).findByText("Blank route");
-    expect(within(dialog).queryByRole("button", { name: "Go to page" })).not.toBeInTheDocument();
-
-    sendText(dialog, "Open forbidden route");
-    await within(dialog).findByText("Forbidden route");
-    expect(within(dialog).queryByRole("button", { name: "Go to page" })).not.toBeInTheDocument();
-
-    sendText(dialog, "Open allowed route");
-    await within(dialog).findByText("Allowed route");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Go to page" }));
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("/roles");
   });
 
   it("handles dynamic navigation for a non-User action by its openMode", async () => {
