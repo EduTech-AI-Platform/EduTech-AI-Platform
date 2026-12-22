@@ -68,6 +68,7 @@ export function SignedLectureVideo({ url, subtitlesUrl, videoRef, onTimeChange, 
   const source = videoId ? (signedSource?.videoId === videoId ? signedSource.url : undefined) : url;
   const [error, setError] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [videoOrientation, setVideoOrientation] = useState<"landscape" | "portrait_9_16" | "portrait_4_5">("landscape");
   const resume = useRef({ time: 0, playing: false });
   const ticket = useRef({ issued: 0, attempts: 0 });
   useEffect(() => {
@@ -79,13 +80,20 @@ export function SignedLectureVideo({ url, subtitlesUrl, videoRef, onTimeChange, 
     return () => { cancelled = true; };
   }, [url, videoId, refresh]);
   if (error) return <p role="alert" className="p-4">Video unavailable. Check your course access or try again.</p>;
+  const videoClassName =
+    videoOrientation === "portrait_9_16"
+      ? "mx-auto aspect-[9/16] max-h-[80vh] w-full max-w-[420px] bg-black"
+      : videoOrientation === "portrait_4_5"
+        ? "mx-auto aspect-[4/5] max-h-[80vh] w-full max-w-[500px] bg-black"
+        : "aspect-video w-full bg-black";
+
   return (
     <video
       ref={videoRef}
       src={source}
       controls
       preload="metadata"
-      className="aspect-video w-full bg-black"
+      className={videoClassName}
       onTimeUpdate={(event) => {
         const time = event.currentTarget.currentTime;
         onTimeChange(preciseTime ? time : Math.floor(time));
@@ -94,7 +102,14 @@ export function SignedLectureVideo({ url, subtitlesUrl, videoRef, onTimeChange, 
         const time = event.currentTarget.currentTime;
         onTimeChange(preciseTime ? time : Math.floor(time));
       }}
-      onLoadedMetadata={() => {
+      onLoadedMetadata={(event) => {
+        const vw = event.currentTarget.videoWidth;
+        const vh = event.currentTarget.videoHeight;
+        if (vw > 0 && vh > 0 && vh > vw) {
+          setVideoOrientation(vh / vw >= 1.5 ? "portrait_9_16" : "portrait_4_5");
+        } else {
+          setVideoOrientation("landscape");
+        }
         if (videoRef.current && resume.current.time > 0) {
           videoRef.current.currentTime = resume.current.time;
           if (resume.current.playing) void videoRef.current.play().catch(() => { });

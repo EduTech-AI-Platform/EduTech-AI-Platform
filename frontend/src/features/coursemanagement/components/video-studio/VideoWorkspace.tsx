@@ -14,14 +14,15 @@ import { SlideSourcePanel } from "./views/SlideSourcePanel";
 import type { VideoSource } from "./views/SourcePicker";
 import { VideoReadyView } from "./views/VideoReadyView";
 
-export function VideoWorkspace({ courseId, lesson, published, requestedDeckId, onApplyToLesson }: {
+export function VideoWorkspace({ courseId, courseTitle, lesson, published, requestedDeckId, onApplyToLesson }: {
   courseId: string;
+  courseTitle?: string;
   lesson: OnlineLesson;
   published?: boolean;
   requestedDeckId?: string;
   onApplyToLesson: ApplyVideoToLesson;
 }) {
-  const studio = useVideoStudio(courseId, lesson, onApplyToLesson);
+  const studio = useVideoStudio(courseId, lesson, onApplyToLesson, courseTitle);
   const { job, deck, media, slides, savedDeck, plan, versions, activeJob, busy } = studio;
   const [creating, setCreating] = useState(false);
   const [editingReview, setEditingReview] = useState<string>();

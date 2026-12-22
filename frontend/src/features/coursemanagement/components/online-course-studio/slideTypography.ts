@@ -173,29 +173,29 @@ export function fitStatTileTypography(
   const hasBody = Boolean(body && body.trim());
 
   const maxMetric = clamp(27 * bodyScale, 18, 32);
-  const minMetric = 14.5;
+  const minMetric = 11.5;
 
   for (let metricPt = maxMetric; metricPt >= minMetric - 0.001; metricPt -= 1) {
     if (metricText.length * metricPt * 0.62 > innerW && metricPt > minMetric) {
       continue;
     }
-    const headPt = roundHalf(clamp(metricPt * 0.55, 11, 15.5));
-    const bodyPt = roundHalf(clamp(metricPt * 0.48, 10, 13.5));
+    const headPt = roundHalf(clamp(metricPt * 0.55, 9.5, 15.5));
+    const bodyPt = roundHalf(clamp(metricPt * 0.48, 8.5, 13.5));
 
-    let totalH = estimateWrappedLines(metricText, innerW, metricPt, true) * metricPt * 1.15;
+    let totalH = estimateWrappedLines(metricText, innerW, metricPt, true) * metricPt * 1.25;
     if (hasHeading) {
-      totalH += estimateWrappedLines(heading, innerW, headPt, true) * headPt * 1.24 + 2;
+      totalH += estimateWrappedLines(heading, innerW, headPt, true) * headPt * 1.28 + 3;
     }
     if (hasBody) {
-      totalH += estimateWrappedLines(body, innerW, bodyPt, false) * bodyPt * 1.3 + 2;
+      totalH += estimateWrappedLines(body, innerW, bodyPt, false) * bodyPt * 1.32 + 3;
     }
 
-    if (totalH <= innerH * 0.9) {
+    if (totalH <= innerH * 0.88) {
       return { metricPt: roundHalf(metricPt), headingPt: headPt, bodyPt };
     }
   }
 
-  return { metricPt: minMetric, headingPt: 11.5, bodyPt: 10 };
+  return { metricPt: minMetric, headingPt: 9.5, bodyPt: 8.5 };
 }
 
 export function fitCalloutTypography(
@@ -206,7 +206,8 @@ export function fitCalloutTypography(
   bodyScale: number,
   targetBodyPt?: number,
 ): CalloutFonts {
-  const innerW = Math.max(60, boxW - 36);
+  const isNarrow = boxW < 340;
+  const innerW = Math.max(40, boxW - (isNarrow ? 24 : 36));
   const innerH = Math.max(24, boxH - 10);
 
   const hasHeading = Boolean(heading && heading.trim());
@@ -225,17 +226,25 @@ export function fitCalloutTypography(
     13.5,
     20,
   );
-  const minBody = clamp(12.5 * bodyScale, 12, 16);
+  const minBody =
+    isNarrow || boxH < 90
+      ? clamp(9.5 * bodyScale, 9.5, 13)
+      : clamp(12.5 * bodyScale, 12, 16);
   if (maxBody < minBody) {
     maxBody = minBody;
   }
 
   for (let bodyPt = maxBody; bodyPt >= minBody - 0.001; bodyPt -= 0.5) {
     const headPt = roundHalf(bodyPt);
-    const totalH = combinedText
-      ? estimateWrappedLines(combinedText, innerW, bodyPt, false) * bodyPt * 1.26
-      : bodyPt * 1.26;
-    if (totalH <= innerH * 0.94) {
+    const totalH =
+      isNarrow && hasHeading && hasBody
+        ? estimateWrappedLines(heading, innerW, headPt, true) * headPt * 1.25 +
+          estimateWrappedLines(body, innerW, bodyPt, false) * bodyPt * 1.3 +
+          2
+        : combinedText
+          ? estimateWrappedLines(combinedText, innerW, bodyPt, false) * bodyPt * 1.26
+          : bodyPt * 1.26;
+    if (totalH <= innerH * 0.92) {
       return { headingPt: headPt, bodyPt: roundHalf(bodyPt) };
     }
   }

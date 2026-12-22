@@ -17,6 +17,7 @@ import type {
 import type {
   LessonOutline,
   OutlineUsageMode,
+  SlideAspectRatio,
 } from "@/features/coursemanagement/types/slide-studio.types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -198,6 +199,7 @@ export function BatchSlideGeneratorDialog({
   const [slideCounts, setSlideCounts] = useState<Record<string, number>>({});
   const [defaultSlideCount, setDefaultSlideCount] = useState<number>(6);
   const [templateId, setTemplateId] = useState<string | undefined>(undefined);
+  const [aspectRatio, setAspectRatio] = useState<SlideAspectRatio>("LANDSCAPE_16_9");
   const [sharedOutlineId, setSharedOutlineId] = useState<string | undefined>(
     undefined,
   );
@@ -408,6 +410,7 @@ export function BatchSlideGeneratorDialog({
       const result = await batchMutation.mutateAsync({
         courseId,
         templateId,
+        aspectRatio,
         ...(sharedOutlineId ? { sharedOutlineId } : {}),
         ...(hasAnyOutline ? { outlineMode } : {}),
         customPrompt: customPrompt.trim() || undefined,
@@ -546,11 +549,55 @@ export function BatchSlideGeneratorDialog({
 
               <div className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50/70 p-4 md:grid-cols-2">
                 <div className="space-y-3">
+                  <div className="space-y-1.5 rounded-md border border-slate-200 bg-white p-2.5">
+                    <Label className="text-xs font-medium text-slate-700">
+                      Slide Orientation / Ratio
+                    </Label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {([
+                        { value: "LANDSCAPE_16_9", label: "16:9 Ngang" },
+                        { value: "PORTRAIT_9_16", label: "9:16 Dọc" },
+                        { value: "PORTRAIT_4_5", label: "4:5 Dọc" },
+                      ] as const).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={batchMutation.isPending}
+                          onClick={() => {
+                            setAspectRatio(opt.value);
+                            if (templateId) {
+                              setTemplateId(undefined);
+                            }
+                          }}
+                          className={`rounded border px-2 py-1 text-xs font-medium transition-colors ${
+                            aspectRatio === opt.value
+                              ? "border-blue-600 bg-blue-50 text-blue-900"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <PptxTemplateSelector
                     courseId={courseId}
                     selectedTemplateId={templateId}
+                    aspectRatio={aspectRatio}
                     disabled={batchMutation.isPending}
-                    onSelectTemplate={(tpl) => setTemplateId(tpl?.id)}
+                    onSelectTemplate={(tpl) => {
+                      setTemplateId(tpl?.id);
+                      if (tpl) {
+                        const isPort = tpl.pageHeight > tpl.pageWidth;
+                        setAspectRatio(
+                          isPort
+                            ? tpl.pageHeight / tpl.pageWidth >= 1.5
+                              ? "PORTRAIT_9_16"
+                              : "PORTRAIT_4_5"
+                            : "LANDSCAPE_16_9",
+                        );
+                      }
+                    }}
                   />
 
                   <div className="space-y-1.5 rounded-md border border-slate-200 bg-white p-2.5">

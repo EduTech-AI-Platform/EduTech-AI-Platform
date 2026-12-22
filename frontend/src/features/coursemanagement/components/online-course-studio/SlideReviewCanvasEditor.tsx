@@ -1,3 +1,4 @@
+import { shouldUseMockMediaAdapter } from "@/features/coursemanagement/api/lesson-media.api";
 import { slideStudioApi } from "@/features/coursemanagement/api/slide-studio.api";
 import {
   computeTableColumnPcts,
@@ -22,6 +23,8 @@ import {
   useRegenerateSlideVisualMutation,
   useReorderSlidesMutation,
   useReviewDeckMutation,
+  useSlideTemplatesQuery,
+  useUpdateDeckTemplateMutation,
 } from "@/features/coursemanagement/hooks/useSlideStudio";
 import type {
   DeckReview,
@@ -119,6 +122,27 @@ function getVisualModeShortLabel(mode?: SlideVisualMode | null): string | null {
   return VISUAL_MODE_OPTIONS.find((o) => o.value === mode)?.shortLabel ?? null;
 }
 
+function formatBackgroundTypeLabel(type?: string | null): string | null {
+  switch ((type || "").toUpperCase()) {
+    case "SOLID":
+      return "Solid";
+    case "GRADIENT":
+      return "Gradient";
+    case "PICTURE":
+      return "Image";
+    case "PATTERN":
+      return "Pattern";
+    case "THEME":
+      return "Theme";
+    case "ARTWORK":
+      return "Artwork";
+    case "MASTER_LAYOUT":
+      return "Master";
+    default:
+      return null;
+  }
+}
+
 function unionPlaceholderBoxes(boxes: PlaceholderBox[]): PlaceholderBox | null {
   if (!boxes || boxes.length === 0) return null;
   let minX = boxes[0].xPct;
@@ -132,6 +156,42 @@ function unionPlaceholderBoxes(boxes: PlaceholderBox[]): PlaceholderBox | null {
     maxY = Math.max(maxY, boxes[i].yPct + boxes[i].heightPct);
   }
   return { xPct: minX, yPct: minY, widthPct: maxX - minX, heightPct: maxY - minY };
+}
+
+function boxesOverlap(a: PlaceholderBox, b: PlaceholderBox): boolean {
+  const overlapX = Math.min(a.xPct + a.widthPct, b.xPct + b.widthPct) - Math.max(a.xPct, b.xPct);
+  const overlapY = Math.min(a.yPct + a.heightPct, b.yPct + b.heightPct) - Math.max(a.yPct, b.yPct);
+  return overlapX > 1 && overlapY > 1;
+}
+
+function isSceneGraphUsable(spec?: SlideLayoutSpec | null): boolean {
+  if (!spec?.elements || spec.elements.length === 0) return false;
+  const nonBlank = (s?: string | null) => Boolean(s && s.trim().length > 0);
+  return spec.elements.some((el) => {
+    const kind = (el.kind || "CARD").toUpperCase();
+    if (kind === "ARROW") return false;
+    if (nonBlank(el.heading) || nonBlank(el.body) || nonBlank(el.footer) || nonBlank(el.metric) || nonBlank(el.code)) {
+      return true;
+    }
+    if (el.headers?.some((h) => nonBlank(h)) || el.rows?.some((r) => r?.some((c) => nonBlank(c)))) {
+      return true;
+    }
+    if (nonBlank(el.visualPrompt) || nonBlank(el.visualTitle)) {
+      return true;
+    }
+    const rawCurves = el.chartSpec?.curves;
+    const curves = Array.isArray(rawCurves)
+      ? (rawCurves as Array<{ expression?: string | null; points?: unknown[] | null }>)
+      : [];
+    const rawSeries = el.chartSpec?.series;
+    const series = Array.isArray(rawSeries)
+      ? (rawSeries as Array<{ values?: unknown[] | null; points?: unknown[] | null }>)
+      : [];
+    return (
+      curves.some((c) => nonBlank(c?.expression) || (Array.isArray(c?.points) && c.points.length > 0)) ||
+      series.some((s) => (Array.isArray(s?.values) && s.values.length > 0) || (Array.isArray(s?.points) && s.points.length > 0))
+    );
+  });
 }
 
 function extractApiError(error: unknown, fallback: string): string {
@@ -379,6 +439,9 @@ export function SlideReviewCanvasEditor({
   const regenerateVisualMutation = useRegenerateSlideVisualMutation(deckId, courseId, lessonId);
   const deleteVisualMutation = useDeleteSlideVisualMutation(deckId, courseId, lessonId);
   const reviewDeckMutation = useReviewDeckMutation(deckId, courseId, lessonId);
+  const updateTemplateMutation = useUpdateDeckTemplateMutation(deckId, courseId, lessonId);
+  const templatesEnabled = !shouldUseMockMediaAdapter() && /^\d+$/.test(courseId);
+  const { data: availableTemplates = [] } = useSlideTemplatesQuery(courseId, templatesEnabled);
 
   const [selectedSlideIds, setSelectedSlideIds] = useState<string[]>([]);
   const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(null);
@@ -400,6 +463,9 @@ export function SlideReviewCanvasEditor({
   const [sceneGraphOverridden, setSceneGraphOverridden] = useState(false);
   const [editingCodeSlotIds, setEditingCodeSlotIds] = useState<Record<string, boolean>>({});
   const [layoutKey, setLayoutKey] = useState<string>("");
+  const [bgGalleryOpen, setBgGalleryOpen] = useState(false);
+  const [bgGalleryTargetMode, setBgGalleryTargetMode] = useState<"single" | "bulk">("single");
+  const [galleryPreviewUrls, setGalleryPreviewUrls] = useState<Record<string, string>>({});
   const [style, setStyle] = useState<SlideStyleConfig>({});
   const [dirty, setDirty] = useState(false);
   const [canvasMode, setCanvasMode] = useState<"edit" | "rendered">("edit");
@@ -444,7 +510,10 @@ export function SlideReviewCanvasEditor({
     }
   }, [activeSlide?.id]);
 
-  const templateLayouts = review?.template?.layouts ?? [];
+  const templateLayouts = useMemo(
+    () => review?.template?.layouts ?? [],
+    [review?.template?.layouts],
+  );
   const activeLayout = useMemo(
     () => resolveActiveLayout(templateLayouts, layoutKey, activeIndex === 0),
     [templateLayouts, layoutKey, activeIndex],
@@ -453,15 +522,21 @@ export function SlideReviewCanvasEditor({
   const rawPageW =
     review?.template?.pageWidth && review.template.pageWidth > 0
       ? review.template.pageWidth
-      : 960;
+      : review?.pageWidth && review.pageWidth > 0
+        ? review.pageWidth
+        : 960;
   const rawPageH =
     review?.template?.pageHeight && review.template.pageHeight > 0
       ? review.template.pageHeight
-      : 540;
-  const virtualPageWidth = 960;
-  const virtualPageHeight = Math.round((960 * rawPageH) / rawPageW);
+      : review?.pageHeight && review.pageHeight > 0
+        ? review.pageHeight
+        : 540;
+  const isPortraitDeck = rawPageH > rawPageW;
+  const isTallPortraitDeck = isPortraitDeck && rawPageH / rawPageW >= 1.5;
+  const virtualPageWidth = isTallPortraitDeck ? 540 : isPortraitDeck ? 600 : 960;
+  const virtualPageHeight = Math.round((virtualPageWidth * rawPageH) / rawPageW);
 
-  // Keep canvas typography proportional to virtual 960pt reference width (matching PptxRendererService)
+  // Keep canvas typography proportional to backend reference width (matching PptxRendererService)
   useEffect(() => {
     const el = canvasRef.current;
     if (!el || typeof ResizeObserver === "undefined") {
@@ -499,6 +574,44 @@ export function SlideReviewCanvasEditor({
       slotCache.clear();
     };
   }, []);
+
+  // Lazily load all template layout previews whenever a template is attached (feeds both rail & gallery)
+  useEffect(() => {
+    const templateId = review?.template?.id;
+    if (
+      !templateId ||
+      templateLayouts.length === 0 ||
+      typeof URL.createObjectURL !== "function" ||
+      typeof slideStudioApi.fetchTemplateLayoutPreview !== "function"
+    ) {
+      setGalleryPreviewUrls((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      return;
+    }
+    let cancelled = false;
+    setGalleryPreviewUrls((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+    templateLayouts.forEach((layout) => {
+      const cacheKey = `${templateId}::${layout.key}`;
+      const cached = layoutPreviewCacheRef.current.get(cacheKey);
+      if (cached) {
+        setGalleryPreviewUrls((prev) => (prev[layout.key] === cached ? prev : { ...prev, [layout.key]: cached }));
+        return;
+      }
+      void slideStudioApi
+        .fetchTemplateLayoutPreview(templateId, layout.key)
+        .then((blob) => {
+          if (cancelled || !blob || blob.size === 0) return;
+          const objectUrl = URL.createObjectURL(blob);
+          layoutPreviewCacheRef.current.set(cacheKey, objectUrl);
+          setGalleryPreviewUrls((prev) => ({ ...prev, [layout.key]: objectUrl }));
+        })
+        .catch(() => {
+          // ignore individual preview load failures
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [review?.template?.id, templateLayouts]);
 
   // Load real template layout background PNG from backend
   useEffect(() => {
@@ -725,7 +838,8 @@ export function SlideReviewCanvasEditor({
     regenerateMutation.isPending ||
     regenerateVisualMutation.isPending ||
     deleteVisualMutation.isPending ||
-    reviewDeckMutation.isPending;
+    reviewDeckMutation.isPending ||
+    updateTemplateMutation.isPending;
 
   useEffect(() => {
     const validIds = new Set(slides.map((s) => s.id));
@@ -784,8 +898,13 @@ export function SlideReviewCanvasEditor({
   const effectiveBodyColor = style.bodyColor || palette?.bodyColor || "#1E293B";
   const effectiveAccent = palette?.accentColor || "#2563EB";
   const effectiveFont = style.fontFamily || palette?.fontFamily || "inherit";
+  const hasInlineSceneGraph = Boolean(
+    !sceneGraphOverridden && isSceneGraphUsable(layoutSpec),
+  );
   const isCoverOnlyLayout = Boolean(
-    activeLayout && !activeLayout.hasBody && (activeLayout.hasSubtitle || activeLayout.recommendedRole === "COVER"),
+    activeLayout &&
+    (activeLayout.recommendedRole === "COVER" ||
+      (!activeLayout.hasBody && bullets.length === 0 && !hasInlineSceneGraph)),
   );
 
   const effectiveTitleSize = style.titleFontSize ?? (isCoverOnlyLayout ? 36 : 28);
@@ -872,7 +991,7 @@ export function SlideReviewCanvasEditor({
     if (!hasStyle && !hasLayout && !hasVisual) return;
 
     await bulkPatchMutation.mutateAsync({
-      expectedVersion: review?.activeVersion ?? review?.version,
+      expectedVersion: review?.activeVersion,
       slideIds: selectedSlideIds,
       ...(hasLayout ? { layoutKey: bulkLayoutKey === "__AUTO__" ? "" : bulkLayoutKey } : {}),
       ...(hasVisual
@@ -888,7 +1007,7 @@ export function SlideReviewCanvasEditor({
   const handleBulkAlign = async (align: SlideTextAlign) => {
     if (selectedSlideIds.length === 0) return;
     await bulkPatchMutation.mutateAsync({
-      expectedVersion: review?.activeVersion ?? review?.version,
+      expectedVersion: review?.activeVersion,
       slideIds: selectedSlideIds,
       stylePatch: { textAlign: align },
     });
@@ -897,7 +1016,7 @@ export function SlideReviewCanvasEditor({
   const handleBulkResetStyle = async () => {
     if (selectedSlideIds.length === 0) return;
     await bulkPatchMutation.mutateAsync({
-      expectedVersion: review?.activeVersion ?? review?.version,
+      expectedVersion: review?.activeVersion,
       slideIds: selectedSlideIds,
       resetStyle: true,
     });
@@ -906,7 +1025,7 @@ export function SlideReviewCanvasEditor({
   const handleBulkDelete = async () => {
     if (selectedSlideIds.length === 0 || selectedSlideIds.length >= slides.length) return;
     await bulkDeleteMutation.mutateAsync({
-      expectedVersion: review?.activeVersion ?? review?.version,
+      expectedVersion: review?.activeVersion,
       slideIds: selectedSlideIds,
     });
     setSelectedSlideIds([]);
@@ -918,10 +1037,7 @@ export function SlideReviewCanvasEditor({
     (activeLayout.titleBox || activeLayout.subtitleBox || (activeLayout.bodyBoxes?.length ?? 0) > 0),
   );
 
-  const aspectRatio =
-    review?.template && review.template.pageWidth > 0 && review.template.pageHeight > 0
-      ? `${review.template.pageWidth} / ${review.template.pageHeight}`
-      : "16 / 9";
+  const aspectRatio = `${rawPageW} / ${rawPageH}`;
 
   const updateStyleField = <K extends keyof SlideStyleConfig>(
     key: K,
@@ -950,6 +1066,9 @@ export function SlideReviewCanvasEditor({
     const cleanedStyle: SlideStyleConfig = Object.fromEntries(
       Object.entries(style).filter(([, v]) => v !== null && v !== undefined && v !== ""),
     );
+    const hadPersistedStyle = Boolean(
+      activeSlide.style && Object.keys(activeSlide.style).length > 0,
+    );
     const shouldClearLayoutSpec = Boolean(
       hasSceneGraph && (sceneGraphOverridden || visualMode === "CLASSIC"),
     );
@@ -972,7 +1091,9 @@ export function SlideReviewCanvasEditor({
               ? { layoutSpec }
               : {}),
           ...(layoutKey ? { layoutKey } : {}),
-          ...(Object.keys(cleanedStyle).length > 0 ? { style: cleanedStyle } : {}),
+          ...(Object.keys(cleanedStyle).length > 0 || hadPersistedStyle
+            ? { style: cleanedStyle }
+            : {}),
         },
       });
       setDirty(false);
@@ -1426,7 +1547,12 @@ export function SlideReviewCanvasEditor({
           data-testid="rich-layout-top-cards-bottom-pipeline"
           className="flex h-full w-full flex-col gap-2"
         >
-          <div className="flex h-[43%] shrink-0 items-stretch gap-2.5 overflow-hidden">
+          <div
+            className={cn(
+              "flex shrink-0 overflow-hidden",
+              isPortraitDeck ? "h-[48%] flex-col gap-1.5" : "h-[43%] items-stretch gap-2.5",
+            )}
+          >
             {indexedBullets.slice(0, 3).map((item, idx) =>
               renderEditableConceptCard(item, idx, "feature"),
             )}
@@ -1448,19 +1574,34 @@ export function SlideReviewCanvasEditor({
       );
     }
 
-    // 2. Process Timeline (horizontal steps + arrows + takeaway)
+    // 2. Process Timeline (horizontal steps on desktop, vertical steps on portrait)
     if (mode === "PROCESS_TIMELINE") {
       return (
         <div
           data-testid="rich-layout-process-timeline"
           className="flex h-full w-full flex-col justify-between gap-2"
         >
-          <div className="flex min-h-0 flex-1 items-stretch gap-1.5">
+          <div
+            className={cn(
+              "flex min-h-0 flex-1 items-stretch gap-1.5",
+              isPortraitDeck && "flex-col",
+            )}
+          >
             {indexedBullets.slice(0, 4).map((item, idx, arr) => (
-              <div key={item.originalIdx} className="flex min-w-0 flex-1 items-center gap-1.5">
+              <div
+                key={item.originalIdx}
+                className={cn(
+                  "flex min-w-0 flex-1 items-center gap-1.5",
+                  isPortraitDeck && "flex-col",
+                )}
+              >
                 {renderEditableConceptCard(item, idx, "timeline")}
                 {idx < arr.length - 1 ? (
-                  <ArrowRight className="h-4 w-4 shrink-0 text-blue-600" />
+                  isPortraitDeck ? (
+                    <ArrowDown className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                  ) : (
+                    <ArrowRight className="h-4 w-4 shrink-0 text-blue-600" />
+                  )
                 ) : null}
               </div>
             ))}
@@ -1470,7 +1611,7 @@ export function SlideReviewCanvasEditor({
       );
     }
 
-    // 3. 2-Column Comparison Cards + takeaway
+    // 3. 2-Column Comparison Cards (or Top vs Bottom on portrait) + takeaway
     if (mode === "COMPARISON_CARDS") {
       const comparisonItems =
         indexedBullets.length >= 2
@@ -1484,7 +1625,12 @@ export function SlideReviewCanvasEditor({
           data-testid="rich-layout-comparison-cards"
           className="flex h-full w-full flex-col justify-between gap-2"
         >
-          <div className="grid min-h-0 flex-1 grid-cols-2 gap-3">
+          <div
+            className={cn(
+              "grid min-h-0 flex-1 gap-3",
+              isPortraitDeck ? "grid-cols-1" : "grid-cols-2",
+            )}
+          >
             {comparisonItems.map((item, idx) =>
               renderEditableConceptCard(item, idx, "comparison"),
             )}
@@ -1501,7 +1647,12 @@ export function SlideReviewCanvasEditor({
           data-testid="rich-layout-bento-grid"
           className="flex h-full w-full flex-col justify-between gap-2"
         >
-          <div className="grid min-h-0 flex-1 grid-cols-2 gap-2.5 overflow-y-auto">
+          <div
+            className={cn(
+              "grid min-h-0 flex-1 gap-2.5 overflow-y-auto",
+              isPortraitDeck ? "grid-cols-1" : "grid-cols-2",
+            )}
+          >
             {indexedBullets.map((item, idx) =>
               renderEditableConceptCard(item, idx, "pastel"),
             )}
@@ -1511,7 +1662,7 @@ export function SlideReviewCanvasEditor({
       );
     }
 
-    // 5. Split Cards + Arrow + Large Visual / Code Window + Takeaway (Mẫu 1 & Visual Hero)
+    // 5. Split Cards + Arrow + Large Visual / Code Window + Takeaway (stacked vertically on portrait)
     const isHero = mode === "VISUAL_HERO";
     const isCodeMode = mode === "SPLIT_CARDS_CODE";
     return (
@@ -1519,11 +1670,18 @@ export function SlideReviewCanvasEditor({
         data-testid={`rich-layout-${mode.toLowerCase()}`}
         className="flex h-full w-full flex-col justify-between gap-2"
       >
-        <div className="flex min-h-0 flex-1 items-center gap-2">
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 items-center gap-2",
+            isPortraitDeck && "flex-col-reverse",
+          )}
+        >
           <div
             className={cn(
-              "flex h-full shrink-0 flex-col justify-between gap-1.5 overflow-y-auto pr-0.5",
-              isHero ? "w-[34%]" : "w-[46%]",
+              "flex shrink-0 flex-col justify-between gap-1.5 overflow-y-auto pr-0.5",
+              isPortraitDeck
+                ? "h-[52%] w-full"
+                : cn("h-full", isHero ? "w-[34%]" : "w-[46%]"),
             )}
           >
             {indexedBullets.slice(0, 4).map((item, idx) =>
@@ -1541,8 +1699,17 @@ export function SlideReviewCanvasEditor({
               Add card
             </button>
           </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-blue-600" />
-          <div className="flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden">
+          {isPortraitDeck ? (
+            <ArrowDown className="h-4 w-4 shrink-0 text-blue-600" />
+          ) : (
+            <ArrowRight className="h-4 w-4 shrink-0 text-blue-600" />
+          )}
+          <div
+            className={cn(
+              "flex min-w-0 flex-1 items-center justify-center overflow-hidden",
+              isPortraitDeck ? "w-full" : "h-full",
+            )}
+          >
             {previewVisualUrl ? (
               <img
                 src={previewVisualUrl}
@@ -1571,7 +1738,7 @@ export function SlideReviewCanvasEditor({
   };
 
   const hasSceneGraph = Boolean(
-    activeIndex > 0 && layoutSpec?.elements && layoutSpec.elements.length > 0,
+    activeIndex > 0 && isSceneGraphUsable(layoutSpec),
   );
   const useSceneGraphCanvas = Boolean(
     hasSceneGraph && !sceneGraphOverridden && visualMode !== "CLASSIC",
@@ -1591,12 +1758,13 @@ export function SlideReviewCanvasEditor({
     setDirty(true);
   };
 
-  const renderSceneGraphCanvas = () => {
+  const renderSceneGraphCanvas = (bodyBoundsOverride?: PlaceholderBox | null) => {
     if (!layoutSpec?.elements) return null;
     const bodyScale = effectiveBodySize / 16;
     const basePageW = virtualPageWidth;
     const basePageH = virtualPageHeight;
-    const activeBodyBounds = unionPlaceholderBoxes(bodyBoxes) ??
+    const activeBodyBounds = bodyBoundsOverride ??
+      unionPlaceholderBoxes(bodyBoxes) ??
       bodyBoxes[0] ?? { xPct: 6, yPct: 22, widthPct: 88, heightPct: 68 };
     const bodyBoxW = (activeBodyBounds.widthPct / 100) * basePageW;
     const bodyBoxH = (activeBodyBounds.heightPct / 100) * basePageH;
@@ -1681,6 +1849,7 @@ export function SlideReviewCanvasEditor({
           if (kind === "CALLOUT") {
             const elBoxW = (el.w / 100) * bodyBoxW;
             const elBoxH = (el.h / 100) * bodyBoxH;
+            const isNarrowCallout = el.w < 58 || elBoxW < 340;
             const calloutFonts = fitCalloutTypography(
               elBoxW,
               elBoxH,
@@ -1689,7 +1858,7 @@ export function SlideReviewCanvasEditor({
               bodyScale,
               referenceBodyPt,
             );
-            const calloutBodySize = Math.max(11.5, Math.round(calloutFonts.bodyPt * canvasScale));
+            const calloutBodySize = Math.max(9.5, Math.round(calloutFonts.bodyPt * canvasScale));
             return (
               <div
                 key={el.id}
@@ -1706,9 +1875,16 @@ export function SlideReviewCanvasEditor({
                   className="h-[70%] w-1.5 shrink-0 rounded-full"
                   style={{ backgroundColor: el.accent || "#2563EB" }}
                 />
-                <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <div
+                  className={cn(
+                    "flex min-w-0 flex-1",
+                    isNarrowCallout
+                      ? "flex-col justify-center gap-0.5"
+                      : "flex-wrap items-baseline gap-x-1.5 gap-y-0.5",
+                  )}
+                >
                   {el.heading !== null && el.heading !== undefined ? (
-                    <div className="min-w-[80px] max-w-[35%] shrink-0">
+                    <div className={isNarrowCallout ? "w-full min-w-0" : "min-w-0 max-w-[40%] shrink-0"}>
                       <AutoWrapTextarea
                         ariaLabel={`Scene element ${el.id} heading`}
                         value={el.heading || ""}
@@ -1720,7 +1896,7 @@ export function SlideReviewCanvasEditor({
                       />
                     </div>
                   ) : null}
-                  <div className="min-w-[140px] flex-1">
+                  <div className={isNarrowCallout ? "w-full min-w-0" : "min-w-0 flex-1"}>
                     <AutoWrapTextarea
                       ariaLabel={`Scene element ${el.id} body`}
                       value={el.body || ""}
@@ -1747,9 +1923,9 @@ export function SlideReviewCanvasEditor({
               el.body || "",
               bodyScale,
             );
-            const statMetricSize = Math.max(13, Math.round(statFonts.metricPt * canvasScale));
-            const statHeadSize = Math.max(10.5, Math.round(statFonts.headingPt * canvasScale));
-            const statBodySize = Math.max(9.5, Math.round(statFonts.bodyPt * canvasScale));
+            const statMetricSize = Math.max(11, Math.round(statFonts.metricPt * canvasScale));
+            const statHeadSize = Math.max(9, Math.round(statFonts.headingPt * canvasScale));
+            const statBodySize = Math.max(8.5, Math.round(statFonts.bodyPt * canvasScale));
             return (
               <div
                 key={el.id}
@@ -1767,7 +1943,7 @@ export function SlideReviewCanvasEditor({
                   onChange={(val) =>
                     updateLayoutElement(el.id, (prev) => ({ ...prev, metric: val }))
                   }
-                  className="text-center font-extrabold leading-none"
+                  className="text-center font-extrabold leading-tight"
                   style={{
                     color: el.accent || theme.badge,
                     fontSize: `${statMetricSize}px`,
@@ -2007,6 +2183,52 @@ export function SlideReviewCanvasEditor({
   const hasTwoBodyBoxes = bodyBoxes.length >= 2;
   const splitMid = Math.ceil(indexedBullets.length / 2);
 
+  const rawBodyUnion =
+    !isCoverOnlyLayout && bodyBoxes.length > 0
+      ? (unionPlaceholderBoxes(bodyBoxes) ?? bodyBoxes[0])
+      : null;
+
+  let effectiveTitleBox: PlaceholderBox | null = activeLayout?.titleBox ?? null;
+  if (effectiveTitleBox && rawBodyUnion && boxesOverlap(effectiveTitleBox, rawBodyUnion)) {
+    const headerTop = 5.5;
+    const headerHeight = Math.max(10.5, Math.min(13.0, rawBodyUnion.yPct - headerTop - 1.5));
+    const headerX = Math.max(7.0, Math.min(effectiveTitleBox.xPct, rawBodyUnion.xPct));
+    const headerWidth = Math.min(
+      94.0 - headerX,
+      Math.max(effectiveTitleBox.widthPct, rawBodyUnion.widthPct, 66.0),
+    );
+    effectiveTitleBox = {
+      xPct: headerX,
+      yPct: headerTop,
+      widthPct: headerWidth,
+      heightPct: headerHeight,
+    };
+  }
+
+  let effectiveBodyUnion: PlaceholderBox | null = rawBodyUnion;
+  if (effectiveTitleBox && effectiveBodyUnion && boxesOverlap(effectiveTitleBox, effectiveBodyUnion)) {
+    const minBodyY = effectiveTitleBox.yPct + effectiveTitleBox.heightPct + 1.5;
+    const bottomY = effectiveBodyUnion.yPct + effectiveBodyUnion.heightPct;
+    if (minBodyY < bottomY - 10) {
+      effectiveBodyUnion = {
+        ...effectiveBodyUnion,
+        yPct: minBodyY,
+        heightPct: bottomY - minBodyY,
+      };
+    }
+  }
+
+  const effectiveSubtitleBox: PlaceholderBox | null =
+    activeLayout?.subtitleBox &&
+      !(
+        effectiveBodyUnion &&
+        (useSceneGraphCanvas ||
+          useRichCanvas ||
+          boxesOverlap(activeLayout.subtitleBox, effectiveBodyUnion))
+      )
+      ? activeLayout.subtitleBox
+      : null;
+
   return (
     <div className="space-y-4">
       {/* Review status & approval header */}
@@ -2018,11 +2240,50 @@ export function SlideReviewCanvasEditor({
           <span className="text-xs font-medium text-slate-600">
             Deck v{review.activeVersion} • {slides.length} slides
           </span>
-          {review.template ? (
-            <Badge variant="outline" className="bg-white text-[11px] text-slate-700">
-              Template: {review.template.name}
-            </Badge>
-          ) : null}
+          {(() => {
+            const templateOptions = availableTemplates.some((t) => t.id === review.template?.id)
+              ? availableTemplates
+              : review.template
+                ? [review.template, ...availableTemplates]
+                : availableTemplates;
+            if (templateOptions.length === 0 && !review.templateId) {
+              return null;
+            }
+            return (
+              <select
+                aria-label="Deck template"
+                value={review.templateId ?? ""}
+                disabled={busy || dirty}
+                title={dirty ? "Save or discard unsaved slide edits before switching template" : "Attach or switch deck template"}
+                onChange={(e) => {
+                  const nextId = e.target.value || null;
+                  void updateTemplateMutation
+                    .mutateAsync({
+                      expectedVersion: review.activeVersion,
+                      templateId: nextId,
+                      resetSlideLayouts: true,
+                    })
+                    .then((updated) => {
+                      onReviewSynced?.(updated);
+                      toast.success(
+                        nextId ? "Applied template to deck." : "Switched deck to Default Clean Theme.",
+                      );
+                    })
+                    .catch((error) => {
+                      toast.error(extractApiError(error, "Failed to update deck template."));
+                    });
+                }}
+                className="h-7 max-w-[220px] rounded border border-slate-200 bg-white px-2 text-xs text-slate-700"
+              >
+                <option value="">Default Clean Theme</option>
+                {templateOptions.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    Template: {tpl.name}
+                  </option>
+                ))}
+              </select>
+            );
+          })()}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -2167,12 +2428,39 @@ export function SlideReviewCanvasEditor({
                         onClick={(e) => handleThumbnailClick(slide.id, e)}
                         className="flex min-w-0 flex-1 items-start text-left"
                       >
-                        <div className="min-w-0 flex-1 overflow-hidden rounded border border-slate-200/80 bg-white">
+                        <div className="relative min-w-0 flex-1 overflow-hidden rounded border border-slate-200/80 bg-white">
+                          {(() => {
+                            const thumbLayout = resolveActiveLayout(
+                              templateLayouts,
+                              slide.layoutKey ?? "",
+                              idx === 0,
+                            );
+                            const thumbBgUrl = thumbLayout
+                              ? galleryPreviewUrls[thumbLayout.key]
+                              : undefined;
+                            return thumbBgUrl ? (
+                              <img
+                                src={thumbBgUrl}
+                                alt=""
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+                              />
+                            ) : null;
+                          })()}
                           <div
-                            className="h-1 w-full"
+                            className="relative z-10 h-1 w-full"
                             style={{ backgroundColor: effectiveAccent }}
                           />
-                          <div className="aspect-video p-1.5">
+                          <div
+                            className={cn(
+                              "relative z-10 p-1.5",
+                              isTallPortraitDeck
+                                ? "mx-auto aspect-[9/16] max-w-[68px]"
+                                : isPortraitDeck
+                                  ? "mx-auto aspect-[4/5] max-w-[82px]"
+                                  : "aspect-video",
+                            )}
+                          >
                             <div className="flex items-center justify-between gap-1">
                               {slide.layoutKey ? (
                                 <span className="truncate text-[9px] font-medium text-slate-400">
@@ -2289,21 +2577,37 @@ export function SlideReviewCanvasEditor({
                   {selectedSlideIds.length} slides selected
                 </span>
                 {templateLayouts.length > 0 ? (
-                  <select
-                    aria-label="Bulk slide layout"
-                    value={bulkLayoutKey}
-                    disabled={busy}
-                    onChange={(e) => setBulkLayoutKey(e.target.value)}
-                    className="h-7 rounded border border-indigo-200 bg-white px-2 text-xs text-slate-800"
-                  >
-                    <option value="">Layout: Keep</option>
-                    <option value="__AUTO__">Auto Layout</option>
-                    {templateLayouts.map((layout) => (
-                      <option key={layout.key} value={layout.key}>
-                        {layout.name} ({layout.key})
-                      </option>
-                    ))}
-                  </select>
+                  <>
+                    <select
+                      aria-label="Bulk slide layout"
+                      value={bulkLayoutKey}
+                      disabled={busy}
+                      onChange={(e) => setBulkLayoutKey(e.target.value)}
+                      className="h-7 rounded border border-indigo-200 bg-white px-2 text-xs text-slate-800"
+                    >
+                      <option value="">Layout: Keep</option>
+                      <option value="__AUTO__">Auto Layout</option>
+                      {templateLayouts.map((layout) => (
+                        <option key={layout.key} value={layout.key}>
+                          {layout.name} ({layout.key}
+                          {layout.visualHint ? ` • ${layout.visualHint}` : ""})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant={bgGalleryOpen && bgGalleryTargetMode === "bulk" ? "default" : "outline"}
+                      disabled={busy}
+                      onClick={() => {
+                        setBgGalleryTargetMode("bulk");
+                        setBgGalleryOpen(true);
+                      }}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Pick Background
+                    </Button>
+                  </>
                 ) : null}
                 <select
                   aria-label="Bulk visual style"
@@ -2430,27 +2734,47 @@ export function SlideReviewCanvasEditor({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2">
                   {templateLayouts.length > 0 ? (
-                    <select
-                      aria-label="Slide layout"
-                      value={layoutKey}
-                      disabled={busy}
-                      onChange={(e) => {
-                        setLayoutKey(e.target.value);
-                        setDirty(true);
-                      }}
-                      className="h-7 rounded border border-slate-200 bg-white px-2 text-xs text-slate-800"
-                    >
-                      <option value="">Auto Layout</option>
-                      {templateLayouts.map((layout) => (
-                        <option key={layout.key} value={layout.key}>
-                          {layout.name} ({layout.key}
-                          {layout.recommendedRole && layout.recommendedRole !== "OTHER"
-                            ? ` • ${layout.recommendedRole}`
-                            : ""}
-                          )
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative flex items-center gap-1.5">
+                      <select
+                        aria-label="Slide layout"
+                        value={layoutKey}
+                        disabled={busy}
+                        onChange={(e) => {
+                          setLayoutKey(e.target.value);
+                          setDirty(true);
+                        }}
+                        className="h-7 rounded border border-slate-200 bg-white px-2 text-xs text-slate-800"
+                      >
+                        <option value="">Auto Layout</option>
+                        {templateLayouts.map((layout) => (
+                          <option key={layout.key} value={layout.key}>
+                            {layout.name} ({layout.key}
+                            {layout.recommendedRole && layout.recommendedRole !== "OTHER"
+                              ? ` • ${layout.recommendedRole}`
+                              : ""}
+                            {layout.visualHint ? ` • ${layout.visualHint}` : ""}
+                            )
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant={bgGalleryOpen && bgGalleryTargetMode === "single" ? "default" : "outline"}
+                        disabled={busy}
+                        onClick={() => {
+                          if (bgGalleryOpen && bgGalleryTargetMode === "single") {
+                            setBgGalleryOpen(false);
+                          } else {
+                            setBgGalleryTargetMode("single");
+                            setBgGalleryOpen(true);
+                          }
+                        }}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Backgrounds ({templateLayouts.length})
+                      </Button>
+                    </div>
                   ) : null}
 
                   {activeIndex > 0 ? (
@@ -2723,60 +3047,200 @@ export function SlideReviewCanvasEditor({
                 </div>
               ) : null}
 
-              {/* WYSIWYG Direct-Edit Slide Canvas (or Rendered PPTX Preview) */}
+              {/* WYSIWYG Direct-Edit Slide Canvas + Side-by-Side Docked Backgrounds Picker */}
               <div
-                ref={canvasRef}
-                data-testid="slide-wysiwyg-canvas"
-                className="relative flex flex-col justify-between overflow-hidden rounded-lg border border-slate-300 shadow-sm"
-                style={{
-                  aspectRatio,
-                  backgroundColor:
-                    layoutBgUrl && !hasExplicitBgOverride ? "transparent" : effectiveBg,
-                  fontFamily: effectiveFont,
-                }}
+                className={cn(
+                  "grid items-start gap-3",
+                  bgGalleryOpen && templateLayouts.length > 0
+                    ? "lg:grid-cols-[minmax(0,1fr)_270px] xl:grid-cols-[minmax(0,1fr)_300px]"
+                    : "grid-cols-1",
+                )}
               >
-                {canvasMode === "rendered" && renderedSlideUrl ? (
-                  <img
-                    src={renderedSlideUrl}
-                    alt={`Rendered slide ${activeIndex + 1}: ${title}`}
-                    className="h-full w-full object-contain bg-white"
-                  />
-                ) : (
-                  <>
-                    {/* Real template layout background PNG rasterized from the uploaded .pptx */}
-                    {layoutBgUrl && !hasExplicitBgOverride ? (
+                <div className="min-w-0">
+                  <div
+                    ref={canvasRef}
+                    data-testid="slide-wysiwyg-canvas"
+                    className={cn(
+                      "relative flex flex-col justify-between overflow-hidden rounded-lg border border-slate-300 shadow-sm",
+                      isTallPortraitDeck
+                        ? "mx-auto w-full max-w-[420px] rounded-2xl border-slate-400 shadow-md"
+                        : isPortraitDeck
+                          ? "mx-auto w-full max-w-[500px] rounded-xl border-slate-400 shadow-md"
+                          : "w-full",
+                    )}
+                    style={{
+                      aspectRatio,
+                      backgroundColor:
+                        layoutBgUrl && !hasExplicitBgOverride ? "transparent" : effectiveBg,
+                      fontFamily: effectiveFont,
+                    }}
+                  >
+                    {canvasMode === "rendered" && renderedSlideUrl ? (
                       <img
-                        src={layoutBgUrl}
-                        alt=""
-                        aria-hidden="true"
-                        data-testid="template-layout-bg-image"
-                        className="pointer-events-none absolute inset-0 h-full w-full object-fill select-none"
+                        src={renderedSlideUrl}
+                        alt={`Rendered slide ${activeIndex + 1}: ${title}`}
+                        className="h-full w-full object-contain bg-white"
                       />
-                    ) : null}
+                    ) : (
+                      <>
+                        {/* Real template layout background PNG rasterized from the uploaded .pptx */}
+                        {layoutBgUrl && !hasExplicitBgOverride ? (
+                          <img
+                            src={layoutBgUrl}
+                            alt=""
+                            aria-hidden="true"
+                            data-testid="template-layout-bg-image"
+                            className="pointer-events-none absolute inset-0 h-full w-full object-fill select-none"
+                          />
+                        ) : null}
 
-                    {layoutBgLoading ? (
-                      <div className="pointer-events-none absolute right-3 bottom-3 z-20 inline-flex items-center gap-1.5 rounded bg-slate-900/70 px-2 py-1 text-[10px] text-white">
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        Rendering template layout...
-                      </div>
-                    ) : null}
+                        {layoutBgLoading ? (
+                          <div className="pointer-events-none absolute right-3 bottom-3 z-20 inline-flex items-center gap-1.5 rounded bg-slate-900/70 px-2 py-1 text-[10px] text-white">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Rendering template layout...
+                          </div>
+                        ) : null}
 
-                    {!review.template ? (
-                      <div
-                        className="h-2 w-full shrink-0"
-                        style={{ backgroundColor: effectiveAccent }}
-                      />
-                    ) : null}
-
-                    {hasTemplateGeometry ? (
-                      /* Template-faithful positioned editable placeholders */
-                      <div className="relative z-10 h-full w-full">
-                        {/* Title placeholder */}
-                        {activeLayout?.titleBox ? (
+                        {!review.template ? (
                           <div
-                            className="absolute flex items-center overflow-hidden"
-                            style={boxStyle(activeLayout.titleBox)}
-                          >
+                            className="h-2 w-full shrink-0"
+                            style={{ backgroundColor: effectiveAccent }}
+                          />
+                        ) : null}
+
+                        {hasTemplateGeometry ? (
+                          /* Template-faithful positioned editable placeholders */
+                          <div className="relative z-10 h-full w-full">
+                            {/* Title placeholder */}
+                            {effectiveTitleBox ? (
+                              <div
+                                className="absolute flex items-center overflow-hidden"
+                                style={boxStyle(effectiveTitleBox)}
+                              >
+                                <AutoWrapTextarea
+                                  ariaLabel="Direct slide title"
+                                  value={title}
+                                  onChange={(val) => {
+                                    setTitle(val);
+                                    setDirty(true);
+                                  }}
+                                  placeholder="Click to edit slide title..."
+                                  className={cn("font-bold leading-tight", alignClass)}
+                                  style={{
+                                    color: effectiveTitleColor,
+                                    fontSize: `${Math.round(
+                                      fitTitleFontSize(
+                                        (effectiveTitleBox.widthPct / 100) * virtualPageWidth,
+                                        (effectiveTitleBox.heightPct / 100) * virtualPageHeight,
+                                        title,
+                                        effectiveTitleSize,
+                                      ) * canvasScale,
+                                    )}px`,
+                                  }}
+                                />
+                              </div>
+                            ) : null}
+
+                            {/* Subtitle placeholder (cover / title layouts) */}
+                            {effectiveSubtitleBox ? (
+                              <div
+                                className="absolute flex items-start overflow-hidden"
+                                style={boxStyle(effectiveSubtitleBox)}
+                              >
+                                <AutoWrapTextarea
+                                  ariaLabel="Direct slide subtitle"
+                                  value={subtitle}
+                                  onChange={(val) => {
+                                    setSubtitle(val);
+                                    setDirty(true);
+                                  }}
+                                  placeholder="Optional subtitle..."
+                                  className={cn("text-sm", alignClass)}
+                                  style={{
+                                    color: effectiveSubtitleColor,
+                                    fontSize: `${Math.round(effectiveSubtitleSize * canvasScale)}px`,
+                                  }}
+                                />
+                              </div>
+                            ) : null}
+
+                            {/* Body / Content placeholder(s) */}
+                            {!isCoverOnlyLayout && bodyBoxes.length > 0 ? (
+                              useSceneGraphCanvas ? (
+                                <div
+                                  className="absolute overflow-hidden"
+                                  style={boxStyle(effectiveBodyUnion ?? bodyBoxes[0])}
+                                >
+                                  {renderSceneGraphCanvas(effectiveBodyUnion)}
+                                </div>
+                              ) : useRichCanvas ? (
+                                <div
+                                  className="absolute overflow-hidden"
+                                  style={boxStyle(effectiveBodyUnion ?? bodyBoxes[0])}
+                                >
+                                  {renderRichCanvasBody()}
+                                </div>
+                              ) : hasTwoBodyBoxes ? (
+                                <>
+                                  <div
+                                    className="absolute overflow-y-auto pr-1"
+                                    style={boxStyle(bodyBoxes[0])}
+                                  >
+                                    {renderBulletList(indexedBullets.slice(0, splitMid), false)}
+                                  </div>
+                                  <div
+                                    className="absolute overflow-y-auto pr-1"
+                                    style={boxStyle(bodyBoxes[1])}
+                                  >
+                                    {renderBulletList(indexedBullets.slice(splitMid), true)}
+                                  </div>
+                                </>
+                              ) : (
+                                <div
+                                  className="absolute overflow-y-auto pr-1"
+                                  style={boxStyle(bodyBoxes[0])}
+                                >
+                                  {!activeLayout?.subtitleBox ? (
+                                    <AutoWrapTextarea
+                                      ariaLabel="Direct slide subtitle"
+                                      value={subtitle}
+                                      onChange={(val) => {
+                                        setSubtitle(val);
+                                        setDirty(true);
+                                      }}
+                                      placeholder="Optional subtitle..."
+                                      className={cn("mb-2 text-sm", alignClass)}
+                                      style={{
+                                        color: effectiveSubtitleColor,
+                                        fontSize: `${Math.round(14 * canvasScale)}px`,
+                                      }}
+                                    />
+                                  ) : null}
+                                  {renderBulletList(indexedBullets, true)}
+                                </div>
+                              )
+                            ) : null}
+                          </div>
+                        ) : (
+                          /* Default clean theme / fallback flex layout */
+                          <div className="relative z-10 flex flex-1 flex-col gap-3 overflow-y-auto p-6 sm:p-8">
+                            <div className="flex items-center justify-between text-[11px] opacity-70">
+                              <span style={{ color: effectiveSubtitleColor }}>
+                                {review.title} • Slide {activeIndex + 1} / {slides.length}
+                              </span>
+                              {layoutKey ? (
+                                <span
+                                  className="rounded border px-1.5 py-0.5 font-mono text-[10px]"
+                                  style={{
+                                    color: effectiveSubtitleColor,
+                                    borderColor: effectiveSubtitleColor,
+                                  }}
+                                >
+                                  {layoutKey}
+                                </span>
+                              ) : null}
+                            </div>
+
                             <AutoWrapTextarea
                               ariaLabel="Direct slide title"
                               value={title}
@@ -2785,28 +3249,13 @@ export function SlideReviewCanvasEditor({
                                 setDirty(true);
                               }}
                               placeholder="Click to edit slide title..."
-                              className={cn("font-bold leading-tight", alignClass)}
+                              className={cn("font-bold", alignClass)}
                               style={{
                                 color: effectiveTitleColor,
-                                fontSize: `${Math.round(
-                                  fitTitleFontSize(
-                                    (activeLayout.titleBox.widthPct / 100) * virtualPageWidth,
-                                    (activeLayout.titleBox.heightPct / 100) * virtualPageHeight,
-                                    title,
-                                    effectiveTitleSize,
-                                  ) * canvasScale,
-                                )}px`,
+                                fontSize: `${Math.round(Math.min(34, Math.max(18, effectiveTitleSize)) * canvasScale)}px`,
                               }}
                             />
-                          </div>
-                        ) : null}
 
-                        {/* Subtitle placeholder (cover / title layouts) */}
-                        {activeLayout?.subtitleBox ? (
-                          <div
-                            className="absolute flex items-start overflow-hidden"
-                            style={boxStyle(activeLayout.subtitleBox)}
-                          >
                             <AutoWrapTextarea
                               ariaLabel="Direct slide subtitle"
                               value={subtitle}
@@ -2821,197 +3270,298 @@ export function SlideReviewCanvasEditor({
                                 fontSize: `${Math.round(effectiveSubtitleSize * canvasScale)}px`,
                               }}
                             />
-                          </div>
-                        ) : null}
 
-                        {/* Body / Content placeholder(s) */}
-                        {!isCoverOnlyLayout && bodyBoxes.length > 0 ? (
-                          useSceneGraphCanvas ? (
-                            <div
-                              className="absolute overflow-hidden"
-                              style={boxStyle(unionPlaceholderBoxes(bodyBoxes) ?? bodyBoxes[0])}
-                            >
-                              {renderSceneGraphCanvas()}
-                            </div>
-                          ) : useRichCanvas ? (
-                            <div
-                              className="absolute overflow-hidden"
-                              style={boxStyle(unionPlaceholderBoxes(bodyBoxes) ?? bodyBoxes[0])}
-                            >
-                              {renderRichCanvasBody()}
-                            </div>
-                          ) : hasTwoBodyBoxes ? (
-                            <>
-                              <div
-                                className="absolute overflow-y-auto pr-1"
-                                style={boxStyle(bodyBoxes[0])}
-                              >
-                                {renderBulletList(indexedBullets.slice(0, splitMid), false)}
+                            {useSceneGraphCanvas ? (
+                              <div className="min-h-0 flex-1 overflow-hidden">
+                                {renderSceneGraphCanvas()}
                               </div>
-                              <div
-                                className="absolute overflow-y-auto pr-1"
-                                style={boxStyle(bodyBoxes[1])}
-                              >
-                                {renderBulletList(indexedBullets.slice(splitMid), true)}
+                            ) : useRichCanvas ? (
+                              <div className="min-h-0 flex-1 overflow-hidden">
+                                {renderRichCanvasBody()}
                               </div>
-                            </>
-                          ) : (
-                            <div
-                              className="absolute overflow-y-auto pr-1"
-                              style={boxStyle(bodyBoxes[0])}
-                            >
-                              {!activeLayout?.subtitleBox ? (
-                                <AutoWrapTextarea
-                                  ariaLabel="Direct slide subtitle"
-                                  value={subtitle}
-                                  onChange={(val) => {
-                                    setSubtitle(val);
-                                    setDirty(true);
-                                  }}
-                                  placeholder="Optional subtitle..."
-                                  className={cn("mb-2 text-sm", alignClass)}
-                                  style={{
-                                    color: effectiveSubtitleColor,
-                                    fontSize: `${Math.round(14 * canvasScale)}px`,
-                                  }}
-                                />
-                              ) : null}
-                              {renderBulletList(indexedBullets, true)}
-                            </div>
-                          )
-                        ) : null}
-                      </div>
-                    ) : (
-                      /* Default clean theme / fallback flex layout */
-                      <div className="relative z-10 flex flex-1 flex-col gap-3 overflow-y-auto p-6 sm:p-8">
-                        <div className="flex items-center justify-between text-[11px] opacity-70">
-                          <span style={{ color: effectiveSubtitleColor }}>
-                            {review.title} • Slide {activeIndex + 1} / {slides.length}
-                          </span>
-                          {layoutKey ? (
-                            <span
-                              className="rounded border px-1.5 py-0.5 font-mono text-[10px]"
-                              style={{
-                                color: effectiveSubtitleColor,
-                                borderColor: effectiveSubtitleColor,
-                              }}
-                            >
-                              {layoutKey}
-                            </span>
-                          ) : null}
-                        </div>
+                            ) : (
+                              <>
+                                <div
+                                  className={cn(
+                                    "mt-1 gap-2",
+                                    isTwoColumn ? "grid grid-cols-1 sm:grid-cols-2" : "flex flex-col",
+                                  )}
+                                >
+                                  {indexedBullets.map(({ value, originalIdx }) => (
+                                    <div key={originalIdx} className="group flex items-start gap-2">
+                                      <span
+                                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
+                                        style={{ backgroundColor: effectiveAccent }}
+                                      />
+                                      <AutoWrapTextarea
+                                        ariaLabel={`Slide bullet ${originalIdx + 1}`}
+                                        value={value}
+                                        onChange={(val) => {
+                                          const next = [...bullets];
+                                          next[originalIdx] = val;
+                                          setBullets(next);
+                                          setDirty(true);
+                                        }}
+                                        className={cn("flex-1", alignClass)}
+                                        style={{
+                                          color: effectiveBodyColor,
+                                          fontSize: `${Math.round(Math.min(22, Math.max(13, effectiveBodySize)) * canvasScale)}px`,
+                                        }}
+                                      />
+                                      {bullets.length > 1 ? (
+                                        <button
+                                          type="button"
+                                          aria-label={`Remove bullet ${originalIdx + 1}`}
+                                          onClick={() => {
+                                            setBullets((prev) => prev.filter((_, i) => i !== originalIdx));
+                                            setDirty(true);
+                                          }}
+                                          className="mt-1 opacity-0 transition-opacity group-hover:opacity-100"
+                                          style={{
+                                            color: effectiveSubtitleColor,
+                                            fontSize: `${Math.round(effectiveSubtitleSize * canvasScale)}px`,
+                                          }}
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      ) : null}
+                                    </div>
+                                  ))}
+                                </div>
 
-                        <AutoWrapTextarea
-                          ariaLabel="Direct slide title"
-                          value={title}
-                          onChange={(val) => {
-                            setTitle(val);
-                            setDirty(true);
-                          }}
-                          placeholder="Click to edit slide title..."
-                          className={cn("font-bold", alignClass)}
-                          style={{
-                            color: effectiveTitleColor,
-                            fontSize: `${Math.round(Math.min(34, Math.max(18, effectiveTitleSize)) * canvasScale)}px`,
-                          }}
-                        />
-
-                        <AutoWrapTextarea
-                          ariaLabel="Direct slide subtitle"
-                          value={subtitle}
-                          onChange={(val) => {
-                            setSubtitle(val);
-                            setDirty(true);
-                          }}
-                          placeholder="Optional subtitle..."
-                          className={cn("text-sm", alignClass)}
-                          style={{
-                            color: effectiveSubtitleColor,
-                            fontSize: `${Math.round(effectiveSubtitleSize * canvasScale)}px`,
-                          }}
-                        />
-
-                        {useSceneGraphCanvas ? (
-                          <div className="min-h-0 flex-1 overflow-hidden">
-                            {renderSceneGraphCanvas()}
-                          </div>
-                        ) : useRichCanvas ? (
-                          <div className="min-h-0 flex-1 overflow-hidden">
-                            {renderRichCanvasBody()}
-                          </div>
-                        ) : (
-                          <>
-                            <div
-                              className={cn(
-                                "mt-1 gap-2",
-                                isTwoColumn ? "grid grid-cols-1 sm:grid-cols-2" : "flex flex-col",
-                              )}
-                            >
-                              {indexedBullets.map(({ value, originalIdx }) => (
-                                <div key={originalIdx} className="group flex items-start gap-2">
-                                  <span
-                                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
-                                    style={{ backgroundColor: effectiveAccent }}
-                                  />
-                                  <AutoWrapTextarea
-                                    ariaLabel={`Slide bullet ${originalIdx + 1}`}
-                                    value={value}
-                                    onChange={(val) => {
-                                      const next = [...bullets];
-                                      next[originalIdx] = val;
-                                      setBullets(next);
+                                <div className="pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setBullets((prev) => [...prev, ""]);
                                       setDirty(true);
                                     }}
-                                    className={cn("flex-1", alignClass)}
+                                    className="inline-flex items-center gap-1 rounded border border-dashed px-2 py-0.5 text-xs opacity-75 hover:opacity-100"
                                     style={{
                                       color: effectiveBodyColor,
-                                      fontSize: `${Math.round(Math.min(22, Math.max(13, effectiveBodySize)) * canvasScale)}px`,
+                                      borderColor: effectiveSubtitleColor,
                                     }}
-                                  />
-                                  {bullets.length > 1 ? (
-                                    <button
-                                      type="button"
-                                      aria-label={`Remove bullet ${originalIdx + 1}`}
-                                      onClick={() => {
-                                        setBullets((prev) => prev.filter((_, i) => i !== originalIdx));
-                                        setDirty(true);
-                                      }}
-                                      className="mt-1 opacity-0 transition-opacity group-hover:opacity-100"
-                                      style={{
-                                        color: effectiveSubtitleColor,
-                                        fontSize: `${Math.round(effectiveSubtitleSize * canvasScale)}px`,
-                                      }}
-                                    >
-                                      <X className="h-3.5 w-3.5" />
-                                    </button>
-                                  ) : null}
+                                  >
+                                    <Plus className="h-3 w-3" />
+                                    Add bullet
+                                  </button>
                                 </div>
-                              ))}
-                            </div>
-
-                            <div className="pt-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setBullets((prev) => [...prev, ""]);
-                                  setDirty(true);
-                                }}
-                                className="inline-flex items-center gap-1 rounded border border-dashed px-2 py-0.5 text-xs opacity-75 hover:opacity-100"
-                                style={{
-                                  color: effectiveBodyColor,
-                                  borderColor: effectiveSubtitleColor,
-                                }}
-                              >
-                                <Plus className="h-3 w-3" />
-                                Add bullet
-                              </button>
-                            </div>
-                          </>
+                              </>
+                            )}
+                          </div>
                         )}
-                      </div>
+                      </>
                     )}
-                  </>
-                )}
+                  </div>
+                </div>
+
+                {bgGalleryOpen && templateLayouts.length > 0 ? (
+                  <div
+                    role="region"
+                    aria-label="Template backgrounds gallery"
+                    className="flex max-h-[760px] flex-col rounded-lg border border-blue-200 bg-slate-50 p-2.5 lg:sticky lg:top-20"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-semibold text-slate-700">
+                        {bgGalleryTargetMode === "bulk" && selectedSlideIds.length > 0
+                          ? `Selected (${selectedSlideIds.length})`
+                          : `Backgrounds (${templateLayouts.length})`}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {selectedSlideIds.length > 0 ? (
+                          <div className="inline-flex items-center rounded border border-slate-200 bg-white p-0.5 text-[10px]">
+                            <button
+                              type="button"
+                              onClick={() => setBgGalleryTargetMode("single")}
+                              className={cn(
+                                "rounded px-1.5 py-0.5 font-medium",
+                                bgGalleryTargetMode === "single"
+                                  ? "bg-blue-600 text-white"
+                                  : "text-slate-600 hover:text-slate-900",
+                              )}
+                            >
+                              Slide {activeIndex + 1}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBgGalleryTargetMode("bulk")}
+                              className={cn(
+                                "rounded px-1.5 py-0.5 font-medium",
+                                bgGalleryTargetMode === "bulk"
+                                  ? "bg-indigo-600 text-white"
+                                  : "text-slate-600 hover:text-slate-900",
+                              )}
+                            >
+                              Selected ({selectedSlideIds.length})
+                            </button>
+                          </div>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          className="h-6 px-1.5 text-[11px]"
+                          onClick={() => setBgGalleryOpen(false)}
+                        >
+                          Close
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto pr-1">
+                      {templateLayouts.map((layout) => {
+                        const isCurrent = (layoutKey || activeLayout?.key) === layout.key;
+                        const previewUrl = galleryPreviewUrls[layout.key];
+                        const bgTypeLabel = formatBackgroundTypeLabel(layout.backgroundType);
+                        return (
+                          <button
+                            key={layout.key}
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              if (style.backgroundColor) {
+                                const nextStyle: SlideStyleConfig = { ...style };
+                                delete nextStyle.backgroundColor;
+                                setStyle(nextStyle);
+                              }
+                              setLayoutKey(layout.key);
+                              if (bgGalleryTargetMode === "bulk" && selectedSlideIds.length > 0) {
+                                setBulkLayoutKey(layout.key);
+                              } else {
+                                setDirty(true);
+                              }
+                            }}
+                            className={cn(
+                              "group flex flex-col overflow-hidden rounded-md border bg-white text-left transition-all hover:border-blue-400 hover:shadow-xs",
+                              isCurrent
+                                ? "border-blue-600 ring-2 ring-blue-600/25"
+                                : "border-slate-200",
+                            )}
+                          >
+                            <div
+                              className="relative w-full overflow-hidden border-b border-slate-100"
+                              style={{
+                                aspectRatio,
+                                backgroundColor: palette?.backgroundColor || "#F8FAFC",
+                              }}
+                            >
+                              {previewUrl ? (
+                                <img
+                                  src={previewUrl}
+                                  alt={`${layout.name} background`}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-medium text-slate-400">
+                                  {layout.key}
+                                </div>
+                              )}
+                            </div>
+                            <div className="space-y-0.5 p-1.5">
+                              <p className="truncate text-[10px] font-semibold text-slate-800">
+                                {layout.name}
+                              </p>
+                              {layout.visualHint ? (
+                                <p className="truncate text-[9px] text-slate-500">
+                                  {layout.visualHint}
+                                </p>
+                              ) : null}
+                              <div className="flex flex-wrap items-center gap-1">
+                                {bgTypeLabel ? (
+                                  <span className="rounded bg-blue-50 px-1 py-0.2 text-[8px] font-medium text-blue-700">
+                                    {bgTypeLabel}
+                                  </span>
+                                ) : null}
+                                {layout.recommendedRole && layout.recommendedRole !== "OTHER" ? (
+                                  <span className="rounded bg-slate-100 px-1 py-0.2 text-[8px] font-medium text-slate-600">
+                                    {layout.recommendedRole}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-2 flex flex-col gap-1.5 border-t border-slate-200 pt-2">
+                      {bgGalleryTargetMode === "bulk" && selectedSlideIds.length > 0 ? (
+                        <Button
+                          type="button"
+                          size="xs"
+                          disabled={busy || !(bulkLayoutKey || layoutKey || activeLayout?.key)}
+                          onClick={() => {
+                            const targetKey = bulkLayoutKey || layoutKey || activeLayout?.key;
+                            if (!targetKey) return;
+                            void bulkPatchMutation
+                              .mutateAsync({
+                                expectedVersion: review.activeVersion,
+                                slideIds: selectedSlideIds,
+                                layoutKey: targetKey,
+                              })
+                              .then((updated) => {
+                                onReviewSynced?.(updated);
+                                setDirty(false);
+                                toast.success(
+                                  `Applied background to ${selectedSlideIds.length} selected slide(s).`,
+                                );
+                              })
+                              .catch((error) => {
+                                toast.error(extractApiError(error, "Failed to apply background to selected slides."));
+                              });
+                          }}
+                        >
+                          Apply to Selected ({selectedSlideIds.length})
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="xs"
+                          disabled={busy || !dirty}
+                          onClick={() => void handleSaveSlide()}
+                        >
+                          {patchMutation.isPending ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Save className="h-3.5 w-3.5" />
+                          )}
+                          Save Background
+                        </Button>
+                      )}
+                      {slides.length > 1 && (layoutKey || activeLayout?.key) ? (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            const targetKey = layoutKey || activeLayout?.key;
+                            const contentIds = slides.slice(1).map((s) => s.id);
+                            if (!targetKey || contentIds.length === 0) return;
+                            void bulkPatchMutation
+                              .mutateAsync({
+                                expectedVersion: review.activeVersion,
+                                slideIds: contentIds,
+                                layoutKey: targetKey,
+                              })
+                              .then((updated) => {
+                                onReviewSynced?.(updated);
+                                setDirty(false);
+                                toast.success(
+                                  `Applied "${activeLayout?.name || targetKey}" to all ${contentIds.length} content slides.`,
+                                );
+                              })
+                              .catch((error) => {
+                                toast.error(extractApiError(error, "Failed to apply background to content slides."));
+                              });
+                          }}
+                        >
+                          Apply Current to All Content Slides
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               {/* For cover-only layouts (title + subtitle only on canvas), keep bullets editable cleanly below */}
